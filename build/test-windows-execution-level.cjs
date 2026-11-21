@@ -15,7 +15,13 @@ async function main() {
   await fs.mkdir(output, { recursive: true })
   const file = path.join(output, 'manifest-test.exe')
   await fs.copyFile(source, file)
-  await editWindowsResources({ file, versionStrings: {}, fileVersion: config.version, productVersion: config.version, requestedExecutionLevel: config.build.win.requestedExecutionLevel })
+  await editWindowsResources({
+    file,
+    versionStrings: {},
+    fileVersion: config.version,
+    productVersion: config.version,
+    requestedExecutionLevel: config.build.win.requestedExecutionLevel,
+  })
   const resources = NtExecutableResource.from(NtExecutable.from(await fs.readFile(file)))
   const manifest = resources.entries.find(entry => entry.type === 24 && entry.id === 1)
   assert.ok(manifest, 'RT_MANIFEST resource')

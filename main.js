@@ -1642,7 +1642,9 @@ async function featuredCatalog(force) {
     fetchedAt: cache.fetchedAt || null,
     error: error || resolveError || null,
     latest: latest ? { version: latest.version, kernel: latest.kernel ?? null, htmlUrl: latest.htmlUrl } : null,
-    compatible: compatible ? { version: compatible.version, tag: compatible.tag, htmlUrl: compatible.htmlUrl, publishedAt: compatible.publishedAt } : null,
+    compatible: compatible
+      ? { version: compatible.version, tag: compatible.tag, htmlUrl: compatible.htmlUrl, publishedAt: compatible.publishedAt }
+      : null,
     packages: featured.catalogRows(compatible, featuredInstalled()),
     releasesUrl: `https://github.com/${featured.FEATURED_REPO}/releases`,
   }

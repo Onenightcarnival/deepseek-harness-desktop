@@ -158,7 +158,9 @@ function setupHiddenConsole(deps = {}) {
     // Node's own stdio is unaffected: libuv cached its handles at startup.
     const STD = [0xFFFFFFF6, 0xFFFFFFF5, 0xFFFFFFF4] // -10 stdin, -11 stdout, -12 stderr
     const saved = STD.map((h) => { try { return GetStdHandle(h) } catch { return null } })
-    const restoreStd = () => { STD.forEach((h, i) => { try { if (saved[i] !== null) SetStdHandle(h, saved[i]) } catch { /* keep rest */ } }) }
+    const restoreStd = () => {
+      STD.forEach((h, i) => { try { if (saved[i] !== null) SetStdHandle(h, saved[i]) } catch { /* keep rest */ } })
+    }
     // Step 1: synchronous attach to the parent's console (the dsh server
     // carries the invisible console). The sandbox runner calls
     // CreateProcessAsUserW right after load; the attach must be synchronous.
@@ -179,7 +181,9 @@ function setupHiddenConsole(deps = {}) {
       // alive until the attach completes. CREATE_NO_WINDOW via windowsHide.
       { stdio: ['pipe', 'ignore', 'ignore'], windowsHide: true },
     ))
-    const sleep = deps.sleep || ((ms) => { try { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms) } catch { /* spin-free fallback: give up */ } })
+    const sleep = deps.sleep || ((ms) => {
+      try { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms) } catch { /* spin-free fallback: give up */ }
+    })
     const helper = spawnHelper()
     if (!helper || !helper.pid) { dbg('helper spawn failed'); return false }
     if (helper.on) helper.on('error', () => { /* best effort */ })

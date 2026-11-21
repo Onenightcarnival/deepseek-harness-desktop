@@ -1,0 +1,3 @@
+# Format-only commits; `git blame --ignore-revs-file .git-blame-ignore-revs` skips them.
+# style: apply oxlint format rules
+3d6df84e361ec916a381fff2e23d9b5d294b0481

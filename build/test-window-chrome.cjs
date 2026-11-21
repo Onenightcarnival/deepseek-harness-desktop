@@ -68,7 +68,14 @@ app.whenReady().then(async () => {
   let activeOrigin = origin
   nativeTheme.themeSource = 'light'
   let language = 'zh'
-  const chrome = createWindowChrome({ ipcMain, nativeTheme, Menu, getOrigin: () => activeOrigin, getLanguage: () => language, onLanguage: (value) => { language = value } })
+  const chrome = createWindowChrome({
+    ipcMain,
+    nativeTheme,
+    Menu,
+    getOrigin: () => activeOrigin,
+    getLanguage: () => language,
+    onLanguage: (value) => { language = value },
+  })
   let saved = null
   ipcMain.handle('plugins:list', () => ({ deps: { 'dsh-toolkit': '0.7.0' }, bundles: ['dsh-toolkit'] }))
   ipcMain.handle('general:get', () => ({ settings: {}, platform: process.platform }))

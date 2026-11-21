@@ -64,6 +64,7 @@
 | `build/extract-long-paths.nsh` | 长路径解压、Robocopy 复制与失败重试 |
 | `build/test-*.cjs` / `build/test-*.mjs` | 运行时、窗口、迁移与安装载荷验证 |
 | `.oxlintrc.json` / `.oxlintrc.format.json` | oxlint 的规则检查配置与格式规则配置 |
+| `.git-blame-ignore-revs` | 纯格式提交的列表，供 `git blame --ignore-revs-file` 使用 |
 | `.github/workflows/release.yml` | 原生构建与发布流程 |
 
 ### 启动与运行时

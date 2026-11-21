@@ -99,7 +99,7 @@ for (const [key, entry] of Object.entries(lock.packages)) {
 // A preset plugin newly added to the set has no referrer; the explicit seed
 // below creates its entry. Optional peers are not followed (npm does not
 // auto-install them); optional deps are (npm installs them by default).
-const have = new Set(Object.keys(lock.packages).map((k) => k.replace(/^.*node_modules\//, '')))
+const have = new Set(Object.keys(lock.packages).map(k => k.replace(/^.*node_modules\//, '')))
 const added = []
 // Use the build dependency on every platform. A new entry is picked by the
 // referrer's range, not latest.
@@ -111,7 +111,7 @@ const semver = require('semver')
 // requirements against the running core (">=0.2.0-rc.2" accepts 0.2.1-rc.2).
 const CORE_NAME = /^@deepseek-ai\/dsh(?:-|$)/
 const refSatisfies = (name, version, range) => semver.satisfies(version, range, { includePrerelease: CORE_NAME.test(name) })
-const requiredRefs = (v) => Object.entries({
+const requiredRefs = v => Object.entries({
   ...v.dependencies,
   ...v.optionalDependencies,
   ...Object.fromEntries(Object.entries(v.peerDependencies ?? {}).filter(([n]) => !v.peerDependenciesMeta?.[n]?.optional)),
@@ -121,7 +121,7 @@ async function ensure(name, range) {
   const doc = await reg(name)
   const version = doc.versions[range] ? range // exact pin (plugin seeds)
     : range && refSatisfies(name, target, range) ? target // lockstep names first
-    : (range && semver.maxSatisfying(Object.keys(doc.versions), range)) ?? doc['dist-tags'].latest
+      : (range && semver.maxSatisfying(Object.keys(doc.versions), range)) ?? doc['dist-tags'].latest
   const v = doc.versions[version]
   if (!v) throw new Error(`${name}@${version} 不在 registry`)
   lock.packages[`node_modules/${name}`] = {
@@ -171,7 +171,7 @@ function prune() {
       if (found !== undefined && !reached.has(found)) { reached.add(found); queue.push(found) }
     }
   }
-  const gone = Object.keys(lock.packages).filter((k) => !reached.has(k))
+  const gone = Object.keys(lock.packages).filter(k => !reached.has(k))
   for (const k of gone) delete lock.packages[k]
   return gone
 }
@@ -204,16 +204,16 @@ for (let round = 0; round < 3; round++) {
     const name = k.replace(/^.*node_modules\//, '')
     if (isLockstep(name, e) || pluginBumps[name]) continue
     const wanted = ranges.get(name) ?? []
-    if (wanted.every((r) => refSatisfies(name, e.version, r))) continue
+    if (wanted.every(r => refSatisfies(name, e.version, r))) continue
     const doc = await reg(name)
-    let fits = Object.keys(doc.versions).filter((v) => wanted.every((r) => refSatisfies(name, v, r)))
+    let fits = Object.keys(doc.versions).filter(v => wanted.every(r => refSatisfies(name, v, r)))
     // Irreconcilable ranges: the lockstep core keeps the hoisted entry (a
     // peer shared by every core package must stay at one location); lagging
     // plugin referrers get nested private copies in pass 2c or widened peers
     // in pass 3.
     if (fits.length === 0) {
       const core = coreRanges.get(name) ?? []
-      if (core.length > 0) fits = Object.keys(doc.versions).filter((v) => core.every((r) => refSatisfies(name, v, r)))
+      if (core.length > 0) fits = Object.keys(doc.versions).filter(v => core.every(r => refSatisfies(name, v, r)))
     }
     if (fits.length === 0) continue // unsatisfiable; pass 3 widens the range
     const pick = semver.rsort(fits)[0]
@@ -329,6 +329,6 @@ fs.copyFileSync(path.join(tmp, 'package-lock.json'), path.join(here, 'locks', 'm
 console.log(`bumped ${bumped} (from ${prevDsh} to ${target}); added ${added.length}: ${added.join(', ') || '-'}`)
 console.log(`re-resolved by referrer ranges: ${refreshed.length}${refreshed.length > 0 ? ' (' + refreshed.join(', ') + ')' : ''}`)
 console.log(`nested private copies: ${nested.length}${nested.length > 0 ? ' (' + nested.join(', ') + ')' : ''}`)
-console.log(`widened lagging plugin peers: ${widened}; pruned unreachable: ${prunedEarly.length + pruned.length}${[...prunedEarly, ...pruned].length > 0 ? ' (' + [...prunedEarly, ...pruned].map((k) => k.replace(/^.*node_modules\//, '')).join(', ') + ')' : ''}`)
+console.log(`widened lagging plugin peers: ${widened}; pruned unreachable: ${prunedEarly.length + pruned.length}${[...prunedEarly, ...pruned].length > 0 ? ' (' + [...prunedEarly, ...pruned].map(k => k.replace(/^.*node_modules\//, '')).join(', ') + ')' : ''}`)
 console.log(drift.length ? `依赖形状变化 ${drift.length} 条，需人工确认：\n  ` + drift.join('\n  ') : '依赖形状无变化')
 console.log('locks/ 已重写。下一步：DSH_FLAVOR=full node stage-dsh.mjs，再做无头冒烟验证')

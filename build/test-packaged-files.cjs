@@ -11,11 +11,11 @@ const patterns = require(process.env.PKG_JSON || path.join(root, 'package.json')
 const SKIP = new Set(['node_modules', 'staging', 'dist', '.git', 'locks'])
 
 /** electron-builder glob → RegExp: `**` spans directories, `*` stays inside one. */
-const toRegExp = (pattern) => new RegExp('^' + pattern.replace(/^\.\//, '')
+const toRegExp = pattern => new RegExp('^' + pattern.replace(/^\.\//, '')
   .replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*/g, '\0').replace(/\*/g, '[^/]*').replace(/\0/g, '.*') + '$')
 const matchers = patterns.filter(p => !p.startsWith('!')).map(toRegExp)
 // electron-builder always includes the app manifest.
-const packaged = (rel) => rel === 'package.json' || matchers.some(re => re.test(rel))
+const packaged = rel => rel === 'package.json' || matchers.some(re => re.test(rel))
 
 function* walk(dir) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {

@@ -25,4 +25,4 @@ async function main() {
   console.log('PASS: Windows executable requests administrator privileges')
 }
 
-main().catch(error => { console.error(error); process.exitCode = 1 })
+main().catch((error) => { console.error(error); process.exitCode = 1 })

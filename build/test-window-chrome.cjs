@@ -68,7 +68,7 @@ app.whenReady().then(async () => {
   let activeOrigin = origin
   nativeTheme.themeSource = 'light'
   let language = 'zh'
-  const chrome = createWindowChrome({ ipcMain, nativeTheme, Menu, getOrigin: () => activeOrigin, getLanguage: () => language, onLanguage: value => { language = value } })
+  const chrome = createWindowChrome({ ipcMain, nativeTheme, Menu, getOrigin: () => activeOrigin, getLanguage: () => language, onLanguage: (value) => { language = value } })
   let saved = null
   ipcMain.handle('plugins:list', () => ({ deps: { 'dsh-toolkit': '0.7.0' }, bundles: ['dsh-toolkit'] }))
   ipcMain.handle('general:get', () => ({ settings: {}, platform: process.platform }))
@@ -96,7 +96,7 @@ app.whenReady().then(async () => {
   assert.equal(await js('typeof require'), 'undefined')
   assert.equal(Math.round(await js('document.querySelector("#content").getBoundingClientRect().top')), process.platform === 'win32' ? 40 : process.platform === 'darwin' ? 48 : 0)
   assert.equal(await js('getComputedStyle(document.querySelector("#content")).borderTopLeftRadius'), '16px')
-  const capture = async name => {
+  const capture = async (name) => {
     await settings.webContents.capturePage(undefined, { stayHidden: true, stayAwake: true })
     await pause(150)
     fs.writeFileSync(path.join(output, name + '.png'), (await settings.webContents.capturePage(undefined, { stayHidden: true, stayAwake: true })).toPNG())
@@ -196,18 +196,18 @@ app.whenReady().then(async () => {
     const url = await new Promise((resolve, reject) => {
       let log = ''
       const timer = setTimeout(() => reject(new Error('内核启动超时: ' + log.slice(-2000))), 60000)
-      const data = buffer => {
+      const data = (buffer) => {
         log += buffer.toString()
         const match = /dsh web: (http:\/\/127\.0\.0\.1:\d+\S*)/.exec(log)
         if (match) { clearTimeout(timer); resolve(match[1]) }
       }
       kernel.stdout.on('data', data)
       kernel.stderr.on('data', data)
-      kernel.once('error', error => { clearTimeout(timer); reject(error) })
-      kernel.once('exit', code => { clearTimeout(timer); reject(new Error(`内核退出 ${code}: ${log.slice(-2000)}`)) })
+      kernel.once('error', (error) => { clearTimeout(timer); reject(error) })
+      kernel.once('exit', (code) => { clearTimeout(timer); reject(new Error(`内核退出 ${code}: ${log.slice(-2000)}`)) })
     })
     activeOrigin = url
-    main.webContents.on('console-message', event => {
+    main.webContents.on('console-message', (event) => {
       if (event.level === 'warning' || event.level === 'error') fs.appendFileSync(path.join(output, 'runtime-console.log'), event.message + '\n')
     })
     await main.loadURL(url)
@@ -234,7 +234,7 @@ app.whenReady().then(async () => {
     if (process.platform === 'darwin') {
       const page = script => main.webContents.executeJavaScript(script)
       main.show(); main.focus()
-      const clickControl = async selector => {
+      const clickControl = async (selector) => {
         const point = await page(`(() => { const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2}; })()`)
         const zoom = main.webContents.getZoomFactor()
         const position = { x: Math.round(point.x * zoom), y: Math.round(point.y * zoom) }
@@ -248,7 +248,7 @@ app.whenReady().then(async () => {
         const hit = await page(`(() => { const button = Array.from(document.querySelectorAll('button')).find(button => ${test}); if (!button) return false; button.click(); return true })()`)
         assert(hit, `${what} 按钮缺失；现有按钮：` + await buttons())
       }
-      const setTheme = async label => {
+      const setTheme = async (label) => {
         await click('/^(Settings|设置)$/.test(button.textContent.trim() || button.getAttribute("aria-label") || button.title || "")', '设置')
         await pause(200)
         await click(`button.textContent.trim() === ${JSON.stringify(label)}`, label)
@@ -349,7 +349,7 @@ app.whenReady().then(async () => {
   assert.equal(await js('typeof pluginApi'), 'undefined')
   assert.equal(await js('document.documentElement.hasAttribute("data-desktop-platform")'), false)
   console.log('PASS: native options, trusted origins, isolated preload, themes, pane controls, menu popup, safe caption region, minimum size; screenshots:', output)
-}).catch(error => { console.error(error); process.exitCode = 1 }).finally(() => {
+}).catch((error) => { console.error(error); process.exitCode = 1 }).finally(() => {
   for (const win of windows) if (!win.isDestroyed()) win.destroy()
   server?.close()
   if (kernel && kernel.exitCode === null) {

@@ -16,7 +16,7 @@ module.exports = async function afterPack(context) {
     path.join(__dirname, 'staging', key, 'dsh'),
     path.join(__dirname, '..', 'staging', key, 'dsh'),
   ]
-  const src = candidates.find((p) => fs.existsSync(p))
+  const src = candidates.find(p => fs.existsSync(p))
   if (!src) throw new Error(`staged dsh runtime not found in ${candidates.join(', ')}. Run "node stage-dsh.mjs" first.`)
 
   let resDir

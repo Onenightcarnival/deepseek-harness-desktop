@@ -15,7 +15,7 @@ const ENTRY_REL = path.join('node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.j
 
 /** Compare dotted versions; returns >0 when a is newer than b. */
 function compareVersions(a, b) {
-  const parse = (v) => String(v).replace(/^v/, '').split(/[.-]/).map((s) => (/^\d+$/.test(s) ? Number(s) : s))
+  const parse = v => String(v).replace(/^v/, '').split(/[.-]/).map(s => (/^\d+$/.test(s) ? Number(s) : s))
   const pa = parse(a), pb = parse(b)
   for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
     const x = pa[i], y = pb[i]
@@ -49,7 +49,7 @@ module.exports = { ENTRY_REL, compareVersions, runtimeVersion }
  * Prepend a directory to an env object's PATH using case-insensitive key matching.
  */
 function prependEnvPath(env, dir, delimiter) {
-  const key = Object.keys(env).find((k) => k.toUpperCase() === 'PATH') || 'PATH'
+  const key = Object.keys(env).find(k => k.toUpperCase() === 'PATH') || 'PATH'
   env[key] = env[key] ? `${dir}${delimiter}${env[key]}` : dir
   return env
 }

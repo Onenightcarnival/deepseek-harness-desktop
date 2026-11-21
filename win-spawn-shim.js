@@ -177,7 +177,7 @@ function setupHiddenConsole(deps = {}) {
       env.ComSpec || 'cmd.exe', ['/d', '/q', '/c', 'pause'],
       // stdin is an unwritten pipe: `pause` blocks and keeps the console
       // alive until the attach completes. CREATE_NO_WINDOW via windowsHide.
-      { stdio: ['pipe', 'ignore', 'ignore'], windowsHide: true }
+      { stdio: ['pipe', 'ignore', 'ignore'], windowsHide: true },
     ))
     const sleep = deps.sleep || ((ms) => { try { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms) } catch { /* spin-free fallback: give up */ } })
     const helper = spawnHelper()

@@ -48,4 +48,4 @@ async function test() {
   for (const char of '中文▀▄🐋错误⚠') assert(text.includes(char), char)
   console.log('PASS actual server output capture: interleaved UTF-8, ready URL and Python encoding')
 }
-test().catch(error => { console.error(error); process.exitCode = 1 })
+test().catch((error) => { console.error(error); process.exitCode = 1 })

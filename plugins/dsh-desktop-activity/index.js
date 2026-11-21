@@ -29,7 +29,7 @@ export function isBusy(agents, jobs) {
     for (const owner of [undefined, ...live]) {
       let list = []
       try { list = jobs.list(owner) } catch { continue }
-      if (list.some((job) => job.status === 'running' || job.status === 'stopping')) return true
+      if (list.some(job => job.status === 'running' || job.status === 'stopping')) return true
     }
   }
   return false

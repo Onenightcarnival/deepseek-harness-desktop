@@ -84,7 +84,7 @@ function createWindowChrome({ ipcMain, nativeTheme, Menu, platform = process.pla
     const entry = source(event)
     event.returnValue = entry ? state(entry) : null
   })
-  ipcMain.on('desktop:chrome-resize', event => {
+  ipcMain.on('desktop:chrome-resize', (event) => {
     const entry = source(event)
     if (entry) update(entry)
   })

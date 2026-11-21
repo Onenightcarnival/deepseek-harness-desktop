@@ -29,7 +29,7 @@ try {
 } catch { /* First launch uses the system locale. */ }
 const t = (key, ...values) => translate(key, uiLanguage, ...values)
 const windowChrome = createWindowChrome({ ipcMain, nativeTheme, Menu, getOrigin: () => currentWebUrl, translate: key => t(key),
-  getLanguage: () => uiLanguage, onLanguage: language => {
+  getLanguage: () => uiLanguage, onLanguage: (language) => {
     if (language === uiLanguage) return
     uiLanguage = language
     try { fs.writeFileSync(path.join(app.getPath('userData'), 'ui-language.json'), JSON.stringify(language)) } catch { /* Optional preference persistence. */ }
@@ -71,7 +71,7 @@ function getAppUpdater() {
     // The channel setter turns allowDowngrade on; it is reset right after.
     autoUpdater.channel = APP_FLAVOR === 'full' ? 'full' : 'latest'
     autoUpdater.allowDowngrade = false
-    autoUpdater.logger = { info: (m) => console.log('[updater]', m), warn: (m) => console.warn('[updater]', m), error: (m) => console.error('[updater]', m), debug: () => {} }
+    autoUpdater.logger = { info: m => console.log('[updater]', m), warn: m => console.warn('[updater]', m), error: m => console.error('[updater]', m), debug: () => {} }
     autoUpdater.on('download-progress', (p) => {
       if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setProgressBar(Math.max(0, Math.min(1, p.percent / 100)))
     })
@@ -87,7 +87,7 @@ function getAppUpdater() {
       if (appUpdateState === 'downloading') {
         appUpdateState = 'available'
         buildMenu()
-        dialog.showMessageBox({ type: 'warning', title: 'DeepSeek Harness', message: t("更新下载失败"), detail: String((err && err.message) || err), buttons: [t("好")] })
+        dialog.showMessageBox({ type: 'warning', title: 'DeepSeek Harness', message: t('更新下载失败'), detail: String((err && err.message) || err), buttons: [t('好')] })
       }
     })
     appUpdater = autoUpdater
@@ -117,9 +117,9 @@ async function offerRestartForUpdate(info) {
   const { response } = await dialog.showMessageBox({
     type: 'info',
     title: 'DeepSeek Harness',
-    message: t("v{0} 已下载完成", version),
-    detail: t("重启后完成安装。选择「稍后」则在下次退出应用时安装。"),
-    buttons: [t("立即重启"), t("稍后")],
+    message: t('v{0} 已下载完成', version),
+    detail: t('重启后完成安装。选择「稍后」则在下次退出应用时安装。'),
+    buttons: [t('立即重启'), t('稍后')],
     defaultId: 0,
     cancelId: 1,
   })
@@ -143,7 +143,7 @@ async function checkAppUpdates(interactive) {
   if (!UPDATE_REPO) return
   if (appUpdateState === 'downloaded') { await offerRestartForUpdate(appUpdateInfo); return }
   if (appUpdateState === 'downloading') {
-    if (interactive) await dialog.showMessageBox({ type: 'info', title: 'DeepSeek Harness', message: t("更新正在后台下载"), detail: t("下载完成后会提示重启。"), buttons: [t("好")] })
+    if (interactive) await dialog.showMessageBox({ type: 'info', title: 'DeepSeek Harness', message: t('更新正在后台下载'), detail: t('下载完成后会提示重启。'), buttons: [t('好')] })
     return
   }
   const updater = getAppUpdater()
@@ -160,9 +160,9 @@ async function checkAppUpdates(interactive) {
         const { response } = await dialog.showMessageBox({
           type: 'info',
           title: 'DeepSeek Harness',
-          message: t("发现新版本 v{0}（当前 v{1}）", latest, app.getVersion()),
-          detail: t("在后台下载，完成后重启即可更新。"),
-          buttons: [t("后台下载"), t("前往下载页"), t("取消")],
+          message: t('发现新版本 v{0}（当前 v{1}）', latest, app.getVersion()),
+          detail: t('在后台下载，完成后重启即可更新。'),
+          buttons: [t('后台下载'), t('前往下载页'), t('取消')],
           defaultId: 0,
           cancelId: 2,
         })
@@ -174,7 +174,7 @@ async function checkAppUpdates(interactive) {
       if (interactive) {
         await dialog.showMessageBox({
           type: 'info', title: 'DeepSeek Harness',
-          message: t("当前已是最新版本（v{0}）", app.getVersion()), buttons: [t("好")],
+          message: t('当前已是最新版本（v{0}）', app.getVersion()), buttons: [t('好')],
         })
       }
       return
@@ -194,9 +194,9 @@ async function checkAppUpdates(interactive) {
       const { response } = await dialog.showMessageBox({
         type: 'info',
         title: 'DeepSeek Harness',
-        message: t("发现新版本 v{0}（当前 v{1}）", latest, app.getVersion()),
+        message: t('发现新版本 v{0}（当前 v{1}）', latest, app.getVersion()),
         detail: rel.name || '',
-        buttons: [t("前往下载"), t("取消")],
+        buttons: [t('前往下载'), t('取消')],
         defaultId: 0,
         cancelId: 1,
       })
@@ -204,14 +204,14 @@ async function checkAppUpdates(interactive) {
     } else if (interactive) {
       await dialog.showMessageBox({
         type: 'info', title: 'DeepSeek Harness',
-        message: t("当前已是最新版本（v{0}）", app.getVersion()), buttons: [t("好")],
+        message: t('当前已是最新版本（v{0}）', app.getVersion()), buttons: [t('好')],
       })
     }
   } catch (err) {
     if (interactive) {
       await dialog.showMessageBox({
         type: 'warning', title: 'DeepSeek Harness',
-        message: t("检查更新失败"), detail: String(err && err.message || err), buttons: [t("好")],
+        message: t('检查更新失败'), detail: String(err && err.message || err), buttons: [t('好')],
       })
     }
   }
@@ -297,7 +297,7 @@ function desktopPatchArgs() {
     path.join(process.resourcesPath || '', 'desktop-patch.yml'),
     path.join(__dirname, 'desktop-patch.yml'), // dev (`npm start`)
   ]
-  const p = candidates.find((c) => c && fs.existsSync(c))
+  const p = candidates.find(c => c && fs.existsSync(c))
   return p ? ['--patch', p] : []
 }
 
@@ -317,7 +317,7 @@ function readProxyConfig() {
     try {
       const u = new URL(c.url)
       c = { mode: c.enabled ? 'manual' : 'none', host: u.hostname, port: u.port || '80', bypass: c.bypass || '',
-            auth: !!u.username, login: decodeURIComponent(u.username || ''), remember: true, password: decodeURIComponent(u.password || '') }
+        auth: !!u.username, login: decodeURIComponent(u.username || ''), remember: true, password: decodeURIComponent(u.password || '') }
     } catch { c = {} }
     try { fs.writeFileSync(proxyStorePath(), JSON.stringify(c, null, 2)) } catch { /* keep going */ }
   }
@@ -377,7 +377,7 @@ async function startForwarder() {
   forwarder = await createForwarder({
     getConfig: readProxyConfig,
     resolveSystem: resolveSystemProxy,
-    onError: (err) => console.error('proxy forwarder:', String((err && err.message) || err)),
+    onError: err => console.error('proxy forwarder:', String((err && err.message) || err)),
   })
   if (!forwarder.port) console.error('proxy forwarder could not listen; children use direct connections')
   return forwarder
@@ -438,7 +438,7 @@ function desktopPluginsSourceDir() {
 function ensureDesktopPlugins(runtimeDir) {
   try {
     const srcRoot = desktopPluginsSourceDir()
-    const names = fs.readdirSync(srcRoot).filter((n) => fs.existsSync(path.join(srcRoot, n, 'package.json')))
+    const names = fs.readdirSync(srcRoot).filter(n => fs.existsSync(path.join(srcRoot, n, 'package.json')))
     for (const name of names) {
       const dest = path.join(runtimeDir, 'node_modules', name)
       fs.rmSync(dest, { recursive: true, force: true })
@@ -460,7 +460,7 @@ function ensureDesktopPlugins(runtimeDir) {
 /** The pick dialog title and button in the app language. */
 function pickerStrings() {
   const zh = uiLanguage === 'zh'
-  return zh ? { title: t("选择工作区目录"), buttonLabel: t("选择") } : { title: 'Select Workspace Directory', buttonLabel: 'Select' }
+  return zh ? { title: t('选择工作区目录'), buttonLabel: t('选择') } : { title: 'Select Workspace Directory', buttonLabel: 'Select' }
 }
 
 /**
@@ -613,13 +613,13 @@ function openCliTerminal() {
       'title DeepSeek Harness CLI',
       `set "PATH=${binDir};%PATH%"`,
       ...proxyShimLines(true),
-      t("echo dsh 命令行已就绪：可直接使用 dsh / pnpm 命令"),
-      t("echo 例如：dsh plugin --profile web add ^<插件包^>"),
+      t('echo dsh 命令行已就绪：可直接使用 dsh / pnpm 命令'),
+      t('echo 例如：dsh plugin --profile web add ^<插件包^>'),
       'cmd /K',
       '',
     ].join('\r\n'))
     shell.openPath(cmdFile).then((err) => {
-      if (err) dialog.showErrorBox(t("无法打开命令行窗口"), t("{0}\n\n可手动运行该文件：\n{1}", err, cmdFile))
+      if (err) dialog.showErrorBox(t('无法打开命令行窗口'), t('{0}\n\n可手动运行该文件：\n{1}', err, cmdFile))
     })
     return
   }
@@ -632,8 +632,8 @@ function openCliTerminal() {
       `export PATH="${binDir}:$PATH"`,
       ...proxyShimLines(false),
       'clear',
-      t("echo \"dsh 命令行已就绪：可直接使用 dsh / pnpm 命令\""),
-      t("echo \"例如：dsh plugin --profile web add <插件包>\""),
+      t('echo "dsh 命令行已就绪：可直接使用 dsh / pnpm 命令"'),
+      t('echo "例如：dsh plugin --profile web add <插件包>"'),
       'exec "${SHELL:-/bin/zsh}" -i',
       '',
     ].join('\n'), { mode: 0o755 })
@@ -846,7 +846,7 @@ function applyBootErrorFix(errText) {
     // duplicate loader entry id: a preset bundle's insert collides with an
     // entry already in the user's config. The preset bundle is withdrawn;
     // the user's entry keeps the feature via the carried package.
-    const dupIds = [...errText.matchAll(/duplicate loader entry id: ([^\s'"]+)/g)].map((m) => m[1])
+    const dupIds = [...errText.matchAll(/duplicate loader entry id: ([^\s'"]+)/g)].map(m => m[1])
     if (dupIds.length > 0) {
       let presets = {}
       try { presets = JSON.parse(fs.readFileSync(path.join(bundledDshDir(), 'preset-plugins.json'), 'utf8')).seed || {} } catch { /* minimal */ }
@@ -862,8 +862,8 @@ function applyBootErrorFix(errText) {
           const rel = pj.dsh && pj.dsh.bundle && pj.dsh.bundle.patch
           if (rel) patchText = fs.readFileSync(path.join(runtimeNm, ...name.split('/'), rel), 'utf8')
         } catch { continue }
-        if (dupIds.some((id) => new RegExp(`id:\\s*["']?${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["']?\\s*$`, 'm').test(patchText))) {
-          pkg.dsh.profile.bundles = pkg.dsh.profile.bundles.filter((x) => x !== name)
+        if (dupIds.some(id => new RegExp(`id:\\s*["']?${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["']?\\s*$`, 'm').test(patchText))) {
+          pkg.dsh.profile.bundles = pkg.dsh.profile.bundles.filter(x => x !== name)
           if (pkg.dependencies) delete pkg.dependencies[name]
           // excluded for this app version only; the next installed version
           // retries
@@ -895,10 +895,10 @@ function applyBootErrorFix(errText) {
         try {
           const text = fs.readFileSync(file, 'utf8')
           const lines = text.split(/\r?\n/)
-          const meaningful = lines.filter((l) => l.trim() !== '' && !l.trim().startsWith('#'))
-          if (meaningful.some((l) => l.trim() === '[]') && meaningful.length > 1) {
+          const meaningful = lines.filter(l => l.trim() !== '' && !l.trim().startsWith('#'))
+          if (meaningful.some(l => l.trim() === '[]') && meaningful.length > 1) {
             fs.copyFileSync(file, `${file}.bak-${Date.now()}`)
-            fs.writeFileSync(file, lines.filter((l) => l.trim() !== '[]').join('\n'))
+            fs.writeFileSync(file, lines.filter(l => l.trim() !== '[]').join('\n'))
             console.log(`boot heal: removed stray [] line from ${file} (backup kept)`)
             fixed = true
             continue
@@ -913,14 +913,14 @@ function applyBootErrorFix(errText) {
       } catch (err) { console.error(`quarantine of ${file} failed:`, err) }
     }
     // unresolvable profile bundle: dsh names it verbatim
-    const bundleNames = [...errText.matchAll(/cannot resolve profile bundle "([^"]+)"/g)].map((m) => m[1])
+    const bundleNames = [...errText.matchAll(/cannot resolve profile bundle "([^"]+)"/g)].map(m => m[1])
     if (bundleNames.length > 0) {
       const pkgPath = path.join(profileDir, 'package.json')
       const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'))
       const bundles = (pkg.dsh && pkg.dsh.profile && pkg.dsh.profile.bundles) || []
       for (const name of bundleNames) {
         if (bundles.includes(name) || (pkg.dependencies && pkg.dependencies[name])) {
-          pkg.dsh.profile.bundles = bundles.filter((x) => x !== name)
+          pkg.dsh.profile.bundles = bundles.filter(x => x !== name)
           if (pkg.dependencies) delete pkg.dependencies[name]
           console.log(`boot heal: withdrew unresolvable bundle ${name}`)
           fixed = true
@@ -931,7 +931,7 @@ function applyBootErrorFix(errText) {
       try {
         const managedPath = path.join(app.getPath('userData'), 'managed-presets.json')
         const managed = JSON.parse(fs.readFileSync(managedPath, 'utf8'))
-        fs.writeFileSync(managedPath, JSON.stringify(managed.filter((n) => !bundleNames.includes(n)), null, 2))
+        fs.writeFileSync(managedPath, JSON.stringify(managed.filter(n => !bundleNames.includes(n)), null, 2))
       } catch { /* no list */ }
     }
     return fixed
@@ -984,7 +984,7 @@ function syncPresetPlugins() {
     const profileDir = path.join(app.getPath('home'), '.dsh', 'profiles', 'web')
     const localNm = path.join(profileDir, 'node_modules')
     const runtimeNm = path.join(bundledDshDir(), 'node_modules')
-    const resolvable = (name) => pkgIntactAt(localNm, name) || pkgIntactAt(runtimeNm, name)
+    const resolvable = name => pkgIntactAt(localNm, name) || pkgIntactAt(runtimeNm, name)
 
     // Preset leftovers in the profile's own node_modules shadow the closure
     // (broken ones crash boot, stale versions keep serving the old plugin).
@@ -1010,7 +1010,7 @@ function syncPresetPlugins() {
     }
 
     const exclusions = readPresetExclusions()
-    const desired = Object.keys(manifest).filter((n) => !exclusions.includes(n) && resolvable(n))
+    const desired = Object.keys(manifest).filter(n => !exclusions.includes(n) && resolvable(n))
     for (const name of Object.keys(manifest)) {
       if (exclusions.includes(name)) console.log(`preset ${name} excluded for this version (entry-id conflict)`)
       else if (!resolvable(name)) console.log(`preset ${name} not resolvable by active runtime; skipped`)
@@ -1030,7 +1030,7 @@ function syncPresetPlugins() {
     for (const name of managed) {
       if (desired.includes(name)) continue
       if (pkg.dsh.profile.bundles.includes(name) || pkg.dependencies[name]) {
-        pkg.dsh.profile.bundles = pkg.dsh.profile.bundles.filter((x) => x !== name)
+        pkg.dsh.profile.bundles = pkg.dsh.profile.bundles.filter(x => x !== name)
         delete pkg.dependencies[name]
         console.log(`preset sync: removed ${name}`)
         changed = true
@@ -1349,52 +1349,52 @@ ipcMain.handle('general:save', async (_event, values) => {
 })
 
 function buildMenu() {
-  const editItems = () => [['撤销','undo'],['重做','redo'],['剪切','cut'],['复制','copy'],['粘贴','paste'],['粘贴并匹配样式','pasteAndMatchStyle'],['删除','delete'],['全选','selectAll']].map(([label, role]) => ({label:t(label),role}))
+  const editItems = () => [['撤销','undo'],['重做','redo'],['剪切','cut'],['复制','copy'],['粘贴','paste'],['粘贴并匹配样式','pasteAndMatchStyle'],['删除','delete'],['全选','selectAll']].map(([label, role]) => ({ label:t(label),role }))
   const isMac = process.platform === 'darwin'
   const template = [
-    ...(isMac ? [{ label: 'DeepSeek Harness', submenu: [{label:t('关于 DeepSeek Harness'),role:'about'}, {type:'separator'}, {label:t('服务'),role:'services'}, {type:'separator'}, {label:t('隐藏 DeepSeek Harness'),role:'hide'}, {label:t('隐藏其他应用'),role:'hideOthers'}, {label:t('显示全部'),role:'unhide'}, {type:'separator'}, {label:t('退出'),role:'quit'}] }] : []),
+    ...(isMac ? [{ label: 'DeepSeek Harness', submenu: [{ label:t('关于 DeepSeek Harness'),role:'about' }, { type:'separator' }, { label:t('服务'),role:'services' }, { type:'separator' }, { label:t('隐藏 DeepSeek Harness'),role:'hide' }, { label:t('隐藏其他应用'),role:'hideOthers' }, { label:t('显示全部'),role:'unhide' }, { type:'separator' }, { label:t('退出'),role:'quit' }] }] : []),
     desktopBrowser ? desktopBrowser.shortcuts.fileMenu({ fileMenu: t('文件'), closePage: t('关闭页面') })
-      : { label: t("文件"), role: 'fileMenu', submenu: [{label:t('关闭窗口'),role:'close'}] },
-    { label: t("编辑"), role: 'editMenu', submenu: editItems() },
+      : { label: t('文件'), role: 'fileMenu', submenu: [{ label:t('关闭窗口'),role:'close' }] },
+    { label: t('编辑'), role: 'editMenu', submenu: editItems() },
     {
-      label: t("查看"),
+      label: t('查看'),
       submenu: [
-        { label: t("重新加载"), role: 'reload' }, { label: t("强制重新加载"), role: 'forceReload' }, { label: t("开发者工具"), role: 'toggleDevTools' },
+        { label: t('重新加载'), role: 'reload' }, { label: t('强制重新加载'), role: 'forceReload' }, { label: t('开发者工具'), role: 'toggleDevTools' },
         { type: 'separator' },
-        { label: t("实际大小"), role: 'resetZoom' }, { label: t("放大"), role: 'zoomIn' }, { label: t("缩小"), role: 'zoomOut' },
-        { type: 'separator' }, { label: t("切换全屏"), role: 'togglefullscreen' },
+        { label: t('实际大小'), role: 'resetZoom' }, { label: t('放大'), role: 'zoomIn' }, { label: t('缩小'), role: 'zoomOut' },
+        { type: 'separator' }, { label: t('切换全屏'), role: 'togglefullscreen' },
       ],
     },
-    { label: t("窗口"), role: 'windowMenu', submenu: [{label:t('最小化'),role:'minimize'},{label:t('缩放窗口'),role:'zoom'}, ...(isMac ? [{label:t('全部置于前台'),role:'front'}] : [])] },
+    { label: t('窗口'), role: 'windowMenu', submenu: [{ label:t('最小化'),role:'minimize' },{ label:t('缩放窗口'),role:'zoom' }, ...(isMac ? [{ label:t('全部置于前台'),role:'front' }] : [])] },
     {
-      label: t("插件"),
+      label: t('插件'),
       submenu: [
-        { label: t("配置中心…（插件 / 通用 / 代理）"), click: () => { openPluginManager() } },
-        { label: t("打开命令行窗口"), click: () => { openCliTerminal() } },
+        { label: t('配置中心…（插件 / 通用 / 代理）'), click: () => { openPluginManager() } },
+        { label: t('打开命令行窗口'), click: () => { openCliTerminal() } },
       ],
     },
     {
-      label: t("帮助"),
+      label: t('帮助'),
       submenu: [
-        { label: t("内核版本：v{0}", runtimeVersion(bundledDshDir()) || '?'), enabled: false },
+        { label: t('内核版本：v{0}', runtimeVersion(bundledDshDir()) || '?'), enabled: false },
         appUpdateState === 'downloaded'
-          ? { label: t("重启以更新到 v{0}…", (appUpdateInfo && appUpdateInfo.version) || ''), click: () => { offerRestartForUpdate(appUpdateInfo) } }
+          ? { label: t('重启以更新到 v{0}…', (appUpdateInfo && appUpdateInfo.version) || ''), click: () => { offerRestartForUpdate(appUpdateInfo) } }
           : appUpdateState === 'downloading'
-            ? { label: t("正在下载应用更新…"), enabled: false }
-            : { label: t("检查应用更新…"), click: () => { checkAppUpdates(true) } },
+            ? { label: t('正在下载应用更新…'), enabled: false }
+            : { label: t('检查应用更新…'), click: () => { checkAppUpdates(true) } },
         { type: 'separator' },
-        { label: t("GitHub 仓库"), click: () => { if (UPDATE_REPO) shell.openExternal(`https://github.com/${UPDATE_REPO}`) } },
+        { label: t('GitHub 仓库'), click: () => { if (UPDATE_REPO) shell.openExternal(`https://github.com/${UPDATE_REPO}`) } },
       ],
     },
   ]
   const items = process.platform === 'win32' ? [
-    { id: 'desktop-application', label: t("应用"), submenu: [
-      { label: t("配置中心…"), accelerator: 'CmdOrCtrl+,', click: () => { openPluginManager() } },
+    { id: 'desktop-application', label: t('应用'), submenu: [
+      { label: t('配置中心…'), accelerator: 'CmdOrCtrl+,', click: () => { openPluginManager() } },
       { type: 'separator' },
       ...template.filter(item => item.role !== 'editMenu'),
-      { type: 'separator' }, { label: t("退出"), role: 'quit' },
+      { type: 'separator' }, { label: t('退出'), role: 'quit' },
     ] },
-    { id: 'desktop-edit', label: t("编辑"), role: 'editMenu', submenu: editItems() },
+    { id: 'desktop-edit', label: t('编辑'), role: 'editMenu', submenu: editItems() },
   ] : template
   Menu.setApplicationMenu(Menu.buildFromTemplate(items))
   if (process.platform === 'win32') for (const win of BrowserWindow.getAllWindows()) win.setMenuBarVisibility(false)
@@ -1413,8 +1413,8 @@ async function runDshCli(args) {
     const onChunk = (c) => { out = (out + c.toString()).slice(-20000) }
     child.stdout.on('data', onChunk)
     child.stderr.on('data', onChunk)
-    child.on('exit', (code) => resolve({ code, output: out }))
-    child.on('error', (err) => resolve({ code: -1, output: String(err) }))
+    child.on('exit', code => resolve({ code, output: out }))
+    child.on('error', err => resolve({ code: -1, output: String(err) }))
   })
 }
 
@@ -1429,7 +1429,7 @@ function openPluginManager() {
     height: 700,
     minWidth: 760,
     minHeight: 540,
-    title: t("配置中心"),
+    title: t('配置中心'),
     ...windowChrome.options(),
     parent: mainWindow || undefined,
     webPreferences: {
@@ -1481,9 +1481,9 @@ ipcMain.handle('plugins:run', async (_event, action, spec) => {
   // Args go through spawn(argv[]) without a shell; only whitespace/control
   // characters are rejected.
   if (cleaned.length === 0 || cleaned.length > 300 || /[\s'"`\\]/.test(cleaned)) {
-    return { code: -1, output: t("无效的包名") }
+    return { code: -1, output: t('无效的包名') }
   }
-  if (action !== 'add' && action !== 'remove') return { code: -1, output: t("无效操作") }
+  if (action !== 'add' && action !== 'remove') return { code: -1, output: t('无效操作') }
   const result = await runDshCli(['plugin', '--profile', 'web', action, cleaned])
   if (action === 'add' && result.code !== 0) {
     result.needsAllowBuilds = parseAllowBuildsRequests(result.output)
@@ -1507,15 +1507,15 @@ function localSpec(protocol, absPath) {
  * text-spec hygiene check; args go through spawn(argv[]).
  */
 ipcMain.handle('plugins:installLocal', async (_event, kind) => {
-  if (kind !== 'dir' && kind !== 'tgz') return { code: -1, output: t("无效操作") }
+  if (kind !== 'dir' && kind !== 'tgz') return { code: -1, output: t('无效操作') }
   const opts = kind === 'dir'
-    ? { title: t("选择插件目录（需含 package.json）"), properties: ['openDirectory'] }
-    : { title: t("选择插件包（npm pack 打出的 .tgz）"), properties: ['openFile'], filters: [{ name: t("npm 包"), extensions: ['tgz'] }] }
+    ? { title: t('选择插件目录（需含 package.json）'), properties: ['openDirectory'] }
+    : { title: t('选择插件包（npm pack 打出的 .tgz）'), properties: ['openFile'], filters: [{ name: t('npm 包'), extensions: ['tgz'] }] }
   const { canceled, filePaths } = await dialog.showOpenDialog(pluginWindow || mainWindow, opts)
   if (canceled || filePaths.length === 0) return { canceled: true, code: 0, output: '' }
   const target = filePaths[0]
   if (kind === 'dir' && !fs.existsSync(path.join(target, 'package.json'))) {
-    return { code: -1, output: t("所选目录没有 package.json：\n{0}", target) }
+    return { code: -1, output: t('所选目录没有 package.json：\n{0}', target) }
   }
   const spec = localSpec(kind === 'dir' ? 'link' : 'file', target)
   const result = await runDshCli(['plugin', '--profile', 'web', 'add', spec])
@@ -1682,7 +1682,7 @@ async function downloadFeaturedAsset(asset, dest, onProgress) {
   const digest = hash.digest('hex')
   if (asset.sha256 && digest !== asset.sha256) {
     fs.rmSync(partial, { force: true })
-    throw new Error(t("校验失败：SHA-256 不匹配"))
+    throw new Error(t('校验失败：SHA-256 不匹配'))
   }
   fs.rmSync(dest, { force: true })
   fs.renameSync(partial, dest)
@@ -1720,20 +1720,20 @@ ipcMain.handle('featured:catalog', async (_event, force) => {
  */
 ipcMain.handle('featured:install', async (_event, id) => {
   const entry = featured.FEATURED_PACKAGES.find(e => e.id === id && e.kind !== 'file')
-  if (!entry) return { code: -1, output: t("无效操作") }
-  if (featuredBusy) return { code: -1, output: t("处理中…") }
+  if (!entry) return { code: -1, output: t('无效操作') }
+  if (featuredBusy) return { code: -1, output: t('处理中…') }
   featuredBusy = true
   const log = []
   try {
     const catalog = await featuredCatalog(false)
     const row = catalog.packages.find(p => p.id === id)
-    if (!row || !row.asset) return { code: -1, output: catalog.error || t("没有与当前内核匹配的版本") }
+    if (!row || !row.asset) return { code: -1, output: catalog.error || t('没有与当前内核匹配的版本') }
     const plan = featured.installPlan(entry, featuredInstalled())
-    if (plan.blocked) return { code: -1, output: t("已安装全家桶，子包不能单独安装。") }
+    if (plan.blocked) return { code: -1, output: t('已安装全家桶，子包不能单独安装。') }
     const dest = path.join(featuredDownloadDir(), row.asset.name)
     sendFeaturedProgress({ id, phase: 'download', received: 0, total: row.asset.size })
     await downloadFeaturedAsset(row.asset, dest, (received, total) => sendFeaturedProgress({ id, phase: 'download', received, total }))
-    log.push(`${t("已下载")} ${row.asset.name}${row.asset.sha256 ? ' (SHA-256 OK)' : ''}`)
+    log.push(`${t('已下载')} ${row.asset.name}${row.asset.sha256 ? ' (SHA-256 OK)' : ''}`)
     for (const name of plan.remove) {
       sendFeaturedProgress({ id, phase: 'remove', name })
       log.push(`> dsh plugin --profile ${featured.FEATURED_PROFILE} remove ${name}`)
@@ -1761,18 +1761,18 @@ ipcMain.handle('featured:install', async (_event, id) => {
 /** Save a download-only catalog entry (browser extension) where the user chooses. */
 ipcMain.handle('featured:download', async (_event, id) => {
   const entry = featured.FEATURED_PACKAGES.find(e => e.id === id && e.kind === 'file')
-  if (!entry) return { code: -1, output: t("无效操作") }
-  if (featuredBusy) return { code: -1, output: t("处理中…") }
+  if (!entry) return { code: -1, output: t('无效操作') }
+  if (featuredBusy) return { code: -1, output: t('处理中…') }
   const catalog = await featuredCatalog(false)
   const row = catalog.packages.find(p => p.id === id)
-  if (!row || !row.asset) return { code: -1, output: catalog.error || t("没有与当前内核匹配的版本") }
+  if (!row || !row.asset) return { code: -1, output: catalog.error || t('没有与当前内核匹配的版本') }
   const { canceled, filePath } = await dialog.showSaveDialog(pluginWindow || mainWindow, { defaultPath: path.join(app.getPath('downloads'), row.asset.name) })
   if (canceled || !filePath) return { canceled: true, code: 0, output: '' }
   featuredBusy = true
   try {
     await downloadFeaturedAsset(row.asset, filePath, (received, total) => sendFeaturedProgress({ id, phase: 'download', received, total }))
     shell.showItemInFolder(filePath)
-    return { code: 0, output: `${t("已下载")} ${filePath}`, path: filePath }
+    return { code: 0, output: `${t('已下载')} ${filePath}`, path: filePath }
   } catch (err) {
     return { code: -1, output: String((err && err.message) || err) }
   } finally {
@@ -1786,14 +1786,14 @@ ipcMain.handle('featured:openRelease', async (_event, which) => {
   const catalog = await featuredCatalog(false)
   const url = which === 'compatible' ? catalog.compatible && catalog.compatible.htmlUrl
     : which === 'latest' ? catalog.latest && catalog.latest.htmlUrl
-    : catalog.releasesUrl
+      : catalog.releasesUrl
   if (url) shell.openExternal(url)
 })
 
 // ---- proxy config ----
 ipcMain.handle('proxy:get', async () => readProxyConfig())
 ipcMain.handle('proxy:save', async (_event, config) => {
-  if (!config || typeof config !== 'object') return { ok: false, error: t("数据格式无效") }
+  if (!config || typeof config !== 'object') return { ok: false, error: t('数据格式无效') }
   const c = {
     mode: config.mode === 'manual' ? 'manual' : config.mode === 'system' ? 'system' : 'none',
     host: String(config.host || '').trim(),
@@ -1807,12 +1807,12 @@ ipcMain.handle('proxy:save', async (_event, config) => {
     insecure: !!config.insecure,
   }
   if (c.mode === 'manual') {
-    if (!/^[\w.-]+$/.test(c.host) || c.host.length > 255) return { ok: false, error: t("主机名无效") }
-    if (!/^\d{1,5}$/.test(c.port) || Number(c.port) < 1 || Number(c.port) > 65535) return { ok: false, error: t("端口需为 1-65535") }
+    if (!/^[\w.-]+$/.test(c.host) || c.host.length > 255) return { ok: false, error: t('主机名无效') }
+    if (!/^\d{1,5}$/.test(c.port) || Number(c.port) < 1 || Number(c.port) > 65535) return { ok: false, error: t('端口需为 1-65535') }
   }
-  if (c.bypass.length > 2000 || /[\r\n\0]/.test(c.bypass)) return { ok: false, error: t("例外列表格式无效") }
-  if (c.login.length > 200 || c.password.length > 200) return { ok: false, error: t("用户名或密码过长") }
-  if (c.caPath && !fs.existsSync(c.caPath)) return { ok: false, error: t("CA 证书文件不存在") }
+  if (c.bypass.length > 2000 || /[\r\n\0]/.test(c.bypass)) return { ok: false, error: t('例外列表格式无效') }
+  if (c.login.length > 200 || c.password.length > 200) return { ok: false, error: t('用户名或密码过长') }
+  if (c.caPath && !fs.existsSync(c.caPath)) return { ok: false, error: t('CA 证书文件不存在') }
   try {
     // password persists only with "remember"; otherwise session-only
     sessionProxyPassword = c.auth && !c.remember ? c.password : ''
@@ -1826,9 +1826,9 @@ ipcMain.handle('proxy:save', async (_event, config) => {
 })
 ipcMain.handle('proxy:pickCa', async () => {
   const { canceled, filePaths } = await dialog.showOpenDialog(pluginWindow || mainWindow, {
-    title: t("选择代理的 CA 证书（PEM 格式）"),
+    title: t('选择代理的 CA 证书（PEM 格式）'),
     properties: ['openFile'],
-    filters: [{ name: t("证书文件"), extensions: ['pem', 'crt', 'cer'] }],
+    filters: [{ name: t('证书文件'), extensions: ['pem', 'crt', 'cer'] }],
   })
   if (canceled || filePaths.length === 0) return { canceled: true }
   return { canceled: false, path: filePaths[0] }
@@ -1842,15 +1842,15 @@ ipcMain.handle('proxy:pickCa', async () => {
 ipcMain.handle('proxy:test', async (_event, config, url) => {
   const target = String(url || '').trim() || 'https://registry.npmjs.org/-/ping'
   let u
-  try { u = new URL(target) } catch { return { ok: false, detail: t("测试地址无效（需以 http:// 或 https:// 开头）") } }
-  if (!/^https?:$/.test(u.protocol)) return { ok: false, detail: t("测试地址需以 http:// 或 https:// 开头") }
+  try { u = new URL(target) } catch { return { ok: false, detail: t('测试地址无效（需以 http:// 或 https:// 开头）') } }
+  if (!/^https?:$/.test(u.protocol)) return { ok: false, detail: t('测试地址需以 http:// 或 https:// 开头') }
   const cfg = { ...(config || {}) }
   const probe = await createForwarder({ getConfig: () => cfg, resolveSystem: resolveSystemProxy })
-  if (!probe.port) return { ok: false, detail: t("本地转发代理无法监听端口") }
+  if (!probe.port) return { ok: false, detail: t('本地转发代理无法监听端口') }
   try {
     const port = Number(u.port) || (u.protocol === 'https:' ? 443 : 80)
     const route = await routeFor(cfg, resolveSystemProxy, u.hostname, port, u.protocol.slice(0, -1))
-    const label = route ? t("{0} → 代理 {1}:{2}，", u.hostname, route.host, route.port) : t("{0} → 直连，", u.hostname)
+    const label = route ? t('{0} → 代理 {1}:{2}，', u.hostname, route.host, route.port) : t('{0} → 直连，', u.hostname)
     const env = applyProxyEnv({ ...process.env, ELECTRON_RUN_AS_NODE: '1' }, probe.port, cfg)
     const script = `
       const t0 = Date.now()
@@ -1867,10 +1867,10 @@ ipcMain.handle('proxy:test', async (_event, config, url) => {
         clearTimeout(timer)
         try {
           const r = JSON.parse(out.trim())
-          if (r.ok) resolve({ ok: true, detail: t("{0}连通（HTTP {1}，{2}ms）", label, r.status, r.ms) })
-          else resolve({ ok: false, detail: t("{0}失败：{1}", label, r.error || `HTTP ${r.status}`) })
+          if (r.ok) resolve({ ok: true, detail: t('{0}连通（HTTP {1}，{2}ms）', label, r.status, r.ms) })
+          else resolve({ ok: false, detail: t('{0}失败：{1}', label, r.error || `HTTP ${r.status}`) })
         } catch {
-          resolve({ ok: false, detail: t("测试进程异常退出") })
+          resolve({ ok: false, detail: t('测试进程异常退出') })
         }
       })
       child.on('error', (err) => { clearTimeout(timer); resolve({ ok: false, detail: String(err) }) })
@@ -1945,8 +1945,8 @@ async function loadWebUi(url) {
  */
 let restartingServer = false
 async function restartDshServer() {
-  if (restartingServer) return { ok: false, error: t("正在重启中，请稍候") }
-  if (quitting) return { ok: false, error: t("应用正在退出") }
+  if (restartingServer) return { ok: false, error: t('正在重启中，请稍候') }
+  if (quitting) return { ok: false, error: t('应用正在退出') }
   restartingServer = true
   try {
     showSplash()
@@ -1980,7 +1980,7 @@ app.whenReady().then(async () => {
   catch { uiLanguage = normalizeLanguage(app.getLocale()) }
   desktopBrowser = createDesktopBrowser({ getWindow: () => mainWindow, getUrl: () => currentWebUrl,
     runtimeDir: bundledDshDir(), userData: app.getPath('userData'), updateMenu: buildMenu,
-    configureSession: target => { browserSessions.add(target); return applyChromiumProxy(readProxyConfig(), target) } })
+    configureSession: (target) => { browserSessions.add(target); return applyChromiumProxy(readProxyConfig(), target) } })
   applyChromiumProxy(readProxyConfig())
   await startForwarder()
   generalSettings = readGeneralSettings()

@@ -112,7 +112,7 @@ function pickCompatibleRelease(releases, kernelVersion) {
  */
 function catalogRows(compatible, installed) {
   const sums = compatible && compatible.sums ? compatible.sums : {}
-  return FEATURED_PACKAGES.map(entry => {
+  return FEATURED_PACKAGES.map((entry) => {
     const installedVersion = installed[entry.name] || null
     let asset = null
     if (compatible) {

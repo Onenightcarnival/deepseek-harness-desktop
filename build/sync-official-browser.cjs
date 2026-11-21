@@ -53,6 +53,6 @@ const finish = '// END OFFICIAL BROWSER BRIDGE'
 const region = `${begin}\n${generated}${finish}`
 const next = source.includes(begin)
   ? source.slice(0, source.indexOf(begin)) + region + source.slice(source.indexOf(finish) + finish.length)
-  : source.replace("const initialState =", region + '\n\nconst initialState =')
+  : source.replace('const initialState =', region + '\n\nconst initialState =')
 write(preload, next)
 console.log(check ? 'PASS: official browser sources are synchronized' : 'Official browser sources synchronized')

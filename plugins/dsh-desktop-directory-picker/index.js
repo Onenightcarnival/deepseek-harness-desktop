@@ -62,7 +62,7 @@ export function pickThroughShell(signal, channel = process) {
 export default class DesktopDirectoryPicker extends DirectoryPicker {
   nativeCapability = {
     kind: 'native',
-    pick: (signal) => pickThroughShell(signal),
+    pick: signal => pickThroughShell(signal),
   }
 
   capability() {

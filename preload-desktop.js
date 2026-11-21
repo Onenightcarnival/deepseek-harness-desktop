@@ -111,19 +111,19 @@ if (initialState) contextBridge.exposeInMainWorld('desktopLocale', { get: () => 
 if (initialState?.purpose === 'settings' && initialState.local) contextBridge.exposeInMainWorld('pluginApi', {
   list: () => ipcRenderer.invoke('plugins:list'),
   run: (action, spec) => ipcRenderer.invoke('plugins:run', action, spec),
-  installLocal: (kind) => ipcRenderer.invoke('plugins:installLocal', kind),
+  installLocal: kind => ipcRenderer.invoke('plugins:installLocal', kind),
   restart: () => ipcRenderer.invoke('plugins:restart'),
   generalGet: () => ipcRenderer.invoke('general:get'),
-  generalSave: (values) => ipcRenderer.invoke('general:save', values),
+  generalSave: values => ipcRenderer.invoke('general:save', values),
   proxyGet: () => ipcRenderer.invoke('proxy:get'),
-  proxySave: (config) => ipcRenderer.invoke('proxy:save', config),
+  proxySave: config => ipcRenderer.invoke('proxy:save', config),
   proxyTest: (config, url) => ipcRenderer.invoke('proxy:test', config, url),
   proxyPickCa: () => ipcRenderer.invoke('proxy:pickCa'),
   serverRestart: () => ipcRenderer.invoke('server:restart'),
-  featuredCatalog: (force) => ipcRenderer.invoke('featured:catalog', force),
-  featuredInstall: (id) => ipcRenderer.invoke('featured:install', id),
-  featuredDownload: (id) => ipcRenderer.invoke('featured:download', id),
-  featuredOpenRelease: (which) => ipcRenderer.invoke('featured:openRelease', which),
+  featuredCatalog: force => ipcRenderer.invoke('featured:catalog', force),
+  featuredInstall: id => ipcRenderer.invoke('featured:install', id),
+  featuredDownload: id => ipcRenderer.invoke('featured:download', id),
+  featuredOpenRelease: which => ipcRenderer.invoke('featured:openRelease', which),
   onFeaturedProgress: (handler) => {
     const listener = (_event, payload) => handler(payload)
     ipcRenderer.on('featured:progress', listener)
@@ -165,7 +165,7 @@ function watchMacLayout() {
   const leading = document.createElement('div')
   leading.id = 'desktop-leading'
   leading.hidden = true
-  const controls = ['toggle', 'new-session'].map(action => {
+  const controls = ['toggle', 'new-session'].map((action) => {
     const button = document.createElement('button')
     button.type = 'button'
     button.setAttribute(`data-desktop-leading-${action}`, '')
@@ -253,7 +253,7 @@ function mountMenu() {
   bar.setAttribute('role', 'menubar')
   bar.setAttribute('aria-label', currentLanguage === 'en' ? 'App menu' : '应用菜单')
   let restoreEditor = () => {}
-  document.addEventListener('focusout', event => {
+  document.addEventListener('focusout', (event) => {
     const editor = event.composedPath()[0]
     if (!(editor instanceof HTMLElement) || shadow.contains(editor)) return
     const input = editor instanceof HTMLInputElement || editor instanceof HTMLTextAreaElement
@@ -286,7 +286,7 @@ function mountMenu() {
       finally { button.setAttribute('aria-expanded', 'false') }
     }
     button.addEventListener('click', open)
-    button.addEventListener('keydown', event => {
+    button.addEventListener('keydown', (event) => {
       if (['ArrowLeft', 'ArrowRight', 'ArrowDown'].includes(event.key)) {
         event.preventDefault()
         if (event.key === 'ArrowDown') void open()
@@ -311,7 +311,7 @@ function watchPalette() {
   document.body.append(probe)
   const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
   let last = '', pending = false
-  const hex = color => {
+  const hex = (color) => {
     context.clearRect(0, 0, 1, 1)
     context.fillStyle = color
     context.fillRect(0, 0, 1, 1)

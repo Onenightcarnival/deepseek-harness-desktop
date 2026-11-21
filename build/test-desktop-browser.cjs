@@ -59,8 +59,8 @@ app.whenReady().then(async () => {
     env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', DSH_HOME: home, DSH_AGENTS_HOME: path.join(home, 'agents'), DSH_TELEMETRY_DISABLED: '1' },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
-  kernel.stdout.on('data', value => { kernelLog += value })
-  kernel.stderr.on('data', value => { kernelLog += value })
+  kernel.stdout.on('data', (value) => { kernelLog += value })
+  kernel.stderr.on('data', (value) => { kernelLog += value })
   await waitFor(() => /dsh web: (http:\/\/127\.0\.0\.1:\d+\S*)/.test(kernelLog), 'kernel ready', 60000)
   origin = kernelLog.match(/dsh web: (http:\/\/127\.0\.0\.1:\d+\S*)/)[1]
   browser = createDesktopBrowser({ getWindow: () => main, getUrl: () => origin, runtimeDir: runtime,
@@ -71,7 +71,7 @@ app.whenReady().then(async () => {
   chrome.attach(main, 'main')
   browser.attach(main)
   main.webContents.on('preload-error', (_event, _file, error) => { throw error })
-  main.webContents.on('console-message', event => {
+  main.webContents.on('console-message', (event) => {
     if (event.level === 'error') fs.appendFileSync(path.join(work, 'console.log'), event.message + '\n')
   })
   await main.loadURL(origin)
@@ -165,7 +165,7 @@ app.whenReady().then(async () => {
   assert.equal(await js('document.documentElement.hasAttribute("data-platform")'), false)
   assert(mainOrigin.startsWith('http://127.0.0.1:'))
   console.log('PASS: main-frame IPC isolation and guest cleanup; artifacts:', work)
-}).catch(async error => {
+}).catch(async (error) => {
   console.error(error); process.exitCode = 1
   if (main && !main.isDestroyed()) {
     fs.writeFileSync(path.join(work, 'failure.txt'), await js('document.body.innerText').catch(() => ''))

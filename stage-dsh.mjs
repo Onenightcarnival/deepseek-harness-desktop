@@ -23,7 +23,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
-const argv = process.argv.slice(2).filter((a) => !a.startsWith('--'))
+const argv = process.argv.slice(2).filter(a => !a.startsWith('--'))
 const updateLocks = process.argv.includes('--update-locks')
 const platform = argv[0] ?? process.platform
 const arch = argv[1] ?? process.arch
@@ -75,7 +75,7 @@ if (!wantLive && fs.existsSync(lockPath)) {
   } else {
     useLock = true
     const rootDeps = lock.packages[''].dependencies ?? {}
-    const lockPlugins = Object.keys(rootDeps).filter((n) => n !== '@deepseek-ai/dsh').sort()
+    const lockPlugins = Object.keys(rootDeps).filter(n => n !== '@deepseek-ai/dsh').sort()
     if (lockPlugins.join() !== [...extraPackages].sort().join()) {
       throw new Error(`锁文件与插件清单不一致：lock=[${lockPlugins}] manifest=[${extraPackages}]。运行 node stage-dsh.mjs --update-locks 重新生成 ${path.basename(lockPath)}`)
     }
@@ -112,7 +112,7 @@ if (!useLock) {
 // registered in the dsh app manifest (same closure as presets). Composed by
 // main.js patch overlays, never seeded into the profile; main.js repeats the
 // copy for upgraded runtimes (ensureDesktopPlugins).
-const desktopPluginNames = fs.readdirSync(path.join(here, 'plugins')).filter((n) => fs.existsSync(path.join(here, 'plugins', n, 'package.json')))
+const desktopPluginNames = fs.readdirSync(path.join(here, 'plugins')).filter(n => fs.existsSync(path.join(here, 'plugins', n, 'package.json')))
 for (const name of desktopPluginNames) {
   const dest = path.join(dir, 'node_modules', name)
   fs.rmSync(dest, { recursive: true, force: true })
@@ -133,7 +133,7 @@ if (extraPackages.length > 0) {
   // symlinks the app's dependency closure into $DSH_HOME/profiles/node_modules
   // at boot, and the web profile resolves plugins through that closure only.
   const rootManifest = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'))
-  const pluginNames = Object.keys(rootManifest.dependencies ?? {}).filter((n) => n !== '@deepseek-ai/dsh')
+  const pluginNames = Object.keys(rootManifest.dependencies ?? {}).filter(n => n !== '@deepseek-ai/dsh')
   const appManifestPath = path.join(dir, 'node_modules', '@deepseek-ai', 'dsh', 'package.json')
   const appManifest = JSON.parse(fs.readFileSync(appManifestPath, 'utf8'))
   appManifest.dependencies ??= {}
@@ -143,7 +143,7 @@ if (extraPackages.length > 0) {
 
   // Registration = resolvable. Activation happens at runtime: main.js seeds
   // each preset into the profile manifest from this file of exact versions.
-  const ver = (name) => JSON.parse(fs.readFileSync(path.join(dir, 'node_modules', ...name.split('/'), 'package.json'), 'utf8')).version
+  const ver = name => JSON.parse(fs.readFileSync(path.join(dir, 'node_modules', ...name.split('/'), 'package.json'), 'utf8')).version
   const presets = { seed: {}, carry: {} }
   for (const name of seedPackages) presets.seed[name] = ver(name)
   for (const name of carryPackages) presets.carry[name] = ver(name)
@@ -169,7 +169,7 @@ execSync(`npm ${['install', 'pnpm@11', ...baseFlags, '--omit=optional', ...cross
 
 // ---- prune ----
 const nm = path.join(dir, 'node_modules')
-const rm = (p) => fs.rmSync(p, { recursive: true, force: true })
+const rm = p => fs.rmSync(p, { recursive: true, force: true })
 
 // node-pty: keep this platform's prebuilds only; drop sources and debug symbols.
 const pty = path.join(nm, 'node-pty')
@@ -209,9 +209,9 @@ const PROSE_MD = /^(readme|changelog|changes|history|contributing|security|code_
 // modules (yaml ships dist/doc/).
 const JUNK_DIRS = new Set(['test', 'tests', '__tests__', 'docs', 'example', 'examples', '.github'])
 let pruned = 0
-const isDeepseek = (p) => p.split(path.sep).includes('@deepseek-ai')
+const isDeepseek = p => p.split(path.sep).includes('@deepseek-ai')
 // Plugin packages keep their prose too: a plugin's README is user-facing.
-const pluginRoots = new Set([...extraPackages, ...desktopPluginNames].map((n) => path.join(nm, ...n.split('/'))))
+const pluginRoots = new Set([...extraPackages, ...desktopPluginNames].map(n => path.join(nm, ...n.split('/'))))
 const inPluginPkg = (p) => { for (const root of pluginRoots) if (p === root || p.startsWith(root + path.sep)) return true; return false }
 const countFiles = (p) => {
   let n = 0

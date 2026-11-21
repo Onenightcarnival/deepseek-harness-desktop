@@ -63,6 +63,7 @@
 | `build/installer.nsh` | 安装与卸载的进程清理、阶段提示和提取钩子 |
 | `build/extract-long-paths.nsh` | 长路径解压、Robocopy 复制与失败重试 |
 | `build/test-*.cjs` / `build/test-*.mjs` | 运行时、窗口、迁移与安装载荷验证 |
+| `.oxlintrc.json` / `.oxlintrc.format.json` | oxlint 的规则检查配置与格式规则配置 |
 | `.github/workflows/release.yml` | 原生构建与发布流程 |
 
 ### 启动与运行时
@@ -179,6 +180,18 @@
 | uv 迁移 | 仅清理应用 bin 中同时包含旧缓存变量和 tools/uv 路径的生成文件；保留自定义启动器和缓存 |
 | 技能 | DSHDESKTOP_DISABLED_SKILLS 传入 userData/disabled-skills/，供 toolkit 读取旧停用技能 |
 
+### 代码检查与格式
+
+| 项目 | 约束 |
+|---|---|
+| 工具 | oxlint，加载 `@stylistic/eslint-plugin` 与 `eslint-plugin-sonarjs`；版本以 `package.json` 为准 |
+| 规则来源 | [deepseek-ai/deepseek-harness 的 `.oxlintrc.json`](https://github.com/deepseek-ai/deepseek-harness/blob/master/.oxlintrc.json) 中适用于 JavaScript 的语法规则、sonarjs 重复检查与格式规则 |
+| `.oxlintrc.format.json` | 可自动修复的格式规则：2 空格缩进、无分号、单引号、多行尾逗号、箭头函数参数括号；`format` 改写，`format:check` 只报告 |
+| `.oxlintrc.json` | 继承格式规则，另含语法规则与 140 列行宽；行宽无自动修复 |
+| 范围 | 仓库内的 `.js`、`.cjs`、`.mjs`；`plugins.html` 的内联脚本与 `desktop.css` 不在范围内 |
+| 忽略 | `node_modules/`、`staging/`、`dist/`、`vendor/`、`.claude/` |
+| 生成区域 | `preload-desktop.js` 的官方浏览器桥区域由 `oxlint-disable` / `oxlint-enable` 注释包围，注释位于 BEGIN / END 标记之外；区域文本由 `build/sync-official-browser.cjs` 生成 |
+
 ### 运行时裁剪
 
 | 文件 | 处理 |
@@ -243,7 +256,11 @@ node build/test-uv-removal.cjs
 node build/test-featured.cjs
 node build/test-packaged-files.cjs
 node -e "require('./runtime.js')"
+npm run lint
+npm run format:check
 ```
+
+`npm run lint` 包含格式规则；`npm run format` 按格式规则改写源码。oxlint 的插件运行时要求 Node.js `^20.19.0 || >=22.12.0`。
 
 ### 服务与代理
 

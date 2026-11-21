@@ -135,6 +135,16 @@ npx electron-builder --mac --arm64
 
 设置 `DSH_FLAVOR=full` 选择 full 清单。开发调试在 staging 后运行 `npm start`。架构、文件职责和验证入口见 [AGENTS.md](AGENTS.md)。
 
+### 代码检查与格式
+
+```sh
+npm run lint          # 规则检查，含格式规则
+npm run format        # 按格式规则改写
+npm run format:check  # 只检查格式，不改写
+```
+
+依赖由 `npm install` 安装。规则来源、范围与忽略路径见 [AGENTS.md](AGENTS.md#代码检查与格式)。
+
 ### 预置插件
 
 | 文件 | 内容 |

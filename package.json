@@ -9,11 +9,18 @@
   "scripts": {
     "start": "electron .",
     "stage": "node stage-dsh.mjs",
-    "dist": "electron-builder"
+    "dist": "electron-builder",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
+    "format": "oxlint -c .oxlintrc.format.json --fix --quiet || oxlint -c .oxlintrc.format.json --fix",
+    "format:check": "oxlint -c .oxlintrc.format.json"
   },
   "devDependencies": {
+    "@stylistic/eslint-plugin": "^5.10.0",
     "electron": "44.0.0",
     "electron-builder": "^26.0.12",
+    "eslint-plugin-sonarjs": "^4.2.2",
+    "oxlint": "1.81.0",
     "semver": "^7.8.5"
   },
   "build": {

@@ -178,7 +178,7 @@
     '浏览器桥': 'Browser bridge',
     '通过 Chrome / Firefox 扩展驱动用户标签页的 browser_* 工具。': "browser_* tools driving the user's tabs through the Chrome / Firefox extension.",
     'AI 订阅': 'AI subscriptions',
-    'Codex、ChatGPT 与 Grok 订阅模型，Codex 搜索、Grok X 搜索，图像与视频生成。': 'Codex, ChatGPT and Grok subscription models, Codex search, Grok X search, image and video generation.',
+    'ChatGPT 订阅模型。': 'ChatGPT subscription models.',
     '配置中心插件': 'Configuration center plugin',
     'MCP 与技能管理、专属 uv / Python 环境、内置插件常用设置。': 'MCP and skill management, dedicated uv / Python environment, common settings of built-in plugins.',
     '记忆': 'Memory',

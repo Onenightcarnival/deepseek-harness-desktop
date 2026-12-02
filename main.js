@@ -1533,12 +1533,12 @@ const FEATURED_CACHE_TTL_MS = 60 * 60 * 1000
 const GITHUB_HEADERS = { accept: 'application/vnd.github+json', 'user-agent': 'dsh-desktop' }
 function featuredCachePath() { return path.join(app.getPath('userData'), 'featured-cache.json') }
 function featuredDownloadDir() { return path.join(app.getPath('userData'), 'featured-downloads') }
-/** Cache: releases listing with ETag, pinned kernel per tag, checksums per tag. */
+/** Cache: releases listing with ETag; pinned kernel, catalog and checksums per tag. */
 function readFeaturedCache() {
+  const empty = { releases: [], kernels: {}, catalogs: {}, sums: {} }
   try {
-    const cache = JSON.parse(fs.readFileSync(featuredCachePath(), 'utf8'))
-    return { releases: [], kernels: {}, sums: {}, ...cache }
-  } catch { return { releases: [], kernels: {}, sums: {} } }
+    return { ...empty, ...JSON.parse(fs.readFileSync(featuredCachePath(), 'utf8')) }
+  } catch { return empty }
 }
 function writeFeaturedCache(cache) {
   try { fs.writeFileSync(featuredCachePath(), JSON.stringify(cache)) } catch { /* Cache only. */ }
@@ -1586,6 +1586,21 @@ async function resolveFeaturedKernel(cache, tag) {
   return kernel
 }
 
+/**
+ * Catalog entries of a toolkit tag (`featured.json`); null when the tag has
+ * none. Tags are immutable, so the answer is cached for good.
+ */
+async function resolveFeaturedCatalog(cache, tag) {
+  if (Object.prototype.hasOwnProperty.call(cache.catalogs, tag)) return cache.catalogs[tag]
+  const url = `https://raw.githubusercontent.com/${featured.FEATURED_REPO}/${encodeURIComponent(tag)}/${featured.CATALOG_FILE}`
+  const res = await electronNet.fetch(url, { headers: { 'user-agent': 'dsh-desktop' } })
+  if (!res.ok && res.status !== 404) throw new Error(`GitHub raw ${res.status}`)
+  const entries = res.ok ? featured.normalizeCatalog(await res.json()) : null
+  cache.catalogs[tag] = entries
+  writeFeaturedCache(cache)
+  return entries
+}
+
 /** `SHA256SUMS.txt` of a release as { fileName: digest }; empty when the release has none. */
 async function fetchFeaturedSums(cache, release) {
   if (cache.sums[release.tag]) return cache.sums[release.tag]
@@ -1600,10 +1615,10 @@ async function fetchFeaturedSums(cache, release) {
 }
 
 /** Installed versions of catalog packages, read from the profile's node_modules. */
-function featuredInstalled() {
+function featuredInstalled(entries) {
   const root = path.join(app.getPath('home'), '.dsh', 'profiles', featured.FEATURED_PROFILE, 'node_modules')
   const installed = {}
-  for (const entry of featured.FEATURED_PACKAGES) {
+  for (const entry of entries) {
     if (entry.kind === 'file') continue
     try {
       installed[entry.name] = String(JSON.parse(fs.readFileSync(path.join(root, entry.name, 'package.json'), 'utf8')).version)
@@ -1615,7 +1630,9 @@ function featuredInstalled() {
 /**
  * The catalog shown by the configuration center: bundled kernel, newest
  * release, the release pinned to this kernel and every package's state.
- * Kernels are resolved newest-first and stop at the first match.
+ * Kernels are resolved newest-first and stop at the first match. Entries
+ * come from the compatible release's tag, or the newest release's when none
+ * matches; `catalogMissing` names a tag without `featured.json`.
  */
 async function featuredCatalog(force) {
   const kernel = runtimeVersion(bundledDshDir())
@@ -1636,16 +1653,23 @@ async function featuredCatalog(force) {
     try { compatible.sums = await fetchFeaturedSums(cache, compatible) } catch { compatible.sums = {} }
   }
   const latest = releases[0] || null
+  const source = compatible || latest
+  let entries = null
+  let catalogError = null
+  if (source) {
+    try { entries = await resolveFeaturedCatalog(cache, source.tag) } catch (err) { catalogError = String((err && err.message) || err) }
+  }
   return {
     kernel,
     fromCache,
     fetchedAt: cache.fetchedAt || null,
-    error: error || resolveError || null,
+    error: error || resolveError || catalogError || null,
     latest: latest ? { version: latest.version, kernel: latest.kernel ?? null, htmlUrl: latest.htmlUrl } : null,
     compatible: compatible
       ? { version: compatible.version, tag: compatible.tag, htmlUrl: compatible.htmlUrl, publishedAt: compatible.publishedAt }
       : null,
-    packages: featured.catalogRows(compatible, featuredInstalled()),
+    catalogMissing: source && !catalogError && entries === null ? source.version : null,
+    packages: entries ? featured.catalogRows(entries, compatible, featuredInstalled(entries)) : [],
     releasesUrl: `https://github.com/${featured.FEATURED_REPO}/releases`,
   }
 }
@@ -1721,21 +1745,20 @@ ipcMain.handle('featured:catalog', async (_event, force) => {
  * profile references it by path.
  */
 ipcMain.handle('featured:install', async (_event, id) => {
-  const entry = featured.FEATURED_PACKAGES.find(e => e.id === id && e.kind !== 'file')
-  if (!entry) return { code: -1, output: t('无效操作') }
   if (featuredBusy) return { code: -1, output: t('处理中…') }
   featuredBusy = true
   const log = []
   try {
     const catalog = await featuredCatalog(false)
-    const row = catalog.packages.find(p => p.id === id)
-    if (!row || !row.asset) return { code: -1, output: catalog.error || t('没有与当前内核匹配的版本') }
-    const plan = featured.installPlan(entry, featuredInstalled())
+    const entry = catalog.packages.find(p => p.id === id && p.kind !== 'file')
+    if (!entry) return { code: -1, output: catalog.error || t('无效操作') }
+    if (!entry.asset) return { code: -1, output: catalog.error || t('没有与当前内核匹配的版本') }
+    const plan = featured.installPlan(entry, catalog.packages, featuredInstalled(catalog.packages))
     if (plan.blocked) return { code: -1, output: t('已安装全家桶，子包不能单独安装。') }
-    const dest = path.join(featuredDownloadDir(), row.asset.name)
-    sendFeaturedProgress({ id, phase: 'download', received: 0, total: row.asset.size })
-    await downloadFeaturedAsset(row.asset, dest, (received, total) => sendFeaturedProgress({ id, phase: 'download', received, total }))
-    log.push(`${t('已下载')} ${row.asset.name}${row.asset.sha256 ? ' (SHA-256 OK)' : ''}`)
+    const dest = path.join(featuredDownloadDir(), entry.asset.name)
+    sendFeaturedProgress({ id, phase: 'download', received: 0, total: entry.asset.size })
+    await downloadFeaturedAsset(entry.asset, dest, (received, total) => sendFeaturedProgress({ id, phase: 'download', received, total }))
+    log.push(`${t('已下载')} ${entry.asset.name}${entry.asset.sha256 ? ' (SHA-256 OK)' : ''}`)
     for (const name of plan.remove) {
       sendFeaturedProgress({ id, phase: 'remove', name })
       log.push(`> dsh plugin --profile ${featured.FEATURED_PROFILE} remove ${name}`)
@@ -1762,12 +1785,11 @@ ipcMain.handle('featured:install', async (_event, id) => {
 
 /** Save a download-only catalog entry (browser extension) where the user chooses. */
 ipcMain.handle('featured:download', async (_event, id) => {
-  const entry = featured.FEATURED_PACKAGES.find(e => e.id === id && e.kind === 'file')
-  if (!entry) return { code: -1, output: t('无效操作') }
   if (featuredBusy) return { code: -1, output: t('处理中…') }
   const catalog = await featuredCatalog(false)
-  const row = catalog.packages.find(p => p.id === id)
-  if (!row || !row.asset) return { code: -1, output: catalog.error || t('没有与当前内核匹配的版本') }
+  const row = catalog.packages.find(p => p.id === id && p.kind === 'file')
+  if (!row) return { code: -1, output: catalog.error || t('无效操作') }
+  if (!row.asset) return { code: -1, output: catalog.error || t('没有与当前内核匹配的版本') }
   const { canceled, filePath } = await dialog.showSaveDialog(pluginWindow || mainWindow, { defaultPath: path.join(app.getPath('downloads'), row.asset.name) })
   if (canceled || !filePath) return { canceled: true, code: 0, output: '' }
   featuredBusy = true

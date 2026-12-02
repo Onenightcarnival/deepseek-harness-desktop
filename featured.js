@@ -7,34 +7,63 @@
  * Compatibility rule: every toolkit tag pins exactly one kernel version in
  * the repository root package.json (`dependencies["@deepseek-ai/dsh"]`); a
  * release is compatible when that pin equals the bundled kernel version.
+ *
+ * Catalog: every toolkit tag carries `featured.json` at the repository root,
+ * listing its packages with their copy; `normalizeCatalog` validates it.
  */
 
 /** GitHub repository ("owner/name") whose releases carry the toolkit packages. */
 const FEATURED_REPO = 'Onenightcarnival/dsh-toolkit'
 /** Profile whose plugins the configuration center manages. */
 const FEATURED_PROFILE = 'web'
-/** The all-in-one package; mutually exclusive with every `module` package. */
-const TOOLKIT_ID = 'toolkit'
+/** Catalog file at the root of every toolkit tag. */
+const CATALOG_FILE = 'featured.json'
+
+const ENTRY_ID = /^[a-z0-9][a-z0-9-]{0,63}$/
+const ASSET_STEM = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/
+const NPM_NAME = /^(?:@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*$/
+const EXT_OF_KIND = { bundle: 'tgz', module: 'tgz', file: 'zip' }
+const TEXT_LIMIT = 400
+
+/** `{ zh, en }` copy; a missing language takes the other one. */
+function localizedText(value) {
+  if (!value || typeof value !== 'object') return null
+  const zh = typeof value.zh === 'string' ? value.zh.trim().slice(0, TEXT_LIMIT) : ''
+  const en = typeof value.en === 'string' ? value.en.trim().slice(0, TEXT_LIMIT) : ''
+  if (!zh && !en) return null
+  return { zh: zh || en, en: en || zh }
+}
 
 /**
- * Catalog entries. `asset` is the release file stem (`<asset>-<version>.tgz`);
- * `kind` is `bundle` (all-in-one), `module` (standalone plugin) or `file`
- * (downloaded only, never installed as a plugin).
+ * Catalog entries of one toolkit tag. Each entry is `{ id, kind, name,
+ * asset, ext, title, description }`: `kind` is `bundle` (all-in-one, at most
+ * one), `module` (standalone plugin, exclusive with the bundle) or `file`
+ * (downloaded only); `asset` is the release file stem (`<asset>-<version>.<ext>`);
+ * `name` is the npm package name of `bundle` / `module` entries. Invalid,
+ * duplicate and second-bundle entries are dropped.
+ * @returns the entries, or null when `json` has no `packages` list.
  */
-const FEATURED_PACKAGES = Object.freeze([
-  { id: TOOLKIT_ID, kind: 'bundle', name: '@onenightcarnival/dsh-toolkit', asset: 'onenightcarnival-dsh-toolkit', ext: 'tgz' },
-  { id: 'rdb', kind: 'module', name: '@onenightcarnival/dsh-rdb', asset: 'onenightcarnival-dsh-rdb', ext: 'tgz' },
-  { id: 's3', kind: 'module', name: '@onenightcarnival/dsh-s3', asset: 'onenightcarnival-dsh-s3', ext: 'tgz' },
-  { id: 'http', kind: 'module', name: '@onenightcarnival/dsh-http', asset: 'onenightcarnival-dsh-http', ext: 'tgz' },
-  { id: 'otel', kind: 'module', name: '@onenightcarnival/dsh-otel', asset: 'onenightcarnival-dsh-otel', ext: 'tgz' },
-  { id: 'browser', kind: 'module', name: '@onenightcarnival/dsh-bridge-browser', asset: 'onenightcarnival-dsh-bridge-browser', ext: 'tgz' },
-  { id: 'subscriptions', kind: 'module', name: '@onenightcarnival/dsh-subscriptions', asset: 'onenightcarnival-dsh-subscriptions', ext: 'tgz' },
-  { id: 'config-center', kind: 'module', name: '@onenightcarnival/dsh-config-center', asset: 'onenightcarnival-dsh-config-center', ext: 'tgz' },
-  { id: 'memory', kind: 'module', name: '@onenightcarnival/dsh-memory', asset: 'onenightcarnival-dsh-memory', ext: 'tgz' },
-  { id: 'gateway', kind: 'module', name: '@onenightcarnival/dsh-gateway', asset: 'onenightcarnival-dsh-gateway', ext: 'tgz' },
-  { id: 'html', kind: 'module', name: '@onenightcarnival/dsh-html', asset: 'onenightcarnival-dsh-html', ext: 'tgz' },
-  { id: 'extension', kind: 'file', name: 'dsh-browser-extension', asset: 'dsh-browser-extension-chrome', ext: 'zip' },
-])
+function normalizeCatalog(json) {
+  if (!json || !Array.isArray(json.packages)) return null
+  const entries = []
+  const ids = new Set()
+  let bundle = false
+  for (const p of json.packages) {
+    if (!p || typeof p !== 'object') continue
+    const ext = EXT_OF_KIND[p.kind]
+    if (!ext || p.ext !== ext || !ENTRY_ID.test(String(p.id)) || ids.has(p.id)) continue
+    if (typeof p.asset !== 'string' || !ASSET_STEM.test(p.asset)) continue
+    if (typeof p.name !== 'string' || p.name.length === 0 || p.name.length > 214) continue
+    if (p.kind !== 'file' && !NPM_NAME.test(p.name)) continue
+    if (p.kind === 'bundle' && bundle) continue
+    const title = localizedText(p.title)
+    if (!title) continue
+    ids.add(p.id)
+    if (p.kind === 'bundle') bundle = true
+    entries.push({ id: p.id, kind: p.kind, name: p.name, asset: p.asset, ext, title, description: localizedText(p.description) || { zh: '', en: '' } })
+  }
+  return entries
+}
 
 const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
 
@@ -109,11 +138,12 @@ function pickCompatibleRelease(releases, kernelVersion) {
 /**
  * Catalog rows for the UI: install state of every entry against the
  * compatible release and the installed package versions.
+ * @param entries - normalized catalog entries.
  * @param installed - { [packageName]: version } read from the profile.
  */
-function catalogRows(compatible, installed) {
+function catalogRows(entries, compatible, installed) {
   const sums = compatible && compatible.sums ? compatible.sums : {}
-  return FEATURED_PACKAGES.map((entry) => {
+  return entries.map((entry) => {
     const installedVersion = installed[entry.name] || null
     let asset = null
     if (compatible) {
@@ -134,23 +164,25 @@ function catalogRows(compatible, installed) {
 /**
  * Packages that must be removed before `entry` is installed: the bundle
  * replaces installed modules; a module cannot join an installed bundle.
+ * @param entries - normalized catalog entries.
+ * @param installed - { [packageName]: version } read from the profile.
  * @returns { remove: string[] } or { blocked: 'bundle-installed' }.
  */
-function installPlan(entry, installed) {
+function installPlan(entry, entries, installed) {
   if (entry.kind === 'bundle') {
-    const remove = FEATURED_PACKAGES.filter(e => e.kind === 'module' && installed[e.name]).map(e => e.name)
+    const remove = entries.filter(e => e.kind === 'module' && installed[e.name]).map(e => e.name)
     return { remove }
   }
   if (entry.kind === 'module') {
-    const bundle = FEATURED_PACKAGES.find(e => e.kind === 'bundle')
-    if (installed[bundle.name]) return { blocked: 'bundle-installed' }
+    const bundle = entries.find(e => e.kind === 'bundle')
+    if (bundle && installed[bundle.name]) return { blocked: 'bundle-installed' }
     return { remove: [] }
   }
   return { remove: [] }
 }
 
 module.exports = {
-  FEATURED_REPO, FEATURED_PROFILE, FEATURED_PACKAGES, TOOLKIT_ID,
-  releaseVersion, pinnedKernel, assetName, parseSha256Sums, normalizeReleases,
+  FEATURED_REPO, FEATURED_PROFILE, CATALOG_FILE,
+  releaseVersion, pinnedKernel, normalizeCatalog, assetName, parseSha256Sums, normalizeReleases,
   pickCompatibleRelease, catalogRows, installPlan,
 }

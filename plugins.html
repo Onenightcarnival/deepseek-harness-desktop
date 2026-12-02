@@ -326,21 +326,8 @@
   $('spec').addEventListener('keydown', (e) => { if (e.key === 'Enter') runPlugin('add', $('spec').value.trim()) })
 
   // ================= 精选 =================
-  // 目录条目来自主进程（featured.js）；标题与说明按 id 取本地字典。
-  const F_META = {
-    toolkit: { title: "全家桶 dsh-toolkit", desc: "全部子包合一的集成包：数据库、S3 存储、HTTP 请求、可观测、浏览器桥、AI 订阅、配置中心、记忆、API 网关与 HTML 编辑。" },
-    rdb: { title: "数据库", desc: "关系数据库工作台：SQLite / PostgreSQL / MySQL / GaussDB，数据表格、结构浏览与 SQL 编辑器，db_* 工具。" },
-    s3: { title: "S3 存储", desc: "S3 兼容对象存储浏览器：MinIO / OSS / COS / R2，s3_* 工具。" },
-    http: { title: "HTTP 请求", desc: "HTTP API 请求工具：宿主保管凭证的 API 目标、请求构造器、响应查看器与共享历史，http_* 工具。" },
-    otel: { title: "可观测", desc: "OpenTelemetry GenAI 导出到 Langfuse 等 OTLP 后端。" },
-    browser: { title: "浏览器桥", desc: "通过 Chrome / Firefox 扩展驱动用户标签页的 browser_* 工具。" },
-    subscriptions: { title: "AI 订阅", desc: "ChatGPT 订阅模型。" },
-    'config-center': { title: "配置中心插件", desc: "MCP 与技能管理、专属 uv / Python 环境、内置插件常用设置。" },
-    memory: { title: "记忆", desc: "分层职业记忆：简历、经验、人工更正与版本历史，memory_* 工具。" },
-    gateway: { title: "API 网关", desc: "以 OpenAI Chat / Responses 与 Anthropic Messages 协议对外提供已配置的模型，含 API 密钥与用量统计。" },
-    html: { title: "HTML 编辑", desc: "HTML 预览：选取元素引用到对话输入框、就地修改文字，附原型、幻灯片与报告技能。" },
-    extension: { title: "浏览器扩展", desc: "与浏览器桥配对的 Chrome 扩展，解压到固定目录后以开发者模式加载。" },
-  }
+  // 目录条目、标题与说明来自匹配 Release 标签下的 featured.json，按界面语言取中文或英文。
+  const fText = (value) => (value && value[desktopI18n.normalizeLanguage(document.documentElement.lang)]) || ''
   let fCatalog = null
   let fBusy = false
   function fMsg(text, cls) { const m = $('f-msg'); m.textContent = text; m.className = 'msg ' + (cls || '') }
@@ -361,16 +348,16 @@
     else if (c.latest) summary += ' · ' + t("无匹配版本，最新 v{0} 对应内核 v{1}", c.latest.version, c.latest.kernel || '?')
     $('f-summary').textContent = summary
     if (c.error) fMsg(t("获取 Release 信息失败：{0}", c.error), 'err')
+    else if (c.catalogMissing) fMsg(t("toolkit v{0} 未提供插件目录", c.catalogMissing), 'err')
     const box = $('f-cards')
     box.innerHTML = ''
     const bundleInstalled = c.packages.some(p => p.kind === 'bundle' && p.installedVersion)
     const moduleInstalled = c.packages.some(p => p.kind === 'module' && p.installedVersion)
     for (const p of c.packages) {
-      const meta = F_META[p.id] || { title: p.name, desc: '' }
       const card = fEl('div', 'cs-card f-card' + (p.kind === 'bundle' ? ' bundle' : ''))
       card.dataset.id = p.id
       const title = fEl('div', 'cs-card-title')
-      title.append(fEl('span', '', t(meta.title)))
+      title.append(fEl('span', '', fText(p.title) || p.name))
       const foot = fEl('div', 'f-foot')
       const action = (label, cls, handler) => { const b = fEl('button', cls, label); b.disabled = fBusy; b.onclick = handler; return b }
       let tag = null
@@ -397,7 +384,7 @@
       const bar = fEl('div', 'f-bar')
       bar.hidden = true
       bar.appendChild(document.createElement('i'))
-      card.append(title, fEl('div', 'f-name', p.name), fEl('div', 'f-desc', t(meta.desc)), foot, bar)
+      card.append(title, fEl('div', 'f-name', p.name), fEl('div', 'f-desc', fText(p.description)), foot, bar)
       box.appendChild(card)
     }
   }

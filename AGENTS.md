@@ -41,7 +41,7 @@
 |---|---|
 | `main.js` | 服务进程、窗口、菜单、应用更新、CLI 启动器、配置中心 IPC、托盘与系统唤醒 |
 | `runtime.js` | 版本比较、配置归一化与代理函数 |
-| `featured.js` | 精选插件目录：toolkit Release 归一化、内核固定版本解析、校验文件解析、安装状态与互斥计划 |
+| `featured.js` | 精选插件目录：toolkit Release 归一化、内核固定版本解析、目录校验、校验文件解析、安装状态与互斥计划 |
 | `win-spawn-shim.js` | 子进程窗口策略、隐形宿主控制台与预加载传播 |
 | `plugins/dsh-desktop-directory-picker` | 工作区系统目录选择器 |
 | `plugins/dsh-desktop-activity` | 每 2 秒读取 agents/jobs，经 IPC 上报忙闲 |
@@ -127,7 +127,9 @@
 
 | 项目 | 契约 |
 |---|---|
-| 目录 | `featured.js` 的 FEATURED_PACKAGES 固定列出全家桶、子包与浏览器扩展；标题与说明在配置中心页按 id 取 `desktop-i18n.js` 字典 |
+| 目录 | 读取 tag 对应 `raw.githubusercontent.com/<repo>/<tag>/featured.json`：每个条目含 id、kind（bundle / module / file）、包名、发布文件名前缀、扩展名与中英文标题、说明；来源为兼容 Release，无兼容时为最新 Release；tag 结果永久缓存，缺少该文件时返回 catalogMissing 与空列表 |
+| 目录校验 | `normalizeCatalog` 丢弃 id 重复、第二个 bundle、扩展名与 kind 不符（bundle / module 为 tgz，file 为 zip）、包名不是 npm 包名、文件名前缀含路径字符或缺少标题的条目；单语文案以另一语言补齐 |
+| 文案 | 配置中心页按界面语言显示条目的 title / description，桌面壳不内置条目文案 |
 | Release 列表 | `api.github.com/repos/<FEATURED_REPO>/releases?per_page=30`，缓存 userData/featured-cache.json，TTL 一小时，携带 ETag 重验；请求失败保留缓存并返回 error |
 | 兼容判定 | 读取 tag 对应 `raw.githubusercontent.com/<repo>/<tag>/package.json` 的 `dependencies["@deepseek-ai/dsh"]`，仅接受精确版本；与 `runtimeVersion(bundledDshDir())` 相等即兼容，从新到旧取第一个命中；tag 结果永久缓存 |
 | 校验 | Release 的 SHA256SUMS.txt 按 tag 缓存；下载时流式计算 SHA-256，已知摘要不匹配则删除文件并失败 |

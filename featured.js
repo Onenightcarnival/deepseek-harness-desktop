@@ -32,6 +32,7 @@ const FEATURED_PACKAGES = Object.freeze([
   { id: 'config-center', kind: 'module', name: '@onenightcarnival/dsh-config-center', asset: 'onenightcarnival-dsh-config-center', ext: 'tgz' },
   { id: 'memory', kind: 'module', name: '@onenightcarnival/dsh-memory', asset: 'onenightcarnival-dsh-memory', ext: 'tgz' },
   { id: 'gateway', kind: 'module', name: '@onenightcarnival/dsh-gateway', asset: 'onenightcarnival-dsh-gateway', ext: 'tgz' },
+  { id: 'html', kind: 'module', name: '@onenightcarnival/dsh-html', asset: 'onenightcarnival-dsh-html', ext: 'tgz' },
   { id: 'extension', kind: 'file', name: 'dsh-browser-extension', asset: 'dsh-browser-extension-chrome', ext: 'zip' },
 ])
 

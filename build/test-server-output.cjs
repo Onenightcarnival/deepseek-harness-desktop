@@ -21,7 +21,7 @@ async function test() {
     dshEntry: () => 'kernel.js', logFile: () => 'dsh-server.log',
     ensureDesktopPlugins: noop, syncPresetPlugins: noop, healUnresolvableEntries: noop,
     writeCliLaunchers: () => __dirname, prependEnvPath: noop, withProxyEnv: noop, withNodePreloadEnv: noop,
-    nodePreloadArgs: () => [], desktopPatchArgs: () => [], pickerPatchArgs: () => [],
+    nodePreloadArgs: () => [], desktopPatchArgs: () => [], shellPluginPatchArgs: () => [],
     onServerMessage: noop, STARTUP_TIMEOUT_MS: 1000,
     READY_RE: /dsh web: (http:\/\/127\.0\.0\.1:\d+\S*)/,
     spawn(_exe, _args, options) {

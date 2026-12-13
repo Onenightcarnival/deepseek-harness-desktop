@@ -53,8 +53,8 @@ function contextMenuItems(params, translate = key => key) {
   return []
 }
 
-/** 管理标题栏外观、全屏状态、右键菜单和 Windows 原生菜单的受限 IPC。 */
-function createWindowChrome({ ipcMain, nativeTheme, Menu, platform = process.platform, getOrigin, getLanguage = () => 'zh', onLanguage = () => {}, translate = key => key }) {
+/** 管理标题栏外观、全屏状态、右键菜单、Windows 原生菜单和主界面目录选择的受限 IPC。 */
+function createWindowChrome({ ipcMain, nativeTheme, Menu, platform = process.platform, getOrigin, getLanguage = () => 'zh', onLanguage = () => {}, translate = key => key, pickDirectory }) {
   const windows = new Map()
   const css = fs.readFileSync(path.join(__dirname, 'desktop.css'), 'utf8')
   let palette = chromePalette(nativeTheme.shouldUseDarkColors)
@@ -100,6 +100,13 @@ function createWindowChrome({ ipcMain, nativeTheme, Menu, platform = process.pla
     nativeTheme.themeSource = ['system', 'light', 'dark'].includes(value.source)
       ? value.source : value.dark ? 'dark' : 'light'
     for (const item of windows.values()) update(item)
+  })
+  ipcMain.handle('desktop:pick-directory', async (event) => {
+    const entry = source(event)
+    if (!entry || entry.purpose !== 'main' || event.senderFrame.url.startsWith('file:') || !pickDirectory) {
+      throw new Error('Desktop: rejected directory picker request')
+    }
+    return pickDirectory(entry.window)
   })
   ipcMain.handle('desktop:chrome-menu', async (event, name, x, y) => {
     const entry = source(event)

@@ -104,6 +104,10 @@ if (initialState?.browser && !initialState.local && process.isMainFrame) {
     observer.observe(document, { childList: true, subtree: true })
   }
 }
+// 内核的原生目录选择界面经此入口打开系统目录对话框；仅主窗口的内核页面可用。
+if (initialState?.purpose === 'main' && !initialState.local && process.isMainFrame) {
+  contextBridge.exposeInMainWorld('__DSH_DIRECTORY_PICKER__', { pick: () => ipcRenderer.invoke('desktop:pick-directory') })
+}
 let currentLanguage = initialState?.language || 'zh'
 if (initialState) contextBridge.exposeInMainWorld('desktopLocale', { get: () => currentLanguage })
 

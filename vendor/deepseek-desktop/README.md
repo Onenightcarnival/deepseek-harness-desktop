@@ -1,6 +1,6 @@
 # Official desktop browser sources
 
-Source: [deepseek-ai/deepseek-harness](https://github.com/deepseek-ai/deepseek-harness/tree/9c2670d3bce5275e0d1610272958121af87787bb/apps/desktop/src), commit `9c2670d3bce5275e0d1610272958121af87787bb`. License: [MIT](LICENSE).
+Source: [deepseek-ai/deepseek-harness](https://github.com/deepseek-ai/deepseek-harness/tree/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/apps/desktop/src), commit `bb6cdc38265d7e445b9ae6e18ff025cc918a9b87`. License: [MIT](LICENSE).
 
 | Source | Runtime responsibility |
 |---|---|
@@ -18,6 +18,6 @@ Adaptations are confined to the generator and shell adapters:
 - IPC authentication uses the current owned main frame and local dsh origin.
 - Keyboard snapshot publication uses the same origin check instead of `dsh-app://app/`.
 - Keyboard protocol and atomic writes resolve from the active dsh runtime.
-- The sandbox preload contains the browser, keyboard and shortcut API sections; other official product APIs (`deviceInfo`, `fileActions`, `fileDrag`, `updates`) are excluded.
+- The sandbox preload contains the browser, keyboard and shortcut API sections; other official product APIs (`deviceInfo`, `fileActions`, `fileDrag`, `textures`, `updates`) are excluded.
 
 Browser UI and navigation controllers come from the installed `@deepseek-ai/dsh-client-ui-sidebar-browser` package. User behavior is documented in the root [README](../../README.md#浏览器).

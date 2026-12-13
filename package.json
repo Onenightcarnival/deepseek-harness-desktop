@@ -1,7 +1,7 @@
 {
   "name": "deepseek-harness-desktop",
   "productName": "DeepSeek Harness",
-  "version": "0.1.6",
+  "version": "0.3.0",
   "description": "Desktop shell for DeepSeek Harness (dsh) — unofficial packaging of the dsh web UI",
   "main": "main.js",
   "license": "MIT",
@@ -17,7 +17,7 @@
   },
   "devDependencies": {
     "@stylistic/eslint-plugin": "^5.10.0",
-    "electron": "44.0.0",
+    "electron": "44.11.5",
     "electron-builder": "^26.0.12",
     "eslint-plugin-sonarjs": "^4.2.2",
     "oxlint": "1.81.0",

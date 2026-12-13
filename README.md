@@ -1,6 +1,6 @@
 # DeepSeek Harness Desktop
 
-[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的非官方桌面安装包，支持 Windows 与 macOS。当前内置内核：`0.2.2-rc.5`。
+[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的非官方桌面安装包，支持 Windows 与 macOS。当前内置内核：`0.3.0-rc.1`。
 
 应用在本机随机端口运行 dsh Web UI。数据与配置位于 `~/.dsh`，与命令行版共享。默认关窗退出；开启托盘模式后，关窗保留服务与任务。
 
@@ -32,8 +32,8 @@ Windows 桌面程序默认请求管理员权限，由系统 UAC 确认。内核�
 
 | 平台 | 标题栏与入口 |
 |---|---|
-| Windows | 原生窗口按钮；「应用 / 编辑」菜单；配置中心位于「应用 → 配置中心…」（Ctrl+,） |
-| macOS | 原生红黄绿按钮、系统菜单；主内容延伸至顶部，窗口按钮融入侧栏；侧栏收起后保留切换与新建入口；「插件 → 配置中心…」 |
+| Windows | 原生窗口按钮；「应用 / 编辑」菜单；「应用 → 设置…」打开内核设置，「应用 → 配置中心…」打开配置中心 |
+| macOS | 原生红黄绿按钮、系统菜单；主内容延伸至顶部，窗口按钮融入侧栏；侧栏收起后保留切换与新建入口；「DeepSeek Harness → 设置…」打开内核设置，「插件 → 配置中心…」打开配置中心 |
 | Linux 开发环境 | 「插件 → 配置中心…」 |
 
 ## 启动
@@ -125,7 +125,7 @@ TLS 选项包含系统证书库、自定义 CA 和关闭证书校验。密码可
 
 ## 本地构建
 
-构建使用精确版本 Electron `44.0.0`，产物位于 `dist/`。
+构建使用精确版本 Electron `44.11.5`，产物位于 `dist/`。
 
 ```sh
 node stage-dsh.mjs

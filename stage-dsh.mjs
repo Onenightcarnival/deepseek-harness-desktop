@@ -184,14 +184,12 @@ if (fs.existsSync(pty)) {
 // sharp: the native @img package is used; the wasm fallback is dropped.
 rm(path.join(nm, '@img', 'sharp-wasm32'))
 
-// LibreOffice: one engine package stays. The kit's native engine for this
-// platform when installed, otherwise the wasm engine.
+// LibreOffice: only the kit's native engine for this platform stays
+// (`libreoffice-kit-<platform>-<arch>`, with a libc suffix on Linux).
 {
   const scope = path.join(nm, '@deepseek-ai')
-  const native = `libreoffice-kit-${key}`
-  const keep = fs.existsSync(path.join(scope, native)) ? native : 'libreoffice-kit-wasm'
   for (const entry of fs.existsSync(scope) ? fs.readdirSync(scope) : []) {
-    if (entry.startsWith('libreoffice-kit-') && entry !== keep) rm(path.join(scope, entry))
+    if (entry.startsWith('libreoffice-kit-') && !entry.startsWith(`libreoffice-kit-${key}`)) rm(path.join(scope, entry))
   }
 }
 

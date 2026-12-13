@@ -75,7 +75,10 @@ app.whenReady().then(async () => {
     getOrigin: () => activeOrigin,
     getLanguage: () => language,
     onLanguage: (value) => { language = value },
+    // 首次调用返回路径，其后返回取消。
+    pickDirectory: (win) => { picks.push(win); return Promise.resolve(picks.length === 1 ? '/picked/workspace' : null) },
   })
+  const picks = []
   let saved = null
   ipcMain.handle('plugins:list', () => ({ deps: { 'dsh-toolkit': '0.7.0' }, bundles: ['dsh-toolkit'] }))
   ipcMain.handle('general:get', () => ({ settings: {}, platform: process.platform }))
@@ -99,6 +102,7 @@ app.whenReady().then(async () => {
   await settings.loadFile(path.join(root, 'plugins.html'))
   await pause(250)
   assert.equal(await js('typeof pluginApi.generalGet'), 'function')
+  assert.equal(await js('typeof __DSH_DIRECTORY_PICKER__'), 'undefined', '配置中心不暴露目录选择入口')
   assert.equal(await js('typeof startupApi'), 'undefined')
   assert.equal(await js('typeof require'), 'undefined')
   assert.equal(Math.round(await js('document.querySelector("#content").getBoundingClientRect().top')), process.platform === 'win32' ? 40 : process.platform === 'darwin' ? 48 : 0)
@@ -125,6 +129,9 @@ app.whenReady().then(async () => {
   await main.loadURL(origin)
   await pause(250)
   assert.equal(await main.webContents.executeJavaScript('typeof pluginApi'), 'undefined')
+  // 主窗口的内核页面经受限 IPC 打开系统目录对话框。
+  assert.equal(await main.webContents.executeJavaScript('__DSH_DIRECTORY_PICKER__.pick()'), '/picked/workspace')
+  assert.deepEqual(picks, [main])
   await main.webContents.executeJavaScript('document.body.setAttribute("data-ds-dark-theme", "")')
   await pause(250)
   assert.equal(await js('getComputedStyle(document.querySelector("#content")).backgroundColor'), 'rgb(20, 20, 20)')
@@ -238,6 +245,12 @@ app.whenReady().then(async () => {
     await main.webContents.capturePage(undefined, { stayHidden: true, stayAwake: true })
     await pause(200)
     fs.writeFileSync(path.join(output, 'main-runtime.png'), (await main.webContents.capturePage(undefined, { stayHidden: true, stayAwake: true })).toPNG())
+    // 添加工作区经内核的原生目录选择界面调用壳的目录选择入口。
+    const picked = picks.length
+    assert(await main.webContents.executeJavaScript(`(() => { const button = document.querySelector('button[aria-label="添加工作区"], button[aria-label="Add workspace"]'); if (!button) return false; button.click(); return true })()`), '添加工作区按钮缺失')
+    for (let i = 0; i < 25 && picks.length === picked; i++) await pause(200)
+    assert.equal(picks.length, picked + 1, '添加工作区应调用壳的目录选择入口')
+    assert.equal(picks.at(-1), main)
     if (process.platform === 'darwin') {
       const page = script => main.webContents.executeJavaScript(script)
       main.show(); main.focus()
@@ -342,6 +355,7 @@ app.whenReady().then(async () => {
   assert.match(await ojs('document.getElementById("stage").textContent'), /^(正在启动…|Starting…)$/)
   assert.equal(await ojs('typeof pluginApi'), 'undefined')
   assert.equal(await ojs('typeof dshDesktop'), 'undefined')
+  assert.equal(await ojs('typeof __DSH_DIRECTORY_PICKER__'), 'undefined', '启动页不暴露目录选择入口')
   main.contentView.removeChildView(overlay)
   overlay.webContents.close()
   await pause(100)
@@ -351,11 +365,13 @@ app.whenReady().then(async () => {
   assert.equal(await main.webContents.executeJavaScript('typeof startupApi'), 'undefined')
   assert.equal(await main.webContents.executeJavaScript('document.querySelector(".log")'), null)
   assert.equal(await main.webContents.executeJavaScript('typeof pluginApi'), 'undefined')
+  assert.equal(await main.webContents.executeJavaScript('typeof __DSH_DIRECTORY_PICKER__'), 'undefined', '主窗口的本地页不暴露目录选择入口')
   // 设置窗口导航到其他来源后不得保留配置桥。
   await settings.loadURL(origin)
   assert.equal(await js('typeof pluginApi'), 'undefined')
   assert.equal(await js('document.documentElement.hasAttribute("data-desktop-platform")'), false)
-  console.log('PASS: native options, trusted origins, isolated preload, themes, pane controls, menu popup, safe caption region, minimum size; screenshots:', output)
+  assert.equal(await js('typeof __DSH_DIRECTORY_PICKER__'), 'undefined')
+  console.log('PASS: native options, trusted origins, isolated preload, directory picker, themes, pane controls, menu popup, safe caption region, minimum size; screenshots:', output)
 }).catch((error) => { console.error(error); process.exitCode = 1 }).finally(() => {
   for (const win of windows) if (!win.isDestroyed()) win.destroy()
   server?.close()

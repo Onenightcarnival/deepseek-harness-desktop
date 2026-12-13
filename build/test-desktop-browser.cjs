@@ -94,6 +94,7 @@ app.whenReady().then(async () => {
   }
   await js(`Array.from(document.querySelectorAll('button')).find(b=>/^(继续|Continue)$/.test(b.textContent.trim()))?.click()`)
   main.show(); main.focus(); await pause(500)
+  assert(main.isFocused(), '测试窗口未获得系统焦点（屏幕锁定或被其他窗口占用）；快捷键步骤需要真实键盘焦点')
   key(main.webContents, 't', [primary])
   await waitFor(() => js(`!!document.querySelector('input[placeholder*="HTTP(S)"]')`), 'Ctrl+T Browser tab')
   await js(`(() => { const input=document.querySelector('input[placeholder*="HTTP(S)"]');

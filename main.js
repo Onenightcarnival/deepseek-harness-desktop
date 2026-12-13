@@ -29,6 +29,7 @@ try {
 } catch { /* First launch uses the system locale. */ }
 const t = (key, ...values) => translate(key, uiLanguage, ...values)
 const windowChrome = createWindowChrome({ ipcMain, nativeTheme, Menu, getOrigin: () => currentWebUrl, translate: key => t(key),
+  pickDirectory: win => pickWorkspaceDirectory(win),
   getLanguage: () => uiLanguage, onLanguage: (language) => {
     if (language === uiLanguage) return
     uiLanguage = language
@@ -392,36 +393,23 @@ function withProxyEnv(env) {
 }
 
 /**
- * Workspace directory picker: the shell's own backend (plugins/
- * dsh-desktop-directory-picker) paired with dsh's native client surface,
- * composed in place of directory-picker-auto. A pick request arrives over
- * the server's IPC channel; the shell opens the OS folder dialog modal to
- * the app window (dialog.showOpenDialog). dsh's own native backend is not
- * used.
+ * Patch overlay that mounts the shell's own plugin packages (plugins/) into
+ * the web composition. Written to userData before every server start.
  */
-function pickerPatchArgs() {
-  const p = path.join(app.getPath('userData'), 'desktop-picker-patch.yml')
+function shellPluginPatchArgs() {
+  const p = path.join(app.getPath('userData'), 'desktop-plugins-patch.yml')
   fs.writeFileSync(p, [
-    '- id: directory-picker',
-    '  disabled: true',
     '- insert:',
-    '    - id: directory-picker-desktop',
-    `      name: '${DESKTOP_PICKER_PLUGIN}'`,
-    '    - id: directory-picker-native-ui',
-    "      name: '@deepseek-ai/dsh-client-ui-directory-picker-native'",
     '    - id: desktop-activity',
     `      name: '${DESKTOP_ACTIVITY_PLUGIN}'`,
     '',
   ].join('\n'))
+  fs.rmSync(path.join(app.getPath('userData'), 'desktop-picker-patch.yml'), { force: true })
   return ['--patch', p]
 }
 
-const DESKTOP_PICKER_PLUGIN = 'dsh-desktop-directory-picker'
 const DESKTOP_ACTIVITY_PLUGIN = 'dsh-desktop-activity'
 const ACTIVITY_MESSAGE = 'dsh-desktop:activity'
-const PICK_REQUEST = 'dsh-desktop:pick-directory'
-const PICK_RESULT = 'dsh-desktop:pick-directory-result'
-const PICK_CANCEL = 'dsh-desktop:pick-directory-cancel'
 
 /** Source directory of the shell's plugin packages (extraResources when packaged, the repo in dev). */
 function desktopPluginsSourceDir() {
@@ -464,27 +452,34 @@ function pickerStrings() {
 }
 
 /**
- * Serve one pick request from the dsh server: open the OS folder dialog
- * modal to the main window and answer with the chosen path (null when
- * cancelled). A cancel notice from the server drops the answer.
+ * Workspace directory picker of the main window: the dsh native picker
+ * surface calls `__DSH_DIRECTORY_PICKER__.pick()` (preload-desktop.js), which
+ * arrives here through window-chrome's `desktop:pick-directory` channel.
+ * Opens the OS folder dialog modal to the window; a request made while one is
+ * open joins it.
+ * @param {Electron.BrowserWindow} win the main window that asked.
+ * @returns {Promise<string | null>} the chosen absolute path, or null when cancelled.
  */
-const cancelledPicks = new Set()
-function onServerMessage(proc, message) {
-  if (message === null || typeof message !== 'object') return
-  if (message.type === ACTIVITY_MESSAGE) { setServerBusy(message.busy === true); return }
-  if (message.type === PICK_CANCEL) { cancelledPicks.add(message.id); return }
-  if (message.type !== PICK_REQUEST) return
-  const id = message.id
-  const reply = (payload) => {
-    if (cancelledPicks.delete(id)) return
-    if (proc.connected) { try { proc.send({ type: PICK_RESULT, id, ...payload }) } catch { /* server gone */ } }
-  }
-  const win = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined
+const pendingPicks = new WeakMap()
+function pickWorkspaceDirectory(win) {
+  const existing = pendingPicks.get(win)
+  if (existing) return existing
+  if (win.isMinimized()) win.restore()
+  win.show()
+  win.focus()
   const { title, buttonLabel } = pickerStrings()
   const options = { title, buttonLabel, defaultPath: app.getPath('home'), properties: ['openDirectory', 'createDirectory'] }
-  ;(win ? dialog.showOpenDialog(win, options) : dialog.showOpenDialog(options))
-    .then((result) => { reply({ path: result.canceled ? null : (result.filePaths[0] || null) }) })
-    .catch((err) => { reply({ path: null, error: String((err && err.message) || err) }) })
+  const result = dialog.showOpenDialog(win, options)
+    .then(({ canceled, filePaths }) => (win.isDestroyed() || canceled ? null : filePaths[0] || null))
+    .finally(() => { pendingPicks.delete(win) })
+  pendingPicks.set(win, result)
+  return result
+}
+
+/** Messages the dsh server sends over its IPC channel: the busy state reported by dsh-desktop-activity. */
+function onServerMessage(_proc, message) {
+  if (message === null || typeof message !== 'object') return
+  if (message.type === ACTIVITY_MESSAGE) setServerBusy(message.busy === true)
 }
 
 function proxyShimLines(win) {
@@ -1102,7 +1097,7 @@ async function startServer() {
     // Order: the dsh launcher consumes only its own leading flags
     // (--profile/--patch); app flags (--no-open/--port) come after.
     // fd 3: Node IPC channel for the directory picker and activity plugins.
-    serverProc = spawn(process.execPath, ['--expose-internals', ...nodePreloadArgs(), entry, 'web', ...desktopPatchArgs(), ...pickerPatchArgs(), '--no-open', '--port', '0'], {
+    serverProc = spawn(process.execPath, ['--expose-internals', ...nodePreloadArgs(), entry, 'web', ...desktopPatchArgs(), ...shellPluginPatchArgs(), '--no-open', '--port', '0'], {
       env,
       cwd: app.getPath('home'),
       stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
@@ -1351,8 +1346,11 @@ ipcMain.handle('general:save', async (_event, values) => {
 function buildMenu() {
   const editItems = () => [['撤销','undo'],['重做','redo'],['剪切','cut'],['复制','copy'],['粘贴','paste'],['粘贴并匹配样式','pasteAndMatchStyle'],['删除','delete'],['全选','selectAll']].map(([label, role]) => ({ label:t(label),role }))
   const isMac = process.platform === 'darwin'
+  // 内核设置入口：快捷键随内核的「打开设置」绑定变化。
+  const settingsItems = desktopBrowser
+    ? [desktopBrowser.shortcuts.settingsMenuItem(t('设置…'), true, () => { showMainWindow() }), { type: 'separator' }] : []
   const template = [
-    ...(isMac ? [{ label: 'DeepSeek Harness', submenu: [{ label:t('关于 DeepSeek Harness'),role:'about' }, { type:'separator' }, { label:t('服务'),role:'services' }, { type:'separator' }, { label:t('隐藏 DeepSeek Harness'),role:'hide' }, { label:t('隐藏其他应用'),role:'hideOthers' }, { label:t('显示全部'),role:'unhide' }, { type:'separator' }, { label:t('退出'),role:'quit' }] }] : []),
+    ...(isMac ? [{ label: 'DeepSeek Harness', submenu: [{ label:t('关于 DeepSeek Harness'),role:'about' }, { type:'separator' }, ...settingsItems, { label:t('服务'),role:'services' }, { type:'separator' }, { label:t('隐藏 DeepSeek Harness'),role:'hide' }, { label:t('隐藏其他应用'),role:'hideOthers' }, { label:t('显示全部'),role:'unhide' }, { type:'separator' }, { label:t('退出'),role:'quit' }] }] : []),
     desktopBrowser ? desktopBrowser.shortcuts.fileMenu({ fileMenu: t('文件'), closePage: t('关闭页面') })
       : { label: t('文件'), role: 'fileMenu', submenu: [{ label:t('关闭窗口'),role:'close' }] },
     { label: t('编辑'), role: 'editMenu', submenu: editItems() },
@@ -1389,7 +1387,8 @@ function buildMenu() {
   ]
   const items = process.platform === 'win32' ? [
     { id: 'desktop-application', label: t('应用'), submenu: [
-      { label: t('配置中心…'), accelerator: 'CmdOrCtrl+,', click: () => { openPluginManager() } },
+      ...settingsItems.slice(0, 1),
+      { label: t('配置中心…'), click: () => { openPluginManager() } },
       { type: 'separator' },
       ...template.filter(item => item.role !== 'editMenu'),
       { type: 'separator' }, { label: t('退出'), role: 'quit' },

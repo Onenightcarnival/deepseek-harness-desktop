@@ -50,6 +50,7 @@
     'echo "例如：dsh plugin --profile web add <插件包>"': 'echo "Example: dsh plugin --profile web add <package>"',
     '打开 DeepSeek Harness': 'Open DeepSeek Harness',
     '配置中心…': 'Configuration center…',
+    '设置…': 'Settings…',
     '退出': 'Quit',
     '文件': 'File',
     '编辑': 'Edit',

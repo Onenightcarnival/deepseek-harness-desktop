@@ -43,12 +43,11 @@
 | `runtime.js` | 版本比较、配置归一化与代理函数 |
 | `featured.js` | 精选插件目录：toolkit Release 归一化、内核固定版本解析、目录校验、校验文件解析、安装状态与互斥计划 |
 | `win-spawn-shim.js` | 子进程窗口策略、隐形宿主控制台与预加载传播 |
-| `plugins/dsh-desktop-directory-picker` | 工作区系统目录选择器 |
 | `plugins/dsh-desktop-activity` | 每 2 秒读取 agents/jobs，经 IPC 上报忙闲 |
 | `proxy-forward.js` | HTTP / CONNECT 转发与逐连接路由 |
 | `plugins.html` | 配置中心界面 |
-| `window-chrome.js` | 标题栏、可信主 frame IPC、主题与全屏同步、右键菜单 |
-| `preload-desktop.js` | 平台布局、菜单桥、主题探针与配置中心 pluginApi |
+| `window-chrome.js` | 标题栏、可信主 frame IPC、主题与全屏同步、右键菜单、工作区目录选择 IPC |
+| `preload-desktop.js` | 平台布局、菜单桥、主题探针、工作区目录选择入口与配置中心 pluginApi |
 | `desktop-browser.js` / `desktop-browser-ipc.js` / `desktop-browser-runtime.js` | 官方浏览器与快捷键接入、主 frame 来源校验、活动内核依赖解析 |
 | `vendor/deepseek-desktop/` | 固定提交的官方源码、生成的 CommonJS 和 MIT 许可证 |
 | `build/sync-official-browser.cjs` | 生成或校验官方浏览器与快捷键适配产物 |
@@ -92,7 +91,8 @@
 - macOS 主内容延伸至窗口顶部；侧栏顶部预留 48px 原生按钮与拖拽区，折叠后将切换与新建入口放在侧栏外的独立非拖拽区域，位于窗口按钮右侧。主界面带 `data-platform=darwin` 时内核侧栏自带原生按钮条（`data-desktop-top-strip`），该条即 48px 标题栏区域，品牌行（最后一个 `data-window-drag`）紧随其下，不再叠加顶部留白。配置中心保留 48px 标题栏。frame 前三列为侧栏、主内容和右栏，布局选择器不匹配编译类名。
 - `data-ds-theme-source` 同步到 `nativeTheme.themeSource`；system 保留系统主题监听。
 - 共享 preload 仅启用于受管窗口主 frame、精确本地文件或当前内核来源：main 仅当前内核来源，settings 仅 `plugins.html`，splash 仅 `splash.html`；pluginApi 仅暴露给配置中心本地页。
-- 目录选择器 host 与 client-ui 成对挂载，替换 directory-picker-auto；经 `stdio[3]='ipc'` 请求主进程打开系统目录对话框，取消返回 null，abort 后丢弃结果。
+- 工作区目录选择使用内核的自适应 `directory-picker` 行；主窗口的内核页面暴露 `__DSH_DIRECTORY_PICKER__.pick()`，内核的原生目录选择界面经它调用 `desktop:pick-directory`，主进程打开附着于主窗口的系统目录对话框，取消返回 null，进行中的请求复用同一个对话框。该入口与 IPC 只接受主窗口的当前内核来源。
+- 应用菜单的「设置…」由官方快捷键模块生成，快捷键随内核的「打开设置」绑定变化；「配置中心…」不带快捷键。
 - 主窗口启用 `webviewTag`；官方 guest 管理器校验租约、归属和分区，固定网页隔离策略。浏览器和快捷键 IPC 只接受当前内核来源的受管主 frame。
 - `desktop-patch.yml` 在 web profile 中启用官方 `ui-sidebar-browser`。浏览器行为见 [README](README.md#浏览器)，源码同步契约见 [vendor README](vendor/deepseek-desktop/README.md)。
 
@@ -204,7 +204,7 @@
 | 第三方包顶层 test / docs / examples / .github | 仅处理 package.json 同级目录 |
 | 其他 Markdown、嵌套同名目录与 LICENSE | 保留，含 SKILL.md 等运行时资源 |
 | @deepseek-ai 包的 src / docs | 保留，供创造模式的 dsh-doc 技能查阅 |
-| `@deepseek-ai/libreoffice-kit-*` 引擎包 | 保留目标平台的原生引擎；目标平台无原生引擎时保留 wasm 引擎 |
+| `@deepseek-ai/libreoffice-kit-*` 引擎包 | 只保留目标平台的原生引擎 |
 
 裁剪后验证 GUI 流程、全部 @deepseek-ai/* 入口加载与相对 import 完整性。安装载荷使用 7z。
 
@@ -275,8 +275,8 @@ npm run format:check
 
 ### Electron
 
-- `node build/test-window-chrome.cjs` 使用 staging 内的隔离 userData，覆盖 IPC 来源隔离、主题、配置控件、原生菜单、按钮安全区、折叠入口、缩放与全屏；截图位于 staging/window-chrome-test/。全屏检查会短暂显示窗口。
-- `node build/test-desktop-browser.cjs` 使用 staging 隔离目录和本机 HTTP 页面验证官方浏览器界面、原生快捷键、保活、网页权限、工作区分区、弹窗及主 frame IPC。测试短暂显示窗口以验证真实键盘焦点；沿用 `DSHDESKTOP_TEST_ELECTRON` 与 `DSHDESKTOP_TEST_RUNTIME`。设置 `DSHDESKTOP_TEST_FULL=1` 同时激活运行时清单中的 full 预置插件。
+- `node build/test-window-chrome.cjs` 使用 staging 内的隔离 userData，覆盖 IPC 来源隔离、工作区目录选择入口、主题、配置控件、原生菜单、按钮安全区、折叠入口、缩放与全屏；截图位于 staging/window-chrome-test/。全屏检查会短暂显示窗口。
+- `node build/test-desktop-browser.cjs` 使用 staging 隔离目录和本机 HTTP 页面验证官方浏览器界面、原生快捷键、保活、网页权限、工作区分区、弹窗及主 frame IPC。测试短暂显示窗口以验证真实键盘焦点，窗口未获得系统焦点（屏幕锁定或被其他窗口占用）时在快捷键步骤前失败；沿用 `DSHDESKTOP_TEST_ELECTRON` 与 `DSHDESKTOP_TEST_RUNTIME`。设置 `DSHDESKTOP_TEST_FULL=1` 同时激活运行时清单中的 full 预置插件。
 - `DSHDESKTOP_TEST_ELECTRON` 指定 Electron；同时设置 DSHDESKTOP_TEST_RUNTIME（含 node_modules）和 DSHDESKTOP_TEST_HOME（staging 内隔离 profile）时验证真实内核。 真实内核以 `desktop-patch.yml` 组合启动，与应用一致；预览提示与模型引导弹窗在 frame 之后挂载，测试轮询关闭。
 - macOS 原生按钮与标题栏配色 在 macOS 验证；Windows 检查其布局与选项。
 - Linux 冒烟可用 `xvfb-run electron <仓库目录> --no-sandbox`；验收服务就绪、HTTP 可访问和无 Uncaught 日志。

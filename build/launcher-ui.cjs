@@ -188,8 +188,15 @@ app.once('browser-window-created', (_event, win) => {
       fs.mkdirSync(web, { recursive: true })
       const legacyPatch = '- id: goal\n  config:\n    defaultMaxGoalRounds: 6\n'
       fs.writeFileSync(path.join(web, 'cordis.patch.yml'), legacyPatch)
+      const localDir = path.join(web, 'package')
+      fs.mkdirSync(localDir)
+      fs.writeFileSync(path.join(localDir, 'package.json'), JSON.stringify({ name: 'local-plugin', version: '1.2.0' }))
+      require('tar').c({ cwd: web, file: path.join(web, 'offline.tgz'), gzip: true, sync: true }, ['package'])
       fs.writeFileSync(path.join(web, 'package.json'), JSON.stringify({
-        dependencies: { '@linxin666/dsh-ssh': '0.4.26', 'dsh-better-sidebar': '0.35.1' },
+        dependencies: {
+          'offline-demo': 'file:.desktop-archives/demo.tgz', 'local-plugin': 'file:offline.tgz',
+          '@linxin666/dsh-ssh': '0.4.26', 'dsh-better-sidebar': '0.35.1',
+        },
       }))
       const storages = path.join(process.env.DSH_HOME, 'storages')
       const session = path.join(process.env.DSH_HOME, 'sessions/demo/session-demo')
@@ -209,6 +216,29 @@ app.once('browser-window-created', (_event, win) => {
       fs.writeFileSync(patch, originalPatch)
       await gotoPage('migration')
       assert.match(await evaluate('document.querySelector(".sessionCheck").innerText'), /Auto Review/)
+      const manualRow = () => evaluate('document.querySelector(".migrationGroup .migrationRow").innerText')
+      const checkFooter = async () => {
+        const result = await evaluate(`(() => {
+          const list = document.querySelector('.migrationScroll')
+          const bar = document.querySelector('.migrationActions')
+          const before = bar.getBoundingClientRect()
+          list.scrollTop = list.scrollHeight
+          const last = [...list.querySelectorAll('.migrationRow')].at(-1).getBoundingClientRect()
+          const end = bar.getBoundingClientRect()
+          const ok = last.bottom <= end.top && list.getBoundingClientRect().bottom <= end.top &&
+            end.top === before.top && end.bottom <= innerHeight && bar.scrollWidth <= bar.clientWidth &&
+            list.scrollWidth <= list.clientWidth
+          list.scrollTop = 0
+          return ok
+        })()`)
+        assert.equal(result, true)
+      }
+      await checkFooter()
+      assert.equal(await evaluate('document.querySelector(".migrationRow:nth-child(2) input").disabled'), false)
+      assert.match(await evaluate('document.querySelector(".migrationRow:nth-child(2)").innerText'), /本地离线包/)
+      assert.match(await manualRow(), /从 .tgz 安装.*[\s\S]*需手动处理/)
+      assert.doesNotMatch(await manualRow(), /手动 HTTP 代理/)
+      assert.equal(await evaluate('document.querySelector(".migrationGroup .migrationRow input").disabled'), true)
       await interact('document.querySelector(".migrationGroup .migrationRow:last-child input").click()')
       await interact('document.querySelector(".migrationActions .primary").click()')
       assert.equal(await evaluate('document.querySelectorAll("#migrationConfirm input").length'), 2)
@@ -231,6 +261,12 @@ app.once('browser-window-created', (_event, win) => {
       await select('language', 'en')
       await select('theme', 'light')
       await gotoPage('migration')
+      assert.match(await manualRow(), /Install .tgz[\s\S]*Manual action required/)
+      assert.doesNotMatch(await manualRow(), /Manual HTTP proxy/)
+      win.setSize(790, 570)
+      await checkFooter()
+      await capture('migration-compact')
+      win.setSize(1040, 732)
       await capture('migration-light')
       await gotoPage('settings')
       await select('language', 'zh')

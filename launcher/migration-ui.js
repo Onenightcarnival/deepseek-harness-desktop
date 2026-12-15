@@ -24,11 +24,15 @@ window.migrationView = (() => {
     tls: ['旧版证书、跳过 TLS 验证及未保存的密码不导入', 'Custom CA, TLS bypass and unsaved passwords are excluded'],
     unreadable: ['已跳过', 'Skipped'], existing: ['已存在', 'Present'], same: ['相同', 'Identical'],
     new: ['可导入', 'Available'], different: ['版本不同，保留现有版本', 'Different version, keeping installed'],
-    conflictLabel: ['存在差异', 'Different'], manual: ['需手动处理', 'Manual action required'],
+    conflictLabel: ['存在差异', 'Different'], manualStatus: ['需手动处理', 'Manual action required'],
+    archiveHint: ['找不到可验证的离线包。请在「插件管理 → 从 .tgz 安装」中选择原安装包。', 'No verified archive found. Choose the original package in Plugins → Install .tgz.'],
+    folderHint: ['找不到可验证的目录。请在「插件管理 → 链接本地目录」中选择插件目录。', 'No verified folder found. Select the plugin folder in Plugins → Link folder.'],
+    archiveReady: ['本地离线包 · 将复制到启动器缓存后安装', 'Local archive · Copy to the Launcher cache and install'],
+    folderReady: ['本地目录 · 保持链接，目录中的后续修改会影响插件', 'Local folder · Changes in the linked folder affect this plugin'],
     exclusiveStatus: ['与已装插件互斥', 'Conflicting installation'],
     sourceValue: ['旧版', 'Legacy'], targetValue: ['当前', 'Current'], on: ['开启', 'On'], off: ['关闭', 'Off'],
     diffHelp: ['仅迁移勾选项。勾选差异项会采用旧版对应设置，其他配置保留。密钥和命令参数不显示。', 'Only selected items are imported. Selecting a difference uses the legacy setting. Secrets and command arguments are hidden.'],
-    pluginHelp: ['只安装缺失的插件。版本不同、来源为本地文件或链接的插件，请在插件管理中核对。', 'Only missing plugins are installed. Review version differences and local sources in Plugins.'],
+    pluginHelp: ['只安装缺失的插件。请核对包名和版本，仅导入可信来源。', 'Only missing plugins are installed. Check names and versions and import only trusted sources.'],
     noneFound: ['未找到可迁移的旧版配置。', 'No legacy settings found.'],
     selectCount: ['已选择', 'Selected'], review: ['预览迁移', 'Review changes'], applyMigration: ['备份并迁移', 'Back up and migrate'],
     cancel: ['取消', 'Cancel'], backupTitle: ['最近一次迁移', 'Latest migration'], restoreBackup: ['恢复备份', 'Restore backup'],
@@ -76,11 +80,14 @@ window.migrationView = (() => {
   }
 
   function render({ scan, state, guard, t, run, result, key }) {
-    const root = document.getElementById('migration')
+    const page = document.getElementById('migration')
+    const root = el('div', 'migrationScroll')
+    page.append(root)
     const { rows, stats, warnings, backup } = scan
     const title = r => ['general', 'toolkit', 'proxy', 'agent', 'models'].includes(r.group) ? t(r.label) : r.label
     const value = v => typeof v === 'boolean' ? t(v ? 'on' : 'off') : ['none', 'system'].includes(v) ? t(v) : v
-    const tag = r => t(({ conflict: 'conflictLabel', exclusive: 'exclusiveStatus' })[r.status] || r.status)
+    const labels = { conflict: 'conflictLabel', exclusive: 'exclusiveStatus', manual: 'manualStatus' }
+    const tag = r => t(labels[r.status] || r.status)
     const selected = new Set()
     const chosen = () => rows.filter(r => selected.has(r.id))
     const summary = el('span', 'grow')
@@ -137,6 +144,7 @@ window.migrationView = (() => {
       }
       if (item.to != null) details.push(t('targetValue') + ' · ' + value(item.to))
       if (details.length) content.append(el('small', '', details.join('  /  ')))
+      if (item.localSource) content.append(el('small', '', t(item.localSource + (item.status === 'new' ? 'Ready' : 'Hint'))))
       if (item.skipBuild && item.status === 'new') content.append(el('small', '', t('sshNoBuild')))
       if (editable) {
         const box = el('input')
@@ -165,7 +173,7 @@ window.migrationView = (() => {
     }
     const actions = el('div', 'row migrationActions')
     actions.append(summary, button(t('retryScan'), () => run(null)), go)
-    if (rows.length) root.append(actions)
+    if (rows.length) page.append(actions)
     update()
 
     function confirm(restore) {

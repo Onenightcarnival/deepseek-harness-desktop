@@ -1,7 +1,7 @@
 {
   "name": "deepseek-harness-desktop-launcher",
   "productName": "DSH Launcher",
-  "version": "0.4.0-beta.4",
+  "version": "0.4.0-beta.6",
   "description": "Windows launcher and plugin manager for DeepSeek Harness Desktop",
   "main": "launcher/main.js",
   "license": "MIT",
@@ -86,6 +86,7 @@
   "packageManager": "npm@10.9.3",
   "dependencies": {
     "semver": "^7.8.5",
-    "yaml": "^2.9.1"
+    "yaml": "^2.9.1",
+    "tar": "^7.5.22"
   }
 }

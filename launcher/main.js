@@ -11,6 +11,7 @@ const { installPlan } = require('../featured.js')
 const { preferences, chinese } = require('./preferences.js')
 const { checkUpdate, projectUrl, releaseRoot } = require('./updates.js')
 const { migration, legacyPresent } = require('./migration.js')
+const { localInstallSpec } = require('./migration-local.js')
 const { environment, workspace } = require('../profile-environment.js')
 const { desktopSettings, setDesktopSetting, applyDesktopDefaults } = require('./desktop-settings.js')
 const version = require('../package.json').version
@@ -243,6 +244,10 @@ function migrationAssistant() {
     guard: writable,
     remove: name => changePlugin(['remove', name]),
     async add(plugin) {
+      if (plugin.local) {
+        const spec = await localInstallSpec(app.getPath('userData'), plugin.local)
+        return changePlugin(['add', spec])
+      }
       if (plugin.featured) {
         const data = await catalog(false)
         const row = data.packages.find(p => p.name === plugin.name && p.kind !== 'file')

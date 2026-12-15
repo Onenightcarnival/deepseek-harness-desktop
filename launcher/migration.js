@@ -6,6 +6,7 @@ const semver = require('semver')
 const { isDeepStrictEqual: equal } = require('node:util')
 const { patchPlan } = require('./migration-patch.js')
 const { sessions } = require('./migration-sessions.js')
+const { resolveLocal } = require('./migration-local.js')
 const { backupStore, digest, fenced, read } = require('./migration-store.js')
 const { preferences } = require('./preferences.js')
 const { profileInfo, sshWithoutBuild } = require('./desktop.js')
@@ -76,8 +77,8 @@ function skillPlan(env, choices, inputs) {
   }
 }
 
-/** 安装来源仅限固定 npm 版本、匹配内核的官方插件或精选目录。 */
-function pluginPlan(env, old, dest, stats, choices) {
+/** 官方包与精选包按内核匹配。普通本地插件只使用已校验的原始来源。 */
+async function pluginPlan(env, old, dest, stats, choices, inputs) {
   const bundles = new Set(old.dsh?.profile?.bundles || [])
   const active = new Set(dest.dsh?.profile?.bundles || [])
   const installed = new Map(profileInfo(env.home).plugins.map(p => [p.name, p.version]))
@@ -103,7 +104,20 @@ function pluginPlan(env, old, dest, stats, choices) {
         : target && version && version !== target ? 'different' : 'existing'
     } else if (featured && [...installed.keys()].some(n => n.startsWith(toolkitPrefix) && (n === toolkit || name === toolkit))) {
       item.status = 'exclusive'
-    } else if (!featured && !version) item.status = 'manual'
+    } else if (!featured && !version) {
+      item.status = 'manual'
+      if (typeof spec === 'string' && /^(file|link):/i.test(spec)) {
+        item.localSource = /^file:.*\.tgz$/i.test(spec) ? 'archive' : 'folder'
+        const local = await resolveLocal(env.home, name, spec).catch(() => null)
+        if (local) {
+          inputs.push(local)
+          item.status = 'new'
+          item.from = local.version
+          item.plugin.version = local.version
+          item.plugin.local = local
+        }
+      }
+    }
     choices.push(item)
   }
   stats.autoActive = active.has(autoReview) && (!installed.has(autoReview) || !!installed.get(autoReview))
@@ -113,7 +127,7 @@ function pluginPlan(env, old, dest, stats, choices) {
 function migration(env) {
   const store = backupStore(env)
   let lastScan
-  function plan(stats) {
+  async function plan(stats) {
     const settings = env.getSettings()
     const choices = []
     const inputs = [env.home, env.version, settings, stats.auto]
@@ -133,7 +147,7 @@ function migration(env) {
     try {
       const old = load(fromWeb('package.json'))
       const dest = load(readText(env.home, 'profiles/desktop/package.json'))
-      pluginPlan(env, old, dest, stats, choices)
+      await pluginPlan(env, old, dest, stats, choices, inputs)
     } catch { warnings.push('plugins') }
     try {
       const source = load(fromWeb('dsh-toolkit.json')).hiddenSidebarPanels
@@ -174,8 +188,8 @@ function migration(env) {
         if (old.insecure || old.caPath || (old.auth && !old.remember && !old.password)) warnings.push('tls')
       }
     } catch { warnings.push('proxy') }
-    const rows = choices.map(({ group, label, status, risk, from, to, skipBuild }, i) => ({
-      id: i, group, label, status, risk, from, to, skipBuild,
+    const rows = choices.map(({ group, label, status, risk, from, to, skipBuild, localSource }, i) => ({
+      id: i, group, label, status, risk, from, to, skipBuild, localSource,
     }))
     const token = digest(JSON.stringify([inputs, rows, warnings]))
     return { choices, rows, token, warnings, patch }
@@ -183,7 +197,7 @@ function migration(env) {
 
   async function scan() {
     const stats = await sessions(env.home)
-    const { rows, token, warnings } = plan(stats)
+    const { rows, token, warnings } = await plan(stats)
     const backup = store.latest()
     lastScan = { token, stats }
     return {
@@ -200,7 +214,7 @@ function migration(env) {
     await env.guard()
     fenced(env.home, 'profiles/desktop/package.json')
     if (store.latest()?.state === 'pending') throw new Error('pendingRestore')
-    const snapshot = plan(lastScan.stats)
+    const snapshot = await plan(lastScan.stats)
     if (snapshot.token !== token) throw new Error('stale')
     const selected = ids.map(i => Number.isInteger(i) && snapshot.choices[i])
     if (!selected.every(c => c && ['new', 'conflict'].includes(c.status))) throw new Error('stale')

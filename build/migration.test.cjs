@@ -10,6 +10,9 @@ const { zstdCompressSync } = require('node:zlib')
 const { migration, legacyPresent, legacyProxy } = require('../launcher/migration.js')
 const { preferences } = require('../launcher/preferences.js')
 const { sessions } = require('../launcher/migration-sessions.js')
+const { localInstallSpec } = require('../launcher/migration-local.js')
+const { digest } = require('../launcher/migration-store.js')
+const tar = require('tar')
 const { pluginFailure, command } = require('../launcher/desktop.js')
 
 const auto = '@deepseek-ai/dsh-experimental-auto-review'
@@ -187,6 +190,79 @@ test('SSH 0.4.26 仅在未授权构建时跳过脚本，其他安装和用户策
   assert.equal(args(spec).at(-1), spec)
   assert.equal(f.text(policy), 'dangerouslyAllowAllBuilds: true\n')
   assert.deepEqual(scan.rows, [])
+})
+
+function archiveFixture(f, name, version = '1.0.0') {
+  f.put('package/package.json', { name, version })
+  const file = f.file('demo.tgz')
+  tar.c({ cwd: f.env.home, file, gzip: true, sync: true }, ['package'])
+  return fs.readFileSync(file)
+}
+
+test('离线包按 SHA-256 缓存迁移，缓存缺失时核对原件，恢复保留源文件', async (t) => {
+  const f = fixture(t)
+  const bytes = archiveFixture(f, '@demo/local')
+  const key = digest(bytes) + '.tgz'
+  const dir = 'profiles/web/.desktop-archives/'
+  f.put('profiles/web/package.json', { dependencies: { '@demo/local': 'file:.desktop-archives/' + key } })
+  f.put(dir + key, bytes)
+  const scan = await f.scan()
+  assert.equal(scan.rows[0].status, 'new')
+  assert.equal(scan.rows[0].from, '1.0.0')
+  assert.ok(!fs.existsSync(f.env.userData))
+  assert.ok(!JSON.stringify(scan).includes(key))
+  const add = f.env.add
+  let cached
+  f.env.add = async (plugin) => {
+    cached = await localInstallSpec(f.env.userData, plugin.local)
+    await add(plugin)
+  }
+  await f.apply(request(scan, ['@demo/local']))
+  assert.equal(cached, 'file:' + path.join(f.env.userData, 'packages', digest(bytes), 'plugin.tgz').replaceAll('\\', '/'))
+  assert.deepEqual(fs.readFileSync(cached.slice(5)), bytes)
+  await f.restore((await f.scan()).backup.id)
+  assert.deepEqual(fs.readFileSync(f.file(dir + key)), bytes)
+  fs.unlinkSync(f.file(dir + key))
+  f.put(dir + 'sources.json', { [key]: 'file:' + f.file('demo.tgz') })
+  assert.equal((await f.scan()).rows[0].status, 'new')
+  f.put('demo.tgz', archiveFixture(f, '@demo/local', '2.0.0'))
+  assert.equal((await f.scan()).rows[0].status, 'manual')
+})
+
+test('离线包名称、损坏文件和扫描后改包均受检查，目录链接校验清单', async (t) => {
+  const f = fixture(t)
+  f.put('profiles/web/package.json', { dependencies: {
+    demo: 'file:../../demo.tgz', mismatch: 'file:../../demo.tgz', broken: 'file:bad.tgz', linked: 'link:../../linked dir',
+  } })
+  archiveFixture(f, 'demo')
+  f.put('profiles/web/bad.tgz', 'invalid')
+  f.put('linked dir/package.json', { name: 'linked', version: '2.0.0' })
+  const scan = await f.scan()
+  assert.deepEqual(scan.rows.map(r => r.status), ['new', 'manual', 'manual', 'new'])
+  const add = f.env.add
+  f.env.add = async (plugin) => {
+    const spec = await localInstallSpec(f.env.userData, plugin.local)
+    assert.equal(spec, 'link:' + f.file('linked dir').replaceAll('\\', '/'))
+    await add(plugin)
+  }
+  archiveFixture(f, 'demo', '1.1.0')
+  await assert.rejects(f.apply(request(scan, ['demo'])), /stale/)
+  const result = await f.apply(request(await f.scan(), ['linked']))
+  assert.equal(result.failed, undefined)
+  assert.equal(JSON.parse(f.text(manifest)).dependencies.linked, '2.0.0')
+})
+
+test('缺失的离线包和目录链接给出不同的手动操作，扫描不泄露路径或放行自动安装', async (t) => {
+  const f = fixture(t)
+  f.put('profiles/web/package.json', { dependencies: {
+    archive: 'file:.desktop-archives/deadbeef.tgz', directory: 'link:D:/private-dir', remote: 'git+https://example.org/demo.git',
+  } })
+  const scan = await f.scan()
+  assert.deepEqual(scan.rows.map(r => [r.label, r.status, r.localSource]), [
+    ['archive', 'manual', 'archive'], ['directory', 'manual', 'folder'], ['remote', 'manual', undefined],
+  ])
+  assert.doesNotMatch(JSON.stringify(scan), /deadbeef|private-dir|example\.org/)
+  await assert.rejects(f.apply(request(scan, ['archive'])), /stale/)
 })
 
 test('第二个插件安装失败，回退新增插件，保留原插件和旧配置', async (t) => {

@@ -124,6 +124,14 @@ if (initialState?.purpose === 'settings' && initialState.local) contextBridge.ex
   proxyTest: (config, url) => ipcRenderer.invoke('proxy:test', config, url),
   proxyPickCa: () => ipcRenderer.invoke('proxy:pickCa'),
   serverRestart: () => ipcRenderer.invoke('server:restart'),
+  environmentStatus: () => ipcRenderer.invoke('environment:status'),
+  environmentOpen: target => ipcRenderer.invoke('environment:open', target),
+  environmentApply: request => ipcRenderer.invoke('environment:apply', request),
+  onEnvironmentProgress: (handler) => {
+    const listener = (_event, phase) => handler(phase)
+    ipcRenderer.on('environment:progress', listener)
+    return () => ipcRenderer.removeListener('environment:progress', listener)
+  },
   featuredCatalog: force => ipcRenderer.invoke('featured:catalog', force),
   featuredInstall: id => ipcRenderer.invoke('featured:install', id),
   featuredDownload: id => ipcRenderer.invoke('featured:download', id),

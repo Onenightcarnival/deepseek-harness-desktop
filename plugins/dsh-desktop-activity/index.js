@@ -9,6 +9,8 @@
  * Wire (this process -> parent):
  *   { type: 'dsh-desktop:activity', busy: boolean }
  */
+import { followReloads } from './reload.js'
+
 export const ACTIVITY = 'dsh-desktop:activity'
 
 export const name = 'dsh-desktop-activity'
@@ -38,6 +40,7 @@ export function isBusy(agents, jobs) {
 export function apply(ctx, config = {}) {
   const channel = process
   if (typeof channel.send !== 'function' || !channel.connected) return
+  ctx.effect(() => followReloads(ctx, channel))
   const intervalMs = Number.isFinite(config.intervalMs) && config.intervalMs >= 250 ? config.intervalMs : 2000
   let last
   const tick = () => {

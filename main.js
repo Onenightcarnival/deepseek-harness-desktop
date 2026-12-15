@@ -16,7 +16,8 @@ const { ENTRY_REL, compareVersions, runtimeVersion, prependEnvPath,
 const { createForwarder, routeFor } = require('./proxy-forward.js')
 const featured = require('./featured.js')
 const crypto = require('crypto')
-const { createWindowChrome } = require('./window-chrome.js')
+const { createWindowChrome, trustedChromeUrl } = require('./window-chrome.js')
+const { environment } = require('./profile-environment.js')
 const { createDesktopBrowser } = require('./desktop-browser.js')
 let desktopBrowser = null
 const browserSessions = new Set()
@@ -478,6 +479,7 @@ function pickWorkspaceDirectory(win) {
 
 /** Messages the dsh server sends over its IPC channel: the busy state reported by dsh-desktop-activity. */
 function onServerMessage(_proc, message) {
+  if (_proc !== serverProc) return
   if (message === null || typeof message !== 'object') return
   if (message.type === ACTIVITY_MESSAGE) setServerBusy(message.busy === true)
 }
@@ -1367,7 +1369,7 @@ function buildMenu() {
     {
       label: t('插件'),
       submenu: [
-        { label: t('配置中心…（插件 / 通用 / 代理）'), click: () => { openPluginManager() } },
+        { label: t('配置中心…'), click: () => { openPluginManager() } },
         { label: t('打开命令行窗口'), click: () => { openCliTerminal() } },
       ],
     },
@@ -1399,8 +1401,93 @@ function buildMenu() {
   if (process.platform === 'win32') for (const win of BrowserWindow.getAllWindows()) win.setMenuBarVisibility(false)
 }
 
+/** Keep local archives addressable for future reinstalls, including rebuilds with an unchanged version. */
+async function localArchive(spec) {
+  if (!spec.startsWith('file:') || !/\.tgz$/i.test(spec)) return spec
+  const dir = path.join(app.getPath('home'), '.dsh', 'profiles', 'web')
+  const source = path.resolve(dir, spec.slice(5))
+  const cache = path.join(dir, '.desktop-archives')
+  await fs.promises.mkdir(cache, { recursive: true, mode: 0o700 })
+  if ((await fs.promises.lstat(cache)).isSymbolicLink()) throw new Error('路径为符号链接，无法安全切换')
+  const temporary = path.join(cache, crypto.randomUUID() + '.tmp')
+  await fs.promises.copyFile(source, temporary, fs.constants.COPYFILE_EXCL)
+  try {
+    const hash = crypto.createHash('sha256')
+    for await (const chunk of fs.createReadStream(temporary)) hash.update(chunk)
+    const file = hash.digest('hex') + '.tgz'
+    const target = path.join(cache, file)
+    if (fs.existsSync(target)) {
+      if (!(await fs.promises.lstat(target)).isFile()) throw new Error('无效的包名')
+    } else await fs.promises.rename(temporary, target)
+    return 'file:.desktop-archives/' + file
+  } finally {
+    if (fs.existsSync(temporary)) await fs.promises.unlink(temporary)
+  }
+}
+
+/** Include a content change at an unchanged dependency spec, such as a local tarball rebuild. */
+function installedPlugins() {
+  const dir = path.join(app.getPath('home'), '.dsh', 'profiles', 'web')
+  const manifest = path.join(dir, 'package.json')
+  if (!fs.existsSync(manifest)) return {}
+  const deps = JSON.parse(fs.readFileSync(manifest, 'utf8')).dependencies || {}
+  return Object.fromEntries(Object.entries(deps).map(([name, spec]) => {
+    const stats = fs.statSync(path.join(dir, 'node_modules', name, 'package.json'), { throwIfNoEntry: false })
+    return [name, [spec, stats?.ino, stats?.mtimeMs].join('\n')]
+  }))
+}
+
+/** A missing acknowledgement never repeats a completed package operation. */
+function reloadPlugins(added, removed) {
+  const proc = serverProc
+  if (!proc?.connected) return Promise.resolve('server-unavailable')
+  return new Promise((resolve) => {
+    const id = crypto.randomUUID()
+    const finish = (reason) => {
+      clearTimeout(timer)
+      proc.off('message', receive)
+      proc.off('disconnect', disconnected)
+      resolve(reason)
+    }
+    const receive = (message) => {
+      if (message?.type === 'dsh-desktop:reload-result' && message.id === id) finish(message.reason)
+    }
+    const disconnected = () => finish('server-disconnected')
+    const timer = setTimeout(() => finish('timeout'), 30000)
+    proc.on('message', receive)
+    proc.once('disconnect', disconnected)
+    try {
+      proc.send({ type: 'dsh-desktop:reload-profile', id, added, removed }, (error) => { if (error) disconnected() })
+    } catch { disconnected() }
+  })
+}
+
 /** Run the bundled dsh CLI (plugin management) and capture its output. */
-async function runDshCli(args) {
+async function runDshCli(args, catalog = false) {
+  if (environmentBusy || pluginOperations || restartingServer || (featuredBusy && !catalog)) return { code: -1, output: t('服务忙，请稍后重试。') }
+  pluginOperations++
+  try {
+    const state = profileEnvironment().status()
+    if (state.state === 'mismatch' || state.pending) return { code: -1, output: t('请先在「插件环境」中修复依赖布局。') }
+    const before = installedPlugins()
+    if (!catalog && args.at(-2) === 'add') args = [...args.slice(0, -1), await localArchive(args.at(-1))]
+    const result = await runPluginCommand(args)
+    if (result.code !== 0) return result
+    const after = installedPlugins()
+    const spec = args.at(-1)
+    const added = Object.keys(after).filter(name => before[name] !== after[name] || spec === name ||
+      spec.startsWith(name + '@') || after[name].startsWith(spec + '\n'))
+    const removed = Object.keys(before).filter(name => !(name in after))
+    const reason = await reloadPlugins(added, removed)
+    if (reason) result.output += '\nHMR: ' + reason
+    return { ...result, restartRequired: !!reason }
+  } catch (error) {
+    return { code: -1, output: environmentError(error) }
+  } finally { pluginOperations-- }
+}
+
+/** Execute one CLI operation while profile maintenance is locked out. */
+async function runPluginCommand(args) {
   return new Promise((resolve) => {
     const binDir = writeCliLaunchers()
     const child = spawn(process.execPath, ['--expose-internals', ...nodePreloadArgs(), dshEntry(), ...args], {
@@ -1444,6 +1531,134 @@ function openPluginManager() {
   pluginWindow.on('closed', () => { pluginWindow = null })
 }
 
+let environmentBusy = false
+let pluginOperations = 0
+let environmentPhase = ''
+
+/** Only the local settings window's main frame can inspect or modify the profile. */
+function requireSettings(event) {
+  if (!pluginWindow || pluginWindow.isDestroyed() || event.sender !== pluginWindow.webContents ||
+    event.senderFrame !== event.sender.mainFrame || !trustedChromeUrl(event.senderFrame.url, 'settings', null)) {
+    throw new Error('Invalid settings window')
+  }
+}
+
+/** The shell owns the web profile, including the pnpm workspace and installation journal. */
+function profileEnvironment() {
+  return environment(path.join(app.getPath('home'), '.dsh', 'profiles', 'web'))
+}
+
+/** Translate known validation messages and keep startup tokens out of diagnostics. */
+function environmentError(error) {
+  const message = String(error.message || error).replace(/https?:\/\/\S+/gi, '[URL]').slice(0, 500)
+  if (message.startsWith('插件校验失败 ')) return t('插件校验失败') + message.slice('插件校验失败'.length)
+  return t(message)
+}
+
+ipcMain.handle('environment:status', (event) => {
+  requireSettings(event)
+  try {
+    const runtime = bundledDshDir()
+    const file = path.join(runtime, 'tools/node_modules/pnpm/package.json')
+    const pnpm = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).version : null
+    return { ...profileEnvironment().status(), kernel: runtimeVersion(runtime), node: process.versions.node, pnpm, phase: environmentPhase }
+  } catch (error) { return { failure: environmentError(error) } }
+})
+
+ipcMain.handle('environment:open', async (event, target) => {
+  requireSettings(event)
+  const profile = profileEnvironment()
+  const folder = target === 'backups' ? profile.root : profile.status().dir
+  return shell.openPath(folder)
+})
+
+/** Rebuild dependencies under the same Node and pnpm as the bundled CLI. */
+function installProfile(dir, frozen, online) {
+  const args = [pnpmEntry(), '--config.auto-install-peers=false', 'install', '--ignore-scripts', '--ignore-pnpmfile']
+  if (!online) args.push('--offline')
+  if (frozen) args.push('--frozen-lockfile')
+  const env = withNodePreloadEnv(withProxyEnv({ ...process.env, ELECTRON_RUN_AS_NODE: '1' }))
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, args, {
+      env, cwd: dir, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, timeout: 180000,
+    })
+    let output = ''
+    const capture = (chunk) => { output = (output + chunk.toString()).slice(-8000) }
+    child.stdout.on('data', capture)
+    child.stderr.on('data', capture)
+    child.once('error', reject)
+    child.once('close', (code) => {
+      if (code === 0) return resolve()
+      const diagnostic = output.match(/ERR_PNPM_[A-Z_]+/)?.[0] || String(code ?? 'timeout')
+      reject(new Error(t('依赖安装失败（{0}）', diagnostic)))
+    })
+  })
+}
+
+/** Wait for the old process to release its modules, including on Unix. */
+async function stopForMaintenance() {
+  const proc = serverProc
+  if (!proc) return
+  killServer()
+  for (let i = 0; i < 100 && proc.exitCode === null && proc.signalCode === null; i++) {
+    await new Promise(resolve => setTimeout(resolve, 100))
+  }
+  if (proc.exitCode === null && proc.signalCode === null) {
+    serverProc = proc
+    throw new Error('内核仍在运行，已取消维护')
+  }
+  setServerBusy(false)
+}
+
+/** A failed trial start rolls back without applying the startup repair loop to the new environment. */
+async function applyEnvironment(request) {
+  const profile = profileEnvironment()
+  const plan = profile.plan(request)
+  if (!plan.restore && !pnpmEntry()) throw new Error('未找到内置 pnpm')
+  const phase = (key) => {
+    environmentPhase = key
+    if (pluginWindow && !pluginWindow.isDestroyed()) pluginWindow.webContents.send('environment:progress', key)
+  }
+  phase('正在停止内核…')
+  showSplash()
+  await stopForMaintenance()
+  try {
+    phase('正在备份插件环境…')
+    const commit = await profile.replace(request, (dir, frozen) => {
+      phase('正在安装依赖…')
+      return installProfile(dir, frozen, request.online === true)
+    }, pkgIntactAt)
+    phase('正在启动并验证内核…')
+    await loadWebUi(await startServer())
+    commit()
+    return { ok: true }
+  } catch (error) {
+    phase('正在恢复原环境…')
+    await stopForMaintenance()
+    profile.recover()
+    await loadWebUi(await startServer())
+    return { ok: false, restored: true, error: environmentError(error) }
+  }
+}
+
+ipcMain.handle('environment:apply', async (event, request) => {
+  requireSettings(event)
+  if (serverBusy) return { ok: false, error: t('有任务正在运行，请在任务结束后重试。') }
+  if (environmentBusy || pluginOperations || featuredBusy || restartingServer || quitting || !currentWebUrl) {
+    return { ok: false, error: t('服务忙，请稍后重试。') }
+  }
+  environmentBusy = restartingServer = true
+  try {
+    return await applyEnvironment(request)
+  } catch (error) {
+    hideSplash()
+    return { ok: false, error: environmentError(error) }
+  } finally {
+    environmentBusy = restartingServer = false
+    environmentPhase = ''
+  }
+})
+
 ipcMain.handle('plugins:list', async () => {
   try {
     const manifest = path.join(app.getPath('home'), '.dsh', 'profiles', 'web', 'package.json')
@@ -1474,6 +1689,7 @@ function parseAllowBuildsRequests(output) {
 }
 
 ipcMain.handle('plugins:run', async (_event, action, spec) => {
+  requireSettings(_event)
   const cleaned = String(spec || '').trim()
   // Every npm install spec shape is accepted (names, @scope/name@range,
   // github:owner/repo#ref, git+https://…, https://….tgz, file:/link:).
@@ -1500,12 +1716,13 @@ function localSpec(protocol, absPath) {
   return `${protocol}:${p}`
 }
 /**
- * Install a plugin from local disk. Directory → link: (symlink; edits are
- * picked up on app restart, the plugin manages its own node_modules); .tgz
+ * Install a plugin from local disk. Directory → link: (symlink; the
+ * plugin manages its own node_modules); .tgz
  * (npm pack output) → file: (copied, deps installed). Picker paths skip the
  * text-spec hygiene check; args go through spawn(argv[]).
  */
 ipcMain.handle('plugins:installLocal', async (_event, kind) => {
+  requireSettings(_event)
   if (kind !== 'dir' && kind !== 'tgz') return { code: -1, output: t('无效操作') }
   const opts = kind === 'dir'
     ? { title: t('选择插件目录（需含 package.json）'), properties: ['openDirectory'] }
@@ -1523,6 +1740,7 @@ ipcMain.handle('plugins:installLocal', async (_event, kind) => {
   return result
 })
 ipcMain.handle('plugins:restart', async () => {
+  if (environmentBusy) return
   app.relaunch()
   app.quit()
 })
@@ -1744,6 +1962,8 @@ ipcMain.handle('featured:catalog', async (_event, force) => {
  * profile references it by path.
  */
 ipcMain.handle('featured:install', async (_event, id) => {
+  requireSettings(_event)
+  if (environmentBusy) return { code: -1, output: t('正在维护插件环境') }
   if (featuredBusy) return { code: -1, output: t('处理中…') }
   featuredBusy = true
   const log = []
@@ -1758,17 +1978,20 @@ ipcMain.handle('featured:install', async (_event, id) => {
     sendFeaturedProgress({ id, phase: 'download', received: 0, total: entry.asset.size })
     await downloadFeaturedAsset(entry.asset, dest, (received, total) => sendFeaturedProgress({ id, phase: 'download', received, total }))
     log.push(`${t('已下载')} ${entry.asset.name}${entry.asset.sha256 ? ' (SHA-256 OK)' : ''}`)
+    let restartRequired = false
     for (const name of plan.remove) {
       sendFeaturedProgress({ id, phase: 'remove', name })
       log.push(`> dsh plugin --profile ${featured.FEATURED_PROFILE} remove ${name}`)
-      const removed = await runDshCli(['plugin', '--profile', featured.FEATURED_PROFILE, 'remove', name])
+      const removed = await runDshCli(['plugin', '--profile', featured.FEATURED_PROFILE, 'remove', name], true)
+      restartRequired ||= removed.restartRequired
       log.push(removed.output.trim())
-      if (removed.code !== 0) return { code: removed.code, output: log.join('\n') }
+      if (removed.code !== 0) return { code: removed.code, output: log.join('\n'), restartRequired }
     }
     sendFeaturedProgress({ id, phase: 'install' })
     const spec = localSpec('file', dest)
     log.push(`> dsh plugin --profile ${featured.FEATURED_PROFILE} add ${spec}`)
-    const result = await runDshCli(['plugin', '--profile', featured.FEATURED_PROFILE, 'add', spec])
+    const result = await runDshCli(['plugin', '--profile', featured.FEATURED_PROFILE, 'add', spec], true)
+    result.restartRequired ||= restartRequired
     log.push(result.output.trim())
     if (result.code !== 0) result.needsAllowBuilds = parseAllowBuildsRequests(result.output)
     else pruneFeaturedDownloads(entry, dest)
@@ -1816,6 +2039,7 @@ ipcMain.handle('featured:openRelease', async (_event, which) => {
 // ---- proxy config ----
 ipcMain.handle('proxy:get', async () => readProxyConfig())
 ipcMain.handle('proxy:save', async (_event, config) => {
+  if (environmentBusy) return { ok: false, error: t('正在维护插件环境') }
   if (!config || typeof config !== 'object') return { ok: false, error: t('数据格式无效') }
   const c = {
     mode: config.mode === 'manual' ? 'manual' : config.mode === 'system' ? 'system' : 'none',
@@ -1968,6 +2192,7 @@ async function loadWebUi(url) {
  */
 let restartingServer = false
 async function restartDshServer() {
+  if (pluginOperations || featuredBusy || serverBusy) return { ok: false, error: t('服务忙，请稍后重试。') }
   if (restartingServer) return { ok: false, error: t('正在重启中，请稍候') }
   if (quitting) return { ok: false, error: t('应用正在退出') }
   restartingServer = true
@@ -2011,6 +2236,7 @@ app.whenReady().then(async () => {
   createWindow()
   applyGeneralSettings()
   try {
+    profileEnvironment().recover()
     const url = await bootServerWithHeal()
     await loadWebUi(url)
   } catch (err) {
@@ -2035,7 +2261,10 @@ app.on('window-all-closed', () => {
   app.quit()
 })
 
-app.on('before-quit', stopServer)
+app.on('before-quit', (event) => {
+  if (environmentBusy) { event.preventDefault(); return }
+  stopServer()
+})
 app.on('will-quit', () => {
   desktopBrowser?.dispose()
   // Shims are persistent files while the forwarder dies with the app: they

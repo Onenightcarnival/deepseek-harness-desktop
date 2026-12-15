@@ -105,6 +105,38 @@
   @keyframes f-slide { from { margin-left: 0 } to { margin-left: 60% } }
   .tag.ok { color: var(--success); background: transparent; border: 1px solid var(--border); }
   .tag.warn { color: var(--muted); background: transparent; border: 1px solid var(--border); }
+  #nav .env-alert::after { content:""; width:7px; height:7px; border-radius:50%; margin-left:auto; background:#e79522; }
+  #pane-environment { gap:12px; padding-bottom:18px; }
+  #pane-environment > * { flex:none; }
+  #pane-environment h2, #pane-environment h3, #env-dialog h2 { margin:0; }
+  #pane-environment .env-row { display:flex; align-items:center; gap:12px; }
+  #pane-environment h3 { font-size:14px; font-weight:600; }
+  .env-info { display:grid; gap:10px; grid-template-columns:repeat(3,minmax(0,1fr)); margin:0; }
+  .env-info > div + div { border-left:1px solid var(--border); padding-left:16px; }
+  .env-info dt { font-size:12px; color:var(--muted); margin-bottom:6px; }
+  .env-info dd { margin:0; font-size:14px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+  .env-info dd span { font-size:12px; color:var(--muted); }
+  .env-path { font:12px/1.6 Consolas,monospace; color:var(--secondary); word-break:break-all; user-select:text; }
+  #env-state { display:inline-flex; align-items:center; gap:6px; font-size:12px; color:var(--secondary); }
+  #env-state::before { content:""; width:7px; height:7px; background:#e79522; border-radius:50%; }
+  #env-state[data-state=ready]::before { background:var(--success); }
+  #env-state[data-state=invalid]::before { background:var(--danger); }
+  #env-config { margin:10px 0 14px; }
+  #env-hint { flex:1; margin:0; min-width:0; }
+  #pane-environment .g-row { padding:10px 0; }
+  #pane-environment .g-row:last-child { padding-bottom:0; }
+  #pane-environment .meta { margin-top:4px; line-height:1.5; }
+  #env-dialog { background:var(--desktop-content); color:var(--desktop-text); border:1px solid var(--border);
+    width:min(540px,90vw); border-radius:14px; padding:22px; box-shadow:0 14px 65px #0003; }
+  #env-dialog::backdrop { background:#0006; }
+  #env-dialog h2 { font-size:17px; }
+  #env-dialog .sub { margin:12px 0; }
+  #env-yaml { height:clamp(105px,30vh,240px); white-space:pre; line-height:1.6; }
+  #env-message { margin:0; overflow-wrap:anywhere; }
+  #env-backups:not([hidden]) { display:flex; flex-direction:column; gap:8px; margin-top:12px; }
+  #env-actions { flex-wrap:wrap; }
+  #env-actions button, #pane-environment .g-row button { flex:none; }
+  @media (max-width:850px) { #env-hint { flex-basis:100%; } }
 </style>
 </head>
 <body>
@@ -112,6 +144,7 @@
     <div class="nav-title"><span data-i18n="配置中心">配置中心</span></div>
     <button data-pane="plugins" class="active"><span class="icon"><svg viewBox="0 0 24 24"><path d="M8 3h3a3 3 0 1 1 6 0h3v7a3 3 0 1 0 0 6v5h-7a3 3 0 1 0-6 0H3v-7a3 3 0 1 0 0-6V3h5Z" transform="translate(1 1) scale(.9)"/></svg></span><span data-i18n="插件">插件</span></button>
     <button data-pane="featured"><span class="icon"><svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.2 1 5.9L12 17l-5.2 2.8 1-5.9-4.3-4.2 5.9-.8z"/></svg></span><span data-i18n="精选">精选</span></button>
+    <button data-pane="environment" id="env-nav"><span class="icon"><svg viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg></span><span data-i18n="插件环境">插件环境</span></button>
     <button data-pane="general"><span class="icon"><svg viewBox="0 0 24 24"><path d="M4 6h6m4 0h6M4 12h10m4 0h2M4 18h2m4 0h10"/><circle cx="12" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg></span><span data-i18n="通用">通用</span></button>
     <button data-pane="proxy"><span class="icon"><svg viewBox="0 0 24 24"><path d="M4 7h16m-4-4 4 4-4 4M20 17H4m4-4-4 4 4 4"/></svg></span><span data-i18n="代理">代理</span></button>
   </nav>
@@ -121,7 +154,7 @@
   <!-- ============ 插件 ============ -->
   <div class="pane single active" id="pane-plugins">
     <h2><span data-i18n="插件">插件</span></h2>
-    <p class="sub"><span data-i18n="安装后重启生效。构建脚本审批在「插件 → 打开命令行窗口」中完成。">安装后重启生效。构建脚本审批在「插件 → 打开命令行窗口」中完成。</span></p>
+    <p class="sub" data-i18n="安装或移除后自动热加载。构建脚本审批可在插件命令行中完成。"></p>
     <div class="row" style="margin-bottom:8px">
       <input id="spec" placeholder="some-dsh-plugin@1.2.0 或 github:owner/repo" data-i18n-placeholder="some-dsh-plugin@1.2.0 或 github:owner/repo" spellcheck="false">
       <button id="add" class="primary" style="flex:none"><span data-i18n="安装">安装</span></button>
@@ -138,14 +171,14 @@
       <div class="log" id="log"></div>
     </details>
     <div class="row" style="margin-top:10px; display:none" id="restart-plugins">
-      <span class="spacer"></span><button class="primary" onclick="pluginApi.restart()"><span data-i18n="重启应用生效">重启应用生效</span></button>
+      <span class="spacer"></span><button class="primary" data-i18n="重启内核"></button>
     </div>
   </div>
 
   <!-- ============ 精选 ============ -->
   <div class="pane single" id="pane-featured">
     <h2><span data-i18n="精选插件">精选插件</span></h2>
-    <p class="sub"><span data-i18n="dsh-toolkit 全家桶与各子包。按当前内核版本匹配 GitHub Release，下载校验后安装；全家桶与子包二选一，安装后重启生效。">dsh-toolkit 全家桶与各子包。按当前内核版本匹配 GitHub Release，下载校验后安装；全家桶与子包二选一，安装后重启生效。</span></p>
+    <p class="sub" data-i18n="按内核版本匹配 GitHub Release，下载校验后安装并热加载。dsh-toolkit 全家桶与子包二选一。"></p>
     <div class="row" style="margin-bottom:12px">
       <span class="meta" id="f-summary"></span>
       <span class="spacer"></span>
@@ -159,9 +192,67 @@
       <div class="log" id="f-log"></div>
     </details>
     <div class="row" style="margin-top:10px; display:none" id="restart-featured">
-      <span class="spacer"></span><button class="primary" onclick="pluginApi.restart()"><span data-i18n="重启应用生效">重启应用生效</span></button>
+      <span class="spacer"></span><button class="primary" data-i18n="重启内核"></button>
     </div>
   </div>
+
+  <!-- ============ 插件环境 ============ -->
+  <section class="pane single" id="pane-environment">
+    <div class="env-row">
+      <h2 data-i18n="插件环境">插件环境</h2><span class="spacer"></span>
+      <button class="ghost" id="env-refresh" data-i18n="重新检测">重新检测</button>
+    </div>
+    <div id="env-message" class="msg" role="status" hidden></div>
+    <div class="cs-card">
+      <div class="env-row"><h3 data-i18n="运行环境">运行环境</h3><span class="spacer"></span>
+        <button class="ghost" id="env-open" data-i18n="打开目录">打开目录</button>
+      </div>
+      <div class="env-path" id="env-dir"></div>
+      <dl class="env-info" style="margin-top:14px">
+        <div><dt data-i18n="DSH 内核">DSH 内核</dt><dd id="env-kernel">—</dd></div>
+        <div><dt>Node.js</dt><dd id="env-node">—</dd></div>
+        <div><dt>pnpm</dt><dd id="env-pnpm">—</dd></div>
+      </dl>
+    </div>
+    <div class="cs-card">
+      <div class="env-row"><h3 data-i18n="pnpm 工作区">pnpm 工作区</h3><span class="spacer"></span>
+        <span id="env-state" role="status"></span>
+      </div>
+      <div id="env-config" class="env-path">pnpm-workspace.yaml</div>
+      <dl class="env-info">
+        <div><dt data-i18n="配置布局">配置布局</dt><dd id="env-configured">—</dd></div>
+        <div><dt data-i18n="实际布局">实际布局</dt><dd id="env-actual">—</dd></div>
+        <div><dt data-i18n="推荐布局">推荐布局</dt><dd>hoisted</dd></div>
+      </dl>
+      <div class="env-row" id="env-actions" style="margin-top:18px">
+        <p id="env-hint" class="sub"></p>
+        <button id="env-edit" data-i18n="编辑配置">编辑配置</button>
+        <button id="env-migrate" class="primary" hidden></button>
+      </div>
+    </div>
+    <div class="cs-card">
+      <h3 data-i18n="环境维护">环境维护</h3>
+      <div class="g-rows">
+        <div class="g-row">
+          <div class="g-text"><div data-i18n="插件依赖">插件依赖</div><div class="meta" id="env-count"></div></div>
+          <button id="env-reinstall" data-i18n="重新安装">重新安装</button>
+        </div>
+        <div class="g-row">
+          <div class="g-text"><div data-i18n="默认配置">默认配置</div><div class="meta" data-i18n="使用内核默认的 pnpm 工作区配置。"></div></div>
+          <button id="env-reset" data-i18n="恢复默认">恢复默认</button>
+        </div>
+        <div class="g-row">
+          <div class="g-text"><div data-i18n="环境备份">环境备份</div><div class="meta" id="env-backup-summary"></div></div>
+          <button id="env-manage" aria-expanded="false" aria-controls="env-backups" data-i18n="管理备份">管理备份</button>
+        </div>
+      </div>
+      <div id="env-backups" hidden>
+        <select id="env-history" aria-labelledby="env-manage"></select>
+        <div class="row"><button id="env-folder" class="ghost" data-i18n="打开备份目录">打开备份目录</button><span class="spacer"></span>
+          <button id="env-restore" data-i18n="恢复所选备份">恢复所选备份</button></div>
+      </div>
+    </div>
+  </section>
 
   <!-- ============ 通用 ============ -->
   <div class="pane single" id="pane-general">
@@ -228,6 +319,16 @@
 
   </div>
 
+<dialog id="env-dialog" aria-labelledby="env-title">
+  <h2 id="env-title"></h2>
+  <p id="env-note" class="sub"></p>
+  <textarea id="env-yaml" spellcheck="false" aria-label="pnpm-workspace.yaml" wrap="off"></textarea>
+  <label id="env-network" class="radio-row"><input type="checkbox" id="env-online"><span data-i18n="允许联网补齐缺少的依赖"></span></label>
+  <p class="sub" data-i18n="将备份当前环境并重启内核。请先保存工作，运行中的任务会阻止本次操作。"></p>
+  <div class="row"><span class="spacer"></span><button id="env-cancel" data-i18n="取消">取消</button>
+    <button id="env-confirm" class="primary" data-i18n="确认并重启内核">确认并重启内核</button></div>
+</dialog>
+
 <script src="desktop-i18n.js"></script>
 <script>
   const t = (key, ...values) => desktopI18n.translate(key, document.documentElement.lang, ...values)
@@ -284,13 +385,26 @@
     if (v) showPluginStatus("处理中…")
     for (const id of ['add', 'add-dir', 'add-tgz']) $(id).disabled = v
   }
+  const appliedLabel = res => res.restartRequired ? '未确认热加载，请重启内核并检查插件状态。' : '已热加载'
+  for (const pane of ['plugins', 'featured']) {
+    const button = $('restart-' + pane).querySelector('button')
+    button.onclick = async () => {
+      button.disabled = true
+      const result = await pluginApi.serverRestart()
+      button.disabled = false
+      if (result.ok) for (const id of ['restart-plugins','restart-featured']) $(id).style.display = 'none'
+      const msg = result.ok ? t('内核已重启') : result.error
+      if (pane === 'featured') fMsg(msg, result.ok ? 'ok' : 'err')
+      else showPluginStatus(msg, result.ok ? 'ok' : 'err')
+    }
+  }
   function logResult(res) {
     const needsApproval = res.code !== 0 && res.needsAllowBuilds?.length > 0
     if (needsApproval) showPluginStatus("该插件需要构建脚本审批。", 'err')
-    else if (res.code === 0) showPluginStatus("完成", 'ok')
+    else if (res.code === 0) showPluginStatus(appliedLabel(res), res.restartRequired ? '' : 'ok')
     else showPluginStatus("失败（exit {0}）", 'err', res.code)
     log((res.output || '').trim()); log(res.code === 0 ? t("完成") : t("失败（exit {0}）", res.code))
-    if (res.code === 0) $('restart-plugins').style.display = 'flex'
+    if (res.restartRequired) $('restart-plugins').style.display = 'flex'
     if (res.code !== 0 && res.needsAllowBuilds && res.needsAllowBuilds.length > 0) {
       log('')
       log(t("该插件需要构建脚本审批。"))
@@ -314,7 +428,7 @@
       log(`> dsh plugin --profile web add ${res.spec || t("（本地插件）")}`)
       logResult(res)
       if (res.code === 0 && kind === 'dir') {
-        log(t("目录以软链方式安装，改动代码后重启应用生效；插件自身依赖需先在该目录执行 pnpm install。"))
+        log(t("目录以软链方式安装，插件自身依赖需先在该目录执行 pnpm install。"))
       }
       refreshPlugins()
     }
@@ -410,12 +524,12 @@
   function fResult(res) {
     const needsApproval = res.code !== 0 && res.needsAllowBuilds && res.needsAllowBuilds.length > 0
     if (needsApproval) fMsg(t("该插件需要构建脚本审批。"), 'err')
-    else if (res.code === 0) fMsg(t("完成"), 'ok')
+    else if (res.code === 0) fMsg(t(appliedLabel(res)), res.restartRequired ? '' : 'ok')
     else fMsg(t("失败（exit {0}）", res.code), 'err')
     fLog((res.output || '').trim())
     fLog(res.code === 0 ? t("完成") : t("失败（exit {0}）", res.code))
     if (needsApproval) { fLog(''); fLog(t("按上方 dsh 的提示编辑 allowBuilds 配置后，在「插件 → 打开命令行窗口」中重新安装。")) }
-    if (res.code === 0) $('restart-featured').style.display = 'flex'
+    if (res.restartRequired) $('restart-featured').style.display = 'flex'
   }
   async function fRun(task) {
     if (fBusy) return
@@ -561,5 +675,6 @@
   translateStatic()
   window.addEventListener('desktop-language-change', () => { translateStatic(); renderGeneral(); refreshPlugins(); renderFeatured() })
 </script>
+<script src="environment-ui.js"></script>
 </body>
 </html>

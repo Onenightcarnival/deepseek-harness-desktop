@@ -81,6 +81,25 @@ app.whenReady().then(async () => {
   const picks = []
   let saved = null
   ipcMain.handle('plugins:list', () => ({ deps: { 'dsh-toolkit': '0.7.0' }, bundles: ['dsh-toolkit'] }))
+  let migrated = false
+  let restarts = 0
+  ipcMain.handle('plugins:run', (_event, _action, spec) => ({ code: 0, output: '', restartRequired: spec === 'fallback' }))
+  ipcMain.handle('server:restart', () => { restarts++; return { ok: true } })
+  ipcMain.handle('featured:catalog', () => ({
+    kernel: '0.3.0-rc.1', compatible: { version: '1.0.0' },
+    packages: [{ id: 'test', name: 'test', state: 'install', kind: 'module' }],
+  }))
+  ipcMain.handle('featured:install', () => ({ code: 0, output: '', restartRequired: false }))
+  ipcMain.handle('environment:status', () => ({
+    kernel: '0.3.0-rc.1', pnpm: '11.29.1', node: process.versions.node, dir: '~/.dsh/profiles/web',
+    configured: migrated ? 'hoisted' : null, actual: migrated ? 'hoisted' : 'isolated',
+    state: migrated ? 'ready' : 'legacy', count: 5, missing: [], revision: 'sample',
+    text: 'autoInstallPeers: false', proposed: 'nodeLinker: hoisted', backups: [],
+  }))
+  ipcMain.handle('environment:apply', (_event, payload) => {
+    migrated = payload.action === 'migrate' && payload.revision === 'sample' && !payload.online
+    return { ok: migrated }
+  })
   ipcMain.handle('general:get', () => ({ settings: {}, platform: process.platform }))
   ipcMain.handle('general:save', (_event, settings) => { saved = settings; return { ok: true, settings } })
   ipcMain.handle('proxy:get', () => ({ mode: 'none' }))
@@ -113,6 +132,32 @@ app.whenReady().then(async () => {
     fs.writeFileSync(path.join(output, name + '.png'), (await settings.webContents.capturePage(undefined, { stayHidden: true, stayAwake: true })).toPNG())
   }
   await capture('settings-light')
+  await js('runPlugin("add", "demo")')
+  assert.equal(await js('document.querySelector("#plugin-status").textContent'), '已热加载')
+  assert.equal(await js('document.querySelector("#restart-plugins").style.display'), 'none')
+  await js('runPlugin("add", "fallback")')
+  assert.equal(await js('document.querySelector("#restart-plugins").style.display'), 'flex')
+  assert.equal(restarts, 0)
+  await js('document.querySelector("#restart-plugins button").click()')
+  await pause(100)
+  assert.equal(restarts, 1)
+  await js(`document.querySelector('[data-pane="featured"]').click()`)
+  await pause(120)
+  await js('document.querySelector("#f-cards .primary").click()')
+  await pause(120)
+  assert.equal(await js('document.querySelector("#f-msg").textContent'), '已热加载')
+  assert.equal(await js('document.querySelector("#restart-featured").style.display'), 'none')
+  assert.equal(restarts, 1)
+  await js(`document.querySelector('[data-pane="environment"]').click()`)
+  await pause(150)
+  assert.equal(await js('document.querySelector("#env-state").dataset.state'), 'legacy')
+  await capture('settings-environment')
+  await js('document.querySelector("#env-migrate").click()')
+  assert.equal(await js('document.querySelector("#env-yaml").value'), 'nodeLinker: hoisted')
+  await js('document.querySelector("#env-confirm").click()')
+  await pause(180)
+  assert.equal(await js('document.querySelector("#env-state").dataset.state'), 'ready')
+  assert.equal(migrated, true)
   for (const pane of ['general', 'proxy', 'plugins']) {
     await js(`document.querySelector('[data-pane="${pane}"]').click()`)
     assert.equal(await js('document.querySelector(".pane.active").id'), `pane-${pane}`)
@@ -151,6 +196,10 @@ app.whenReady().then(async () => {
   await js(`document.querySelector('[data-pane="proxy"]').click()`)
   assert(!/[\u4e00-\u9fff]/.test(await js('document.querySelector(".pane.active").innerText')), 'English proxy page must not contain Chinese UI text')
   await capture('settings-english')
+  await js(`document.querySelector('[data-pane="environment"]').click()`)
+  await pause(130)
+  assert(!/[\u4e00-\u9fff]/.test(await js('document.querySelector(".pane.active").innerText')))
+  await capture('settings-environment-en')
   await main.webContents.executeJavaScript('document.documentElement.lang = "zh"')
   await pause(250)
   assert.equal(await js('document.documentElement.lang'), 'zh')

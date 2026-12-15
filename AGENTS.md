@@ -44,6 +44,9 @@
 | `featured.js` | 精选插件目录：toolkit Release 归一化、内核固定版本解析、目录校验、校验文件解析、安装状态与互斥计划 |
 | `win-spawn-shim.js` | 子进程窗口策略、隐形宿主控制台与预加载传播 |
 | `plugins/dsh-desktop-activity` | 每 2 秒读取 agents/jobs，经 IPC 上报忙闲 |
+| `plugins/dsh-desktop-activity/reload.js` | 接收父进程重载请求，串行执行 HMR 并校验注册和客户端发布状态 |
+| `profile-environment.js` | web profile 布局检测、工作区 YAML、依赖备份、切换与中断恢复 |
+| `environment-ui.js` | 配置中心的插件环境页、维护确认与进度 |
 | `proxy-forward.js` | HTTP / CONNECT 转发与逐连接路由 |
 | `plugins.html` | 配置中心界面 |
 | `window-chrome.js` | 标题栏、可信主 frame IPC、主题与全屏同步、右键菜单、工作区目录选择 IPC |
@@ -122,6 +125,8 @@
 - profile 内预置包的残缺或版本不匹配副本在同步时清理；已移出 seed 的托管条目撤活。
 - 桌面自带 `plugins/<name>` 是纯 JS 包；stage 和 ensureDesktopPlugins 将其复制到活动运行时并登记为应用依赖，不写入 profile 或 preset-plugins.json。
 - `--patch` 在用户 profile 层之后应用，用户配置不能覆盖 desktop-patch.yml。
+- 插件与精选页的增删共用 CLI。CLI 完成后通过服务子进程 IPC 请求 HMR，未取得确认时保留手动重启内核入口。
+- 依赖布局维护仅从本地配置中心主 frame 发起。维护与安装、重启互斥，暂停内核后再切换目录，启动验证成功后提交备份。启动时先恢复未完成事务。
 
 ### 精选插件
 
@@ -257,6 +262,8 @@ node build/test-server-output.cjs
 node build/test-windows-execution-level.cjs
 node build/test-uv-removal.cjs
 node build/test-featured.cjs
+node build/test-profile-environment.cjs
+node build/test-plugin-hmr.cjs
 node build/test-packaged-files.cjs
 node -e "require('./runtime.js')"
 npm run lint
@@ -266,6 +273,8 @@ npm run format:check
 `npm run lint` 包含格式规则；`npm run format` 按格式规则改写源码。oxlint 的插件运行时要求 Node.js `^20.19.0 || >=22.12.0`。
 
 ### 服务与代理
+
+- `test-profile-environment.cjs` 使用独立临时 profile，指定 `DSHDESKTOP_TEST_RUNTIME` 后增加内置 pnpm 离线迁移验证。`test-plugin-hmr.cjs` 默认读取 staging，也可指定包含内核和 tools 的同一运行时目录。
 
 - staging 后运行该平台目录下的 dsh CLI，以 `web --patch desktop-patch.yml --dump-config` 验证组合树。
 - 无头启动服务后，使用就绪 token URL 换取 cookie（303），再携带 cookie 请求首页（200）；token 仅可兑换一次。

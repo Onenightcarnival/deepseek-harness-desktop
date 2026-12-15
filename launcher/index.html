@@ -10,6 +10,7 @@
 <script defer src="catalog-icons.js"></script>
 <script defer src="migration-ui.js"></script>
 <script defer src="environment-ui.js"></script>
+<script defer src="installer-ui.js"></script>
 <script defer src="ui.js"></script>
 </head>
 <body>
@@ -49,7 +50,24 @@
         <div class="row actions">
           <button class="primary" id="start"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M3 2.8q0-1.6 1.5-.8L14 7.2q1.4.8 0 1.6L4.5 14Q3 14.8 3 13.2Z"/></svg><span id="startText"></span></button>
           <button id="select"><svg class="line" viewBox="0 0 24 24"><path d="M3 18V5h7l3 3h8v3M3 19l3-8h16l-3 8H3z"/></svg><span data-t="select"></span></button>
+          <button id="manageDesktop" aria-expanded="false" aria-controls="clientTools" aria-label="Desktop"><svg class="line" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
         </div>
+      </div>
+    </article>
+    <article id="transfer" hidden aria-live="polite">
+      <div class="row"><strong class="grow" id="transferTitle"></strong><span id="transferSize"></span></div>
+      <progress id="transferBar" max="1" value="0"></progress>
+      <p id="transferInfo"></p>
+      <div class="row" id="transferActions"></div>
+    </article>
+    <article id="clientTools" hidden>
+      <div class="row"><strong class="grow" data-t="manageDesktop"></strong><button class="link" id="official" data-t="site"></button></div>
+      <div class="row">
+        <button data-setup="check" data-t="checkDesktop"></button>
+        <button data-setup="local" data-t="localSetup"></button>
+        <button data-setup="directory" data-t="appDirectory"></button>
+        <button data-setup="data" data-t="dataDirectory"></button>
+        <button data-setup="apps" data-t="windowsApps"></button>
       </div>
     </article>
     <article class="group">

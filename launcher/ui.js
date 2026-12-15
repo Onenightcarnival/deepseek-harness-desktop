@@ -3,6 +3,7 @@
 const copy = {
   ...window.migrationView.copy,
   ...window.environmentView.copy,
+  ...window.setupView.copy,
   home: ['启动', 'Launch'], featured: ['精选插件', 'Featured'], plugins: ['插件管理', 'Plugins'], network: ['网络代理', 'Network'],
   refreshAction: ['刷新', 'Refresh'], select: ['选择程序', 'Locate app'],
   github: ['在 GitHub 上查看启动器项目', 'View Launcher on GitHub'],
@@ -35,7 +36,7 @@ const copy = {
   location: ['客户端位置', 'Application'], profile: ['插件目录', 'Desktop profile'],
   missing: ['未检测到官方客户端', 'Desktop not found'], ready: ['可以启动', 'Ready'], running: ['运行中', 'Running'],
   unknown: ['进程状态未知', 'Unknown state'], launch: ['启动客户端', 'Launch Desktop'], download: ['下载官方客户端', 'Download Desktop'],
-  missingHint: ['安装 Windows 版后刷新，或选择已安装的 DeepSeek Harness.exe。', 'Install Desktop for Windows and refresh, or locate DeepSeek Harness.exe.'],
+  missingHint: ['下载并校验官方 Windows 安装包，或选择已安装的客户端。', 'Download and verify the Windows installer, or locate an existing app.'],
   initialize: ['首次启动官方客户端并完成初始化后，完全退出客户端即可管理插件。', 'Launch Desktop once to initialize the profile, then quit it to manage plugins.'],
   readyHint: ['使用当前网络设置打开官方客户端。', 'Launch with the current network settings.'],
   quitDesktop: ['请从系统托盘完全退出官方客户端，再刷新后管理插件。', 'Quit Desktop from the system tray, then refresh to manage plugins.'],
@@ -140,10 +141,8 @@ function render() {
   $('state').textContent = t(state.state)
   $('state').dataset.state = state.state
   $('version').textContent = state.version ? 'v' + state.version : ''
-  $('startText').textContent = t({ missing: 'download', ready: 'launch' }[state.state] || state.state)
-  $('start').disabled = ['running', 'unknown'].includes(state.state)
-  $('start').hidden = state.state === 'running'
   $('hint').textContent = t(state.managed ? 'managed' : state.state === 'running' ? 'alreadyRunning' : guard() || 'readyHint')
+  window.setupView.render(state)
   $('location').textContent = state.exe || '—'
   $('dir').textContent = state.profile.dir
   for (const button of document.querySelectorAll('[data-copy]')) {
@@ -352,7 +351,7 @@ for (const button of document.querySelectorAll('[data-copy]')) {
   }
 }
 $('github').onclick = () => call('github').catch(err => message(err.message, true))
-$('start').onclick = () => run(state.exe ? 'start' : 'official')
+window.setupView.bind({ $, t, run, call, message })
 for (const name of ['select', 'releases']) $(name).onclick = () => run(name)
 $('general').onchange = event => changeGeneral(event.target)
 for (const key of ['accountMenu', 'sessionLog']) {

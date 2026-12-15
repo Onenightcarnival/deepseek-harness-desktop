@@ -14,6 +14,8 @@ const { migration, legacyPresent } = require('./migration.js')
 const { localInstallSpec } = require('./migration-local.js')
 const { environment, workspace } = require('../profile-environment.js')
 const { desktopSettings, setDesktopSetting, applyDesktopDefaults } = require('./desktop-settings.js')
+const setup = require('./installer.js')
+const semver = require('semver')
 const version = require('../package.json').version
 
 const page = path.join(__dirname, 'index.html')
@@ -30,7 +32,7 @@ let general = preferences()
 let launched = false
 let wakeId
 let updateVersion
-let assistant, legacy, profileEnv
+let assistant, legacy, profileEnv, installer
 const tr = (cn, en) => zh ? cn : en
 
 /** 写入成功后切换内存设置。 */
@@ -53,6 +55,7 @@ async function status() {
     state, exe: desktopApp?.exe, version: desktopApp?.version, profile: desktop.profileInfo(home),
     proxy: proxyConfig, managed, zh, launcher: version, general,
     controls: desktopSettings(home),
+    setup: installer.snapshot(),
     migrationVisible: settings.migrationVisible ?? detected,
     migrationAlert: detected && !settings.migrationDone,
   }
@@ -103,6 +106,59 @@ async function start() {
   launched = true
   managed = proxyConfig.mode !== 'none'
   syncAwake()
+}
+
+/** 安装进程与官方 CLI 操作互斥，下载进度不占用配置写锁。 */
+function setupProgress(snapshot) {
+  if (!win || win.isDestroyed()) return
+  win.setProgressBar(snapshot.phase === 'downloading' ? snapshot.received / snapshot.size : -1)
+  win.webContents.send('launcher:setupProgress', snapshot)
+}
+
+async function setupAction(action) {
+  if (action === 'pause' || action === 'cancel') return installer.interrupt(action)
+  const currentVersion = desktopApp && current().version
+  if (['download', 'resume', 'check'].includes(action)) return installer.begin(action, currentVersion)
+  if (action === 'local') {
+    const selected = await dialog.showOpenDialog(win, {
+      title: tr('选择官方 Windows 安装包', 'Select the official Windows installer'),
+      properties: ['openFile'], filters: [{ name: 'DeepSeek Harness', extensions: ['exe'] }],
+    })
+    if (!selected.canceled) installer.begin('local', currentVersion, selected.filePaths[0])
+    return
+  }
+  if (action === 'install') {
+    await installer.install(currentVersion, async () => {
+      if (profileEnv.pending()) throw new Error('envPending')
+      if (await desktop.running(desktopApp || { exe: '' })) throw new Error('quitBeforeInstall')
+      applyDesktopDefaults(home)
+    }, async (file) => {
+      await setup.runInstaller(file)
+      const installed = await desktop.detectDesktop()
+      desktopApp = installed || desktop.inspectDesktop(settings.exe)
+      if (!desktopApp || semver.lt(desktopApp.version, installer.snapshot().version)) throw new Error('installMissing')
+      save({ exe: desktopApp.exe })
+    })
+    return
+  }
+  if (action === 'focus') {
+    const client = current()
+    if (!await desktop.running(client)) throw new Error('refresh')
+    await desktop.launch(desktop.command(client, home, proxyConfig, forwarder.port))
+    return
+  }
+  if (action === 'apps') return shell.openExternal('ms-settings:appsfeatures')
+  const folder = action === 'cache' ? installer.root() : action === 'data' ? home
+    : action === 'directory' ? path.dirname(current().exe) : null
+  if (!folder || !fs.existsSync(folder) || await shell.openPath(folder)) throw new Error('folderUnavailable')
+}
+
+async function setupCompatibility() {
+  const { version: target } = installer.snapshot()
+  if (!target) throw new Error('refresh')
+  const data = await featuredCatalog(target, desktop.profileInfo(home), false)
+  if (!data.compatible && data.error) throw new Error('catalogUnavailable')
+  return { version: target, toolkit: data.compatible?.version }
 }
 
 async function local(kind) {
@@ -337,6 +393,7 @@ async function saveDesktopSetting(key, enabled, revision) {
 }
 
 const actions = {
+  setupAction, setupCompatibility,
   saveDesktopSetting,
   environmentStatus, environmentApply,
   environmentFolder: async () => {
@@ -370,13 +427,13 @@ function register() {
       if (event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame ||
         event.senderFrame.url !== pathToFileURL(page).href) throw new Error('Forbidden')
       if (busy) return { error: 'busy' }
-      if (key === 'catalog' || key === 'updates') {
+      if (key === 'catalog' || key === 'updates' || key === 'setupCompatibility') {
         try { return { value: await handler(...args) } } catch (error) { return { error: error.message } }
       }
       busy = true
       try { return { value: await handler(...args) } } catch (err) { return { error: err.message } } finally {
         busy = false
-        if (!win.isDestroyed()) win.setProgressBar(-1)
+        if (!win.isDestroyed() && !installer.active()) win.setProgressBar(-1)
       }
     })
   }
@@ -410,6 +467,9 @@ async function boot() {
   proxyConfig = proxy.normalize(proxy.decode(settings.proxy))
   forwarder = await proxy.connect(() => proxyConfig)
   await proxy.configure(proxyConfig.mode, forwarder.port)
+  installer = setup.createInstaller({
+    userData: app.getPath('userData'), fetch: (url, options) => net.fetch(url, options), notify: setupProgress,
+  })
   Menu.setApplicationMenu(null)
   win = new BrowserWindow({
     title: 'DSH Launcher', icon, width: 1040, height: 732, minWidth: 790, minHeight: 570, show: false,
@@ -424,7 +484,7 @@ async function boot() {
   win.on('close', (event) => {
     if (quitting) return
     event.preventDefault()
-    if (tray && (general.closeToTray || managed || busy || wakeId !== undefined)) win.hide()
+    if (tray && (general.closeToTray || managed || busy || installer.active() || wakeId !== undefined)) win.hide()
     else exit()
   })
   register()

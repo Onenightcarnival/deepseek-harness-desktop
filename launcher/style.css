@@ -128,9 +128,23 @@ header button {height:37px;border-radius:10px;font-size:13px;box-shadow:var(--de
 #start:disabled {opacity:1;background:#233756;color:#d2dff6;box-shadow:none}
 #start:disabled svg {display:none}
 .hero:has([data-state="running"]) #start {background:#1a434b;color:#85f7de}
-#select {background:#ffffff0b;border-color:#93acda57;backdrop-filter:blur(8px)}
-#select:hover {background:#ffffff1c;border-color:#cbe4ff96}
+#select,#manageDesktop {background:#ffffff0b;border-color:#93acda57;backdrop-filter:blur(8px)}
+#select:hover,#manageDesktop:hover {background:#ffffff1c;border-color:#cbe4ff96}
 #select svg {width:17px}
+#manageDesktop {width:42px;padding:0}
+#manageDesktop[aria-expanded=true] svg {transform:rotate(180deg)}
+#clientTools,#transfer {margin-top:16px;padding:15px 19px}
+#clientTools .row,#transfer .row {flex-wrap:wrap}
+#clientTools .row+.row {margin-top:11px}
+#clientTools button,#transfer button {font-size:13px;padding:6px 11px}
+#transferSize {color:var(--muted);font:12px var(--mono)}
+#transferInfo {margin:7px 0 0}
+#transferActions:not(:empty) {margin-top:14px}
+#transferBar {display:block;width:100%;height:6px;border:none;margin:13px 0 10px;appearance:none}
+#transferBar::-webkit-progress-bar {border-radius:5px;background:var(--subtle);overflow:hidden}
+#transferBar::-webkit-progress-value {background:linear-gradient(100deg,#199be9,#7160ff)}
+#transfer[data-phase=failed] strong {color:light-dark(#a2450b,#ffbe79)}
+#transfer[data-phase=ready] strong {color:var(--good)}
 .group {padding:0 19px;margin-top:20px}
 .group>div {min-height:56px;padding:9px 0;gap:12px}
 .group>div+div {border-top:1px solid var(--subtle)}

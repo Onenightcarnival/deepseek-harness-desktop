@@ -11,6 +11,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const assert = require('node:assert/strict')
 const desktop = require('../launcher/desktop.js')
+const setup = require('../launcher/installer.js')
 
 const root = path.resolve(__dirname, '../staging')
 fs.mkdirSync(root, { recursive: true })
@@ -22,8 +23,37 @@ const original = desktop.inspectDesktop
 const exe = process.env.LAUNCHER_TEST_EXE
 const client = exe ? original(exe) : { exe: 'C:\\Demo\\DeepSeek Harness.exe', version: '0.3.0-rc.2' }
 assert.ok(client, 'Missing official Desktop CLI')
-desktop.detectDesktop = async () => null
+let installed = false
+desktop.detectDesktop = async () => installed ? client : null
 desktop.inspectDesktop = file => file === client.exe ? client : null
+const makeInstaller = setup.createInstaller
+const payload = Buffer.alloc(4 * 1024 * 1024)
+payload.write('MZ-NullsoftInst')
+const assetName = 'deepseek-harness-' + client.version + '-win-x64.exe'
+const hash = require('node:crypto').createHash('sha512').update(payload).digest('base64')
+setup.createInstaller = options => makeInstaller({
+  ...options,
+  inspect: async () => ({
+    valid: true, version: client.version, signer: 'Hangzhou DeepSeek Artificial Intelligence Co., Ltd.', product: 'DeepSeek Harness',
+  }),
+  fetch: async (url, request) => {
+    if (url.endsWith('stable.yml')) {
+      return Response.json({ version: client.version, files: [{ url: assetName, size: payload.length, sha512: hash }] })
+    }
+    assert.ok(url.endsWith(assetName))
+    if (request.headers.Range) return new Response(payload)
+    return new Response(new ReadableStream({
+      start(controller) { controller.enqueue(payload.subarray(0, payload.length / 2)) },
+    }))
+  },
+})
+setup.runInstaller = async (file) => {
+  assert.ok(file.startsWith(testDir))
+  assert.ok(fs.readFileSync(file).equals(payload))
+  const patch = fs.readFileSync(path.join(process.env.DSH_HOME, 'profiles/desktop/cordis.patch.yml'), 'utf8')
+  assert.equal(require('yaml').parse(patch).find(row => row.id === 'session-log-deepseek').config.enabled, false)
+  installed = true
+}
 let active = false
 desktop.running = async () => active
 desktop.launch = async (cmd) => {
@@ -78,6 +108,33 @@ app.once('browser-window-created', (_event, win) => {
     try {
       await interact('true')
       assert.equal(await evaluate('document.querySelector("#state").dataset.state'), 'missing')
+      const waitFor = async (code) => {
+        for (let i = 0; i < 240; i++) {
+          if (await evaluate(code)) return
+          await new Promise(resolve => setTimeout(resolve, 40))
+        }
+        throw new Error('Expected ' + code + ' · ' + await evaluate('document.getElementById("transfer").innerText'))
+      }
+      await capture('get-desktop')
+      await interact('document.getElementById("start").click()')
+      await waitFor('document.getElementById("transferBar").value === 0.5')
+      await capture('download')
+      await interact('document.querySelector("[data-command=pause]").click()')
+      await waitFor('document.getElementById("transfer").dataset.phase === "paused"')
+      await interact('document.getElementById("start").click()')
+      await waitFor('document.getElementById("transfer").dataset.phase === "ready"')
+      assert.equal(installed, false)
+      await capture('verified')
+      await interact('document.getElementById("start").click()')
+      await waitFor('document.getElementById("state").dataset.state === "ready"')
+      assert.equal(installed, true)
+      await interact('document.getElementById("manageDesktop").click()')
+      await interact('document.querySelector("[data-setup=check]").click()')
+      await waitFor('document.getElementById("transfer").dataset.phase === "available"')
+      await capture('client-tools')
+      await interact('document.getElementById("manageDesktop").click()')
+      await interact('document.querySelector("[data-command=cancel]").click()')
+      await waitFor('document.getElementById("transfer").hidden')
       assert.equal(await evaluate('document.querySelector("footer").innerText'), 'v' + require('../package.json').version)
       await interact('document.getElementById("github").click()')
       assert.equal(external, 'https://github.com/Onenightcarnival/deepseek-harness-desktop')
@@ -333,7 +390,7 @@ app.once('browser-window-created', (_event, win) => {
       await interact('document.querySelector("#start").click()')
       assert.ok(active)
       await capture('running')
-      assert.equal(await evaluate('document.querySelector("#start").disabled'), true)
+      assert.equal(await evaluate('document.querySelector("#start").disabled'), false)
       const blocked = await evaluate('window.launcher.plugins("add", "demo")')
       assert.equal(blocked.error, 'quitDesktop')
       await gotoPage('settings')

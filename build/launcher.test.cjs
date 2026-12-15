@@ -8,6 +8,37 @@ const test = require('node:test')
 const desktop = require('../launcher/desktop.js')
 const { createForwarder } = require('../proxy-forward.js')
 const pkg = require('../package.json')
+const { preferences, chinese } = require('../launcher/preferences.js')
+const { latestVersion, checkUpdate } = require('../launcher/updates.js')
+
+test('语言、主题及托盘联动', () => {
+  assert.equal(chinese('system', 'zh-CN'), true)
+  assert.equal(chinese('en', 'zh-CN'), false)
+  assert.equal(chinese('zh', 'en-US'), true)
+  assert.equal(preferences().trayIcon, true)
+  const hidden = { trayIcon: false, minimizeToTray: true, startMinimized: true, closeToTray: true, theme: 'invalid' }
+  assert.deepEqual(preferences(hidden), {
+    trayIcon: false, minimizeToTray: false, startMinimized: false, closeToTray: false, keepAwake: false,
+    openAtLogin: false, language: 'system', theme: 'system',
+  })
+  assert.equal(preferences({ startMinimized: true }).startMinimized, true)
+})
+
+test('更新按版本号选择 Windows Launcher，跳过旧壳、草稿和不含安装包的版本', async () => {
+  const release = version => ({
+    tag_name: 'launcher-v' + version, assets: [{ name: 'DSH-Launcher-Setup-' + version + '-win-x64.exe' }],
+  })
+  const list = [
+    { ...release('8.0.0'), tag_name: 'v8.0.0' }, { ...release('7.0.0'), draft: true }, { ...release('6.0.0'), assets: [] },
+    release('bad'), release('0.4.0-alpha.9'), release('0.4.0-alpha.10'),
+  ]
+  assert.equal(latestVersion(list.slice(0, 4)), null)
+  assert.equal(latestVersion([...list, release('0.4.0')]), '0.4.0')
+  const fetch = async () => ({ ok: true, json: async () => list })
+  assert.deepEqual(await checkUpdate(fetch, '0.4.0-alpha.9'), { latest: '0.4.0-alpha.10', available: true })
+  assert.equal((await checkUpdate(fetch, '0.4.0')).available, false)
+  await assert.rejects(checkUpdate(async () => ({ ok: false, status: 403 }), '0.4.0'), /GitHub API 403/)
+})
 
 function fixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'DSH launcher & tests-'))

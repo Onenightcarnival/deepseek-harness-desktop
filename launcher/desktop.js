@@ -103,10 +103,11 @@ function command(desktop, home, proxy, port, args, source = process.env) {
 }
 
 /** 启动独立桌面进程。 */
-function launch({ file, args, env }) {
+function launch({ file, args, env }, onExit) {
   return new Promise((resolve, reject) => {
     const child = spawn(file, args, { cwd: path.dirname(file), env, stdio: 'ignore', detached: true })
     child.once('error', reject)
+    if (onExit) child.once('exit', onExit)
     child.once('spawn', () => {
       child.unref()
       resolve(child.pid)

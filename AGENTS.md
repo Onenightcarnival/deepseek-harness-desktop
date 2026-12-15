@@ -16,7 +16,7 @@ launcher 分支提供 DeepSeek Harness 官方桌面客户端的 Windows x64 启�
 
 用户可见文案陈述结果，不解释动机；简短、具体，术语一致。涉及数据采集、权限或不可逆操作的必要信息在操作处呈现。
 
-- 用户界面提供中文与英文，启动器跟随系统语言，旧壳跟随内核页面语言。
+- 用户界面提供中文与英文，启动器默认跟随系统语言，可在设置中覆盖。旧壳跟随内核页面语言。
 - 中英文文案字典包含相同键集，插值参数保持一致。
 
 ## 文档维护
@@ -35,6 +35,8 @@ launcher 分支提供 DeepSeek Harness 官方桌面客户端的 Windows x64 启�
 | `launcher/desktop.js` | Windows 安装位置、官方版本与进程检测、desktop profile、启动参数和官方 CLI |
 | `launcher/catalog.js` | GitHub 目录、版本匹配、缓存、下载与校验 |
 | `launcher/proxy.js` | 系统代理、凭据加密、转发器和 Chromium 会话 |
+| `launcher/preferences.js` | 语言、主题与启动设置归一化，托盘依赖约束 |
+| `launcher/updates.js` | 启动器 Release 过滤、Windows 安装包匹配和语义版本比较 |
 | `launcher/preload.js` | 配置窗口 IPC 白名单 |
 | `launcher/index.html`、`launcher/ui.js`、`launcher/style.css` | 启动、精选、插件与代理界面，中英文文案 |
 | `runtime.js`、`proxy-forward.js`、`featured.js` | 版本比较、代理环境、HTTP / CONNECT 转发、目录校验与互斥计划 |
@@ -45,7 +47,7 @@ launcher 分支提供 DeepSeek Harness 官方桌面客户端的 Windows x64 启�
 - 仅使用官方 CLI 写入 `profiles/desktop`。写入前复核运行状态、安装版本和初始化状态。旧壳 `profiles/web` 保持独立。
 - 精选下载需命中精确版本和 SHA-256。全家桶与独立包切换保留手动移除步骤。
 - 代理密码仅由主进程加密落盘。子进程使用回环端口。配置页只加载本地文件，IPC 限于窗口主 frame。
-- `npm test` 运行目录、打包文件、命令参数和转发器测试。`npm run test:ui` 使用隔离目录检查窗口、插件写入限制、代理与托盘。构建命令见 [README](README.md)。
+- `npm test` 运行设置、更新、目录、打包文件、命令参数和转发器测试。`npm run test:ui` 使用隔离目录检查语言、主题、窗口、精选卡片、互斥、代理与托盘，登录项和更新响应使用模拟。构建命令见 [README](README.md)。
 - 校验规则来自 `.oxlintrc.json` 和 `.oxlintrc.format.json`。JavaScript 使用两空格缩进、单引号、无分号和多行尾逗号。
 
 ## 旧版桌面壳

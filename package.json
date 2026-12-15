@@ -1,7 +1,7 @@
 {
   "name": "deepseek-harness-desktop-launcher",
   "productName": "DSH Launcher",
-  "version": "0.4.0-alpha.1",
+  "version": "0.4.0-alpha.2",
   "description": "Windows launcher and plugin manager for DeepSeek Harness Desktop",
   "main": "launcher/main.js",
   "license": "MIT",
@@ -21,8 +21,7 @@
     "electron": "44.11.5",
     "electron-builder": "^26.0.12",
     "eslint-plugin-sonarjs": "^4.2.2",
-    "oxlint": "1.81.0",
-    "semver": "^7.8.5"
+    "oxlint": "1.81.0"
   },
   "build": {
     "appId": "io.github.onenightcarnival.dshlauncher",
@@ -71,5 +70,8 @@
     "type": "git",
     "url": "https://github.com/Onenightcarnival/deepseek-harness-desktop.git"
   },
-  "packageManager": "npm@10.9.3"
+  "packageManager": "npm@10.9.3",
+  "dependencies": {
+    "semver": "^7.8.5"
+  }
 }

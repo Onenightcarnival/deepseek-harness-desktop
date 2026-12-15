@@ -2,7 +2,22 @@
 
 const copy = {
   home: ['启动', 'Launch'], featured: ['精选插件', 'Featured'], plugins: ['插件管理', 'Plugins'], network: ['网络代理', 'Network'],
-  official: ['官方下载 ↗', 'Get Desktop ↗'], refreshAction: ['刷新', 'Refresh'], select: ['选择程序', 'Locate Desktop'],
+  refreshAction: ['刷新', 'Refresh'], select: ['选择程序', 'Locate Desktop'],
+  github: ['在 GitHub 上查看启动器项目', 'View Launcher on GitHub'],
+  settings: ['设置', 'Settings'], appearance: ['外观', 'Appearance'], language: ['启动器语言', 'Launcher language'],
+  theme: ['主题', 'Theme'], auto: ['跟随系统', 'System'], light: ['浅色', 'Light'], dark: ['深色', 'Dark'],
+  startup: ['启动与托盘', 'Startup and tray'], openAtLogin: ['开机自动启动', 'Start Launcher at sign-in'],
+  trayIcon: ['显示托盘图标', 'Show tray icon'], startMinimized: ['启动时最小化到托盘', 'Start minimized to tray'],
+  minimizeToTray: ['最小化时隐藏到托盘', 'Minimize to tray'], closeToTray: ['关闭时最小化到托盘', 'Close to tray'],
+  keepAwake: ['客户端运行时保持系统唤醒（仅限从此处启动）', 'Keep Windows awake while Desktop launched here is running'],
+  trayHelp: ['启用托盘后，代理转发或保持唤醒期间关闭窗口会保留后台进程。', 'With the tray enabled, closing the window keeps the proxy and sleep prevention active.'],
+  loginFailed: ['登录启动项设置失败，请检查 Windows 启动应用设置。', 'Unable to change sign-in startup. Check Windows Startup apps.'],
+  launcherUpdates: ['启动器更新', 'Launcher updates'], check: ['检查更新', 'Check for updates'], checking: ['正在检查…', 'Checking…'],
+  openUpdate: ['查看发布页 ↗', 'View release ↗'], updateFound: ['发现新版本', 'New version available'],
+  upToDate: ['当前已是最新版本', 'Launcher is up to date'], notReleased: ['尚无已发布的 Windows 启动器版本', 'No Windows Launcher release is available yet'],
+  updateError: ['检查失败，请检查网络或代理后重试。', 'Check failed. Verify the network or proxy and try again.'],
+  included: ['已包含在全家桶', 'Included in bundle'], blocked: ['与已装子包互斥', 'Standalone modules installed'],
+  exclusive: ['全家桶与独立子包二选一。切换前请先移除已装的冲突包。', 'Choose the bundle or standalone modules. Remove conflicting packages before switching.'],
   setup: ['配置中心', 'Configuration'], location: ['客户端位置', 'Application'], profile: ['插件目录', 'Desktop profile'],
   missing: ['未检测到官方客户端', 'Desktop not found'], ready: ['可以启动', 'Ready'], running: ['运行中', 'Running'],
   unknown: ['进程状态未知', 'Unknown state'], launch: ['启动客户端', 'Launch Desktop'], download: ['下载官方客户端', 'Download Desktop'],
@@ -14,7 +29,7 @@ const copy = {
   unknownProcess: ['无法确认客户端进程状态，请完全退出客户端后刷新。', 'Cannot verify Desktop status. Quit Desktop and refresh.'],
   invalidProfile: ['无法读取 desktop 配置，请使用官方客户端检查插件环境。', 'Invalid desktop profile. Check plugins in Desktop.'],
   invalidClient: ['请选择包含内置 CLI 的官方客户端，旧桌面壳不适用。', 'Select the official Desktop with its bundled CLI. The old shell is unsupported.'],
-  managed: ['本地代理正在运行，关闭启动器窗口会保留托盘进程。', 'The local proxy stays active in the tray when you close this window.'],
+  managed: ['本地代理正在运行，请保持启动器运行。', 'Keep Launcher running while using its local proxy.'],
   installed: ['已安装的插件', 'Installed plugins'], empty: ['暂无外部插件', 'No external plugins'], open: ['打开目录', 'Open folder'],
   archive: ['从 .tgz 安装', 'Install .tgz'], folder: ['链接本地目录', 'Link folder'], add: ['安装', 'Install'], remove: ['移除', 'Remove'],
   confirmRemove: ['确认移除此插件？', 'Remove this plugin?'], invalidPackage: ['请输入有效的 npm 包名和可选版本。', 'Enter an npm package name with an optional version.'],
@@ -81,7 +96,16 @@ function render() {
   document.querySelectorAll('nav button').forEach(el => el.classList.toggle('active', el.dataset.page === page))
   document.querySelectorAll('section').forEach((el) => { el.hidden = el.id !== page })
   document.querySelectorAll('.guard').forEach((el) => { el.textContent = t(guard() || 'maintenance') })
-  $('build').textContent = 'Windows x64   ·   v' + state.launcher
+  $('build').textContent = 'v' + state.launcher
+  $('github').title = t('github')
+  $('github').setAttribute('aria-label', t('github'))
+  $('currentVersion').textContent = 'DSH Launcher v' + state.launcher
+  for (const field of $('general').elements) {
+    if (field.type === 'checkbox') field.checked = state.general[field.name]
+    else field.value = state.general[field.name]
+    field.disabled = !state.general.trayIcon && ['startMinimized', 'minimizeToTray', 'closeToTray'].includes(field.name)
+  }
+  showUpdate()
   $('title').textContent = t(page)
   $('state').textContent = t(state.state)
   $('state').dataset.state = state.state
@@ -105,6 +129,41 @@ function render() {
   toggleMode()
 }
 
+let update
+function showUpdate() {
+  $('updateResult').hidden = !update
+  $('openUpdate').hidden = !update?.available
+  if (!update) return
+  $('updateMessage').textContent = update.error ? t('updateError') + ' ' + update.error
+    : update.available ? t('updateFound') + ' v' + update.latest : t(update.latest ? 'upToDate' : 'notReleased')
+}
+
+async function checkUpdates() {
+  $('check').disabled = true
+  $('check').textContent = t('checking')
+  $('updateResult').hidden = true
+  try { update = await call('updates') } catch (err) { update = { error: err.message } } finally {
+    $('check').disabled = false
+    $('check').textContent = t('check')
+    showUpdate()
+  }
+}
+
+async function changeGeneral(field) {
+  const value = field.type === 'checkbox' ? field.checked : field.value
+  $('general').inert = true
+  message('')
+  try {
+    const result = await call('saveGeneral', { ...state.general, [field.name]: value })
+    Object.assign(state, result)
+  } catch (err) {
+    message(t(err.message), true)
+  } finally {
+    render()
+    $('general').inert = false
+  }
+}
+
 function toggleMode() {
   const manual = $('proxy').elements.mode.value === 'manual'
   $('manual').hidden = !manual
@@ -112,21 +171,66 @@ function toggleMode() {
 }
 
 let revision = 0
+
+function featuredCard(entry, version, bundle, modules) {
+  const lang = state.zh ? 'zh' : 'en'
+  const card = document.createElement('article')
+  card.className = 'card ' + entry.kind
+  const title = document.createElement('h3')
+  title.textContent = entry.title[lang]
+  const name = document.createElement('small')
+  name.textContent = name.title = entry.name
+  const description = document.createElement('p')
+  description.textContent = entry.description[lang]
+  const footer = document.createElement('div')
+  footer.className = 'row'
+  const info = document.createElement('span')
+  info.className = 'grow'
+  const installed = entry.installedVersion
+  const file = entry.kind === 'file'
+  info.textContent = installed && installed !== '?' ? 'v' + installed : ''
+  if (version && version !== installed) info.textContent += (info.textContent ? ' → ' : '') + 'v' + version
+  footer.append(info)
+  const action = (key, handler, primary = false) => {
+    const button = document.createElement('button')
+    button.textContent = t(key)
+    button.disabled = !file && !!guard()
+    if (primary) button.className = 'primary'
+    button.onclick = handler
+    footer.append(button)
+  }
+  const tag = (key) => {
+    const badge = document.createElement('span')
+    badge.className = 'tag'
+    badge.textContent = t(key)
+    footer.append(badge)
+  }
+  if (installed && !file) {
+    action('remove', () => {
+      if (window.confirm(t('confirmRemove') + '\n' + entry.name)) run('plugins', ['remove', entry.name])
+    })
+  }
+  if (entry.kind === 'module' && bundle) tag('included')
+  else if (entry.kind === 'bundle' && modules) tag('blocked')
+  else if (entry.state === 'installed') tag('present')
+  else if (!entry.asset?.sha256) tag('unavailable')
+  else action(file ? 'file' : entry.state, () => run('install', [entry.id, version]), true)
+  card.append(title, name, description, footer)
+  return card
+}
+
 async function loadCatalog(force, request) {
   $('match').textContent = t('busy')
   $('catalog').replaceChildren()
   const data = await call('catalog', force)
   if (revision !== request) return
-  const lang = state.zh ? 'zh' : 'en'
   const version = data.compatible?.version
   $('match').textContent = version ? 'Toolkit v' + version + '  ·  Desktop v' + data.kernel : t('noMatch')
-  for (const entry of data.packages) {
-    const file = entry.kind === 'file'
-    const label = !entry.asset?.sha256 ? 'unavailable' : file ? 'file' : entry.state === 'installed' ? 'present' : entry.state
-    const disabled = ['present', 'unavailable'].includes(label) || (!file && guard())
-    $('catalog').append(item(entry.title[lang], entry.description[lang], entry.installedVersion || entry.name,
-      label, () => run('install', [entry.id, version]), disabled))
-  }
+  const bundle = data.packages.some(p => p.kind === 'bundle' && p.installedVersion)
+  const modules = data.packages.some(p => p.kind === 'module' && p.installedVersion)
+  $('exclusive').hidden = !bundle && !modules
+  $('exclusive').textContent = t('exclusive')
+  $('catalog').append(...data.packages.map(entry => featuredCard(entry, version, bundle, modules)))
   if (!data.packages.length) $('catalog').textContent = t('noEntries')
   if (data.error) message(data.error, true)
 }
@@ -161,8 +265,12 @@ async function run(key, args = [], next = page) {
 
 document.querySelectorAll('[data-page]').forEach((el) => { el.onclick = () => run('', [], el.dataset.page) })
 $('refresh').onclick = () => run(null)
+$('github').onclick = () => call('github').catch(err => message(err.message, true))
 $('start').onclick = () => run(state.exe ? 'start' : 'official')
-for (const name of ['official', 'select', 'releases']) $(name).onclick = () => run(name)
+for (const name of ['select', 'releases']) $(name).onclick = () => run(name)
+$('general').onchange = event => changeGeneral(event.target)
+$('check').onclick = checkUpdates
+$('openUpdate').onclick = () => run('openUpdate')
 $('open').onclick = () => run('profile')
 $('archive').onclick = () => run('local', ['archive'])
 $('folder').onclick = () => run('local', ['directory'])

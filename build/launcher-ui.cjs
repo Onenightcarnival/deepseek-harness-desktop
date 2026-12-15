@@ -1,5 +1,12 @@
 'use strict'
-const { app, dialog } = require('electron')
+const { app, dialog, nativeTheme, shell } = require('electron')
+let external
+shell.openExternal = async (url) => { external = url }
+const updates = require('../launcher/updates.js')
+updates.checkUpdate = async () => ({ latest: '0.5.0', available: true })
+let login = false
+app.getLoginItemSettings = () => ({ openAtLogin: login })
+app.setLoginItemSettings = (options) => { login = options.openAtLogin }
 const fs = require('node:fs')
 const path = require('node:path')
 const assert = require('node:assert/strict')
@@ -27,21 +34,66 @@ dialog.showOpenDialog = async () => ({ filePaths: [client.exe] })
 dialog.showErrorBox = (_title, message) => { console.error(message); app.exit(1) }
 const timeout = setTimeout(() => { console.error('UI timeout'); app.exit(1) }, 30000)
 app.once('browser-window-created', (_event, win) => {
-  win.webContents.on('console-message', (_e, details) => {
-    if (details.level === 'error') console.error(details.message)
+  win.webContents.on('console-message', (details) => {
+    if (details.level === 'error') console.error(details.message, details.lineNumber)
   })
   win.webContents.once('did-finish-load', async () => {
-    const evaluate = code => win.webContents.executeJavaScript(code)
+    const evaluate = code => win.webContents.executeJavaScript(code).catch((error) => {
+      throw new Error(code + ' — ' + error.message)
+    })
     const interact = async (code) => {
       await evaluate(code)
-      while (await evaluate('document.body.inert')) await new Promise(resolve => setTimeout(resolve, 50))
+      while (await evaluate('document.body.inert || document.getElementById("general").inert')) {
+        await new Promise(resolve => setTimeout(resolve, 50))
+      }
       if (await evaluate('document.querySelector("output").classList.contains("error")')) {
         throw new Error(await evaluate('document.querySelector("output").textContent'))
       }
     }
+    const capture = async (name) => {
+      await new Promise(resolve => setTimeout(resolve, 150))
+      fs.writeFileSync(path.join(testDir, name + '.png'), (await win.capturePage()).toPNG())
+    }
+    const select = (name, value) => interact(
+      'document.querySelector("[name=' + name + ']").value="' + value + '";' +
+      'document.querySelector("[name=' + name + ']").dispatchEvent(new Event("change",{bubbles:true}))',
+    )
+    const toggle = name => interact('document.querySelector("[name=' + name + ']").click()')
     try {
       await interact('true')
       assert.equal(await evaluate('document.querySelector("#state").dataset.state'), 'missing')
+      assert.equal(await evaluate('document.querySelector("footer").innerText'), 'v' + require('../package.json').version)
+      await interact('document.getElementById("github").click()')
+      assert.equal(external, 'https://github.com/Onenightcarnival/deepseek-harness-desktop')
+      await interact('document.querySelector("[data-page=settings]").click()')
+      await select('language', 'en')
+      assert.equal(await evaluate('document.documentElement.lang'), 'en')
+      await select('theme', 'dark')
+      assert.equal(nativeTheme.themeSource, 'dark')
+      await toggle('openAtLogin')
+      assert.equal(login, true)
+      await toggle('openAtLogin')
+      await toggle('closeToTray')
+      win.close()
+      assert.equal(win.isVisible(), false)
+      win.show()
+      await toggle('trayIcon')
+      assert.equal(await evaluate('document.querySelector("[name=closeToTray]").disabled'), true)
+      await toggle('trayIcon')
+      await toggle('minimizeToTray')
+      await toggle('startMinimized')
+      const general = JSON.parse(fs.readFileSync(path.join(testDir, 'launcher.json'), 'utf8')).general
+      assert.equal(general.startMinimized && general.minimizeToTray && !general.closeToTray, true)
+      await capture('settings-dark')
+      await select('language', 'zh')
+      await select('theme', 'light')
+      await capture('settings')
+      await interact('document.querySelector("#check").click()')
+      while (await evaluate('document.getElementById("check").disabled')) await new Promise(resolve => setTimeout(resolve, 40))
+      assert.match(await evaluate('document.querySelector("#updateMessage").textContent'), /0\.5\.0/)
+      await interact('document.getElementById("openUpdate").click()')
+      assert.equal(external, 'https://github.com/Onenightcarnival/deepseek-harness-desktop/releases/tag/launcher-v0.5.0')
+      await interact('document.querySelector("[data-page=home]").click()')
       await interact('document.querySelector("#select").click()')
       assert.equal(await evaluate('document.querySelector("#state").dataset.state'), 'ready')
       await interact('document.querySelector("nav [data-page=plugins]").click()')
@@ -54,15 +106,39 @@ app.once('browser-window-created', (_event, win) => {
       const tag = 'v1.0.0'
       const asset = { name: 'demo-1.0.0.tgz', url: 'https://example.invalid/demo' }
       const entry = { id: 'demo', kind: 'module', name: 'demo', asset: 'demo', ext: 'tgz', title: { zh: '示例', en: 'Demo' } }
+      const entries = ['bundle', 'module', 'module', 'module', 'file'].map((kind, index) => ({
+        ...entry, id: 'demo' + index, name: 'demo' + index, kind, description: entry.title,
+      }))
       fs.writeFileSync(path.join(testDir, 'featured-cache.json'), JSON.stringify({
         fetchedAt: Date.now(), releases: [{ tag, version: '1.0.0', assets: [asset] }], kernels: { [tag]: client.version },
-        catalogs: { [tag]: [{ ...entry, description: entry.title }] }, sums: { [tag]: { [asset.name]: '0'.repeat(64) } },
+        catalogs: { [tag]: entries }, sums: { [tag]: { [asset.name]: '0'.repeat(64) } },
       }))
       await interact('document.querySelector("nav [data-page=featured]").click()')
       while (!await evaluate('!!document.querySelector("#catalog button")')) await new Promise(resolve => setTimeout(resolve, 50))
       assert.equal(await evaluate('document.querySelector("#catalog button").disabled'), false)
+      const setInstalled = async (name) => {
+        const file = path.join(dir, 'package.json')
+        const manifest = JSON.parse(fs.readFileSync(file, 'utf8'))
+        fs.writeFileSync(file, JSON.stringify({ ...manifest, dependencies: { [name]: '1.0.0' } }))
+        await interact('document.querySelector("nav [data-page=featured]").click()')
+        while (!await evaluate('!!document.querySelector("#catalog .tag")')) await new Promise(resolve => setTimeout(resolve, 50))
+      }
+      await setInstalled('demo0')
+      assert.equal(await evaluate('document.querySelectorAll(".module button").length'), 0)
+      assert.equal(await evaluate('document.querySelectorAll(".file button").length'), 1)
+      assert.equal(await evaluate('getComputedStyle(document.getElementById("catalog")).gridTemplateColumns.split(" ").length'), 2)
+      const blockedModule = await evaluate('window.launcher.install("demo1", "1.0.0")')
+      assert.equal(blockedModule.error, 'conflict')
+      await capture('featured')
+      win.setSize(1360, 760)
+      await setInstalled('demo1')
+      assert.equal(await evaluate('document.querySelectorAll(".bundle button").length'), 0)
+      assert.ok(await evaluate('getComputedStyle(document.getElementById("catalog")).gridTemplateColumns.split(" ").length') >= 3)
+      const blockedBundle = await evaluate('window.launcher.install("demo0", "1.0.0")')
+      assert.equal(blockedBundle.error, 'conflict')
+      win.setSize(980, 700)
       await interact('document.querySelector("nav [data-page=network]").click()')
-      await interact('document.querySelector("select").value="manual"; document.querySelector("select").onchange()')
+      await select('mode', 'manual')
       await interact('document.querySelector("[name=host]").value="127.0.0.1"; document.querySelector("[name=port]").value="7890"')
       await interact('document.querySelector("[name=login]").value="tester"; document.querySelector("[name=password]").value="fixture-pass"')
       await interact('document.querySelector("#proxy").requestSubmit()')

@@ -22,15 +22,17 @@ button:disabled {opacity:.55;cursor:default}
 button.primary {background:#3463e7;color:white;border-color:#3463e7}
 button.primary:hover:not(:disabled) {background:#234fc8}
 button.link {background:transparent;border-color:transparent;color:var(--blue);padding:5px}
-nav button,footer button {width:100%;justify-content:start;gap:13px;border:none;margin-bottom:5px;padding:11px 14px}
+nav button {width:100%;justify-content:start;gap:13px;border:none;margin-bottom:5px;padding:11px 14px}
 nav svg {width:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
 nav button.active {color:var(--blue);background:var(--soft);font-weight:600}
 footer {margin-top:auto;color:var(--muted)}
-footer small {padding-left:14px}
+footer small {display:block;padding-left:14px;white-space:nowrap}
 main {overflow:auto;padding:28px clamp(24px,4vw,64px) 40px}
 main>* {max-width:910px;margin-inline:auto}
+main:has(#featured:not([hidden]))>* {max-width:none}
 header,.group>div,.item {justify-content:space-between}
 header {margin-bottom:24px}
+#github {width:40px;height:40px;padding:0}
 h1,h2,h3,p {margin:0}
 h1 {font-size:24px;letter-spacing:-.5px}
 h2 {font-size:30px;margin:12px 0 2px;letter-spacing:-.8px}
@@ -56,3 +58,29 @@ form+div,#proxy .row,#proxy+p {margin-top:15px}
 output {display:block;background:var(--soft);margin-bottom:14px;padding:11px 15px;overflow-wrap:anywhere;white-space:pre-wrap;max-height:120px;overflow:auto}
 output.error {color:light-dark(#a94026,#ffc7a7);background:light-dark(#fff2ec,#43291d)}
 :focus-visible {outline:2px solid var(--blue);outline-offset:2px}
+#catalog {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(270px,100%),1fr));gap:12px}
+.card {display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere;padding:17px}
+.card.bundle {grid-column:1/-1;background:linear-gradient(115deg,var(--soft),var(--panel))}
+.card h3 {margin:0 0 3px}
+.card small {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.card p {margin:10px 0 16px;flex:1;line-height:1.65}
+.card .row {flex-wrap:wrap;gap:7px;font-size:12px}
+.card button {padding:5px 10px;font-size:13px}
+.card .tag {color:var(--blue);font-size:13px;font-weight:500}
+#exclusive {color:var(--blue);margin-top:-6px}
+#settings h3:first-child {margin-top:0}
+.options {padding:0 19px}
+.options label {display:flex;justify-content:space-between;min-height:46px;gap:15px;padding:8px 0}
+.options label+label {border-top:1px solid var(--line)}
+.options label:has(:disabled) {opacity:.5}
+.options select {min-width:145px;padding:5px 10px}
+.options input {appearance:none;flex:none;width:38px;height:22px;margin:0 1px;border:none;padding:3px;background:var(--muted);cursor:pointer;border-radius:15px}
+.options input::before {content:"";display:block;width:16px;height:16px;border-radius:50%;background:white}
+.options input:checked {background:#3463e7}
+.options input:checked::before {transform:translateX(16px)}
+.options input:disabled {cursor:default}
+#general p {margin:10px 3px}
+#updateBox {padding:14px 19px}
+#updateResult {border-top:1px solid var(--line);padding-top:12px;margin-top:12px;color:var(--muted);overflow-wrap:anywhere}
+@media (forced-colors:active) {.options input {appearance:auto}.options input::before {display:none}}
+@media (max-height:720px) {main {padding-block:20px}header {margin-bottom:16px}h3 {margin:16px 0 9px}.options label {min-height:40px;padding-block:6px}}

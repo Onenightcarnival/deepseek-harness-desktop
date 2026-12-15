@@ -1,6 +1,6 @@
 'use strict'
 
-const { app, BrowserWindow, Menu, Tray, dialog, ipcMain, shell, net } = require('electron')
+const { app, BrowserWindow, Menu, Tray, dialog, ipcMain, shell, net, nativeTheme, powerSaveBlocker } = require('electron')
 const fs = require('node:fs')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
@@ -8,6 +8,9 @@ const desktop = require('./desktop.js')
 const proxy = require('./proxy.js')
 const { featuredCatalog, downloadFeaturedAsset } = require('./catalog.js')
 const { installPlan } = require('../featured.js')
+const { preferences, chinese } = require('./preferences.js')
+const { checkUpdate, projectUrl, releaseRoot } = require('./updates.js')
+const version = require('../package.json').version
 
 const page = path.join(__dirname, 'index.html')
 const icon = path.join(__dirname, '../build/icon.png')
@@ -19,6 +22,10 @@ let busy = false
 let quitting = false
 let managed = false
 let zh = true
+let general = preferences()
+let launched = false
+let wakeId
+let updateVersion
 const tr = (cn, en) => zh ? cn : en
 
 /** 写入成功后切换内存设置。 */
@@ -38,7 +45,7 @@ async function status() {
   if (state === 'ready') managed = false
   return {
     state, exe: desktopApp?.exe, version: desktopApp?.version, profile: desktop.profileInfo(home),
-    proxy: proxyConfig, managed, zh, launcher: require('../package.json').version,
+    proxy: proxyConfig, managed, zh, launcher: version, general,
   }
 }
 
@@ -76,8 +83,14 @@ async function select() {
 async function start() {
   const client = current()
   if (await desktop.running(client)) throw new Error('alreadyRunning')
-  await desktop.launch(desktop.command(client, home, proxyConfig, forwarder.port))
+  await desktop.launch(desktop.command(client, home, proxyConfig, forwarder.port), () => {
+    launched = false
+    managed = false
+    syncAwake()
+  })
+  launched = true
   managed = proxyConfig.mode !== 'none'
+  syncAwake()
 }
 
 async function local(kind) {
@@ -95,10 +108,10 @@ async function catalog(force) {
 }
 
 /** 只接受目录 ID，下载地址、版本和摘要由主进程重新核对。 */
-async function install(id, version) {
+async function install(id, expectedVersion) {
   const data = await catalog(false)
   const row = data.packages.find(item => item.id === id)
-  if (!/^[a-f0-9]{64}$/.test(row?.asset?.sha256) || data.compatible?.version !== version) throw new Error('refresh')
+  if (!/^[a-f0-9]{64}$/.test(row?.asset?.sha256) || data.compatible?.version !== expectedVersion) throw new Error('refresh')
   const { asset } = row
   if (row.kind === 'file') {
     const result = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('downloads'), asset.name) })
@@ -141,9 +154,68 @@ async function testProxy() {
   return 'GitHub · HTTP ' + res.status
 }
 
+/** 仅在启动器拉起的官方客户端存活期间请求系统保持唤醒。 */
+function syncAwake() {
+  const active = general.keepAwake && launched && !quitting
+  if (active && wakeId === undefined) wakeId = powerSaveBlocker.start('prevent-app-suspension')
+  if (!active && wakeId !== undefined) {
+    powerSaveBlocker.stop(wakeId)
+    wakeId = undefined
+  }
+}
+
+function applyPreferences(next) {
+  general = next
+  zh = chinese(general.language, app.getLocale())
+  nativeTheme.themeSource = general.theme
+  syncAwake()
+  if (!general.trayIcon) {
+    tray?.destroy()
+    tray = null
+    return
+  }
+  if (!tray) {
+    tray = new Tray(icon)
+    tray.setToolTip('DSH Launcher')
+    tray.on('click', show)
+  }
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: tr('打开启动器', 'Open Launcher'), click: show },
+    { label: tr('退出', 'Quit'), click: exit },
+  ]))
+}
+
+/** 登录项只注册当前启动器。 */
+function saveGeneral(input) {
+  const next = preferences(input)
+  const changeLogin = general.openAtLogin !== next.openAtLogin
+  if (changeLogin) {
+    app.setLoginItemSettings({ openAtLogin: next.openAtLogin })
+    if (app.getLoginItemSettings().openAtLogin !== next.openAtLogin) throw new Error('loginFailed')
+  }
+  try { save({ general: next }) } catch (error) {
+    if (changeLogin) app.setLoginItemSettings({ openAtLogin: general.openAtLogin })
+    throw error
+  }
+  applyPreferences(next)
+  return { general, zh }
+}
+
+async function updates() {
+  updateVersion = null
+  const result = await checkUpdate((url, options) => net.fetch(url, options), version)
+  if (result.available) updateVersion = result.latest
+  return result
+}
+
 const actions = {
+  saveGeneral, updates,
+  openUpdate: () => {
+    if (updateVersion) return shell.openExternal(releaseRoot + updateVersion)
+  },
   status, select, start, local, catalog, install, saveProxy, testProxy,
   official: () => shell.openExternal(site),
+  github: () => shell.openExternal(projectUrl),
   releases: () => shell.openExternal(releases),
   plugins: async (action, spec) => changePlugin(desktop.pluginArgs(action, spec, await writable())),
   profile: async () => {
@@ -159,7 +231,7 @@ function register() {
       if (event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame ||
         event.senderFrame.url !== pathToFileURL(page).href) throw new Error('Forbidden')
       if (busy) return { error: 'busy' }
-      if (key === 'catalog') {
+      if (key === 'catalog' || key === 'updates') {
         try { return { value: await handler(...args) } } catch (error) { return { error: error.message } }
       }
       busy = true
@@ -189,10 +261,10 @@ function exit() {
 }
 
 async function boot() {
-  zh = app.getLocale().startsWith('zh')
   settingsFile = path.join(app.getPath('userData'), 'launcher.json')
   home = desktop.desktopHome(app.getPath('home'))
   if (fs.existsSync(settingsFile)) settings = JSON.parse(fs.readFileSync(settingsFile, 'utf8'))
+  applyPreferences(preferences({ ...settings.general, openAtLogin: app.getLoginItemSettings().openAtLogin }))
   proxyConfig = proxy.normalize(proxy.decode(settings.proxy))
   forwarder = await proxy.connect(() => proxyConfig)
   await proxy.configure(proxyConfig.mode, forwarder.port)
@@ -203,27 +275,24 @@ async function boot() {
   })
   win.webContents.on('will-navigate', event => event.preventDefault())
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  win.on('minimize', () => {
+    if (general.minimizeToTray && tray) win.hide()
+  })
   win.on('close', (event) => {
     if (quitting) return
-    if (busy || managed) { event.preventDefault(); win.hide() }
-    else app.quit()
+    event.preventDefault()
+    if (tray && (general.closeToTray || managed || busy || wakeId !== undefined)) win.hide()
+    else exit()
   })
-  tray = new Tray(icon)
-  tray.setToolTip('DSH Launcher')
-  tray.on('click', show)
-  tray.setContextMenu(Menu.buildFromTemplate([
-    { label: tr('打开启动器', 'Open Launcher'), click: show },
-    { label: tr('退出', 'Quit'), click: exit },
-  ]))
   register()
   await win.loadFile(page)
-  show()
+  if (!general.startMinimized || !tray) show()
 }
 
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
   app.on('second-instance', show)
-  app.on('before-quit', () => { quitting = true })
+  app.on('before-quit', () => { quitting = true; syncAwake() })
   app.on('will-quit', () => forwarder?.close())
   app.whenReady().then(boot).catch((error) => {
     dialog.showErrorBox('DSH Launcher', error.message)

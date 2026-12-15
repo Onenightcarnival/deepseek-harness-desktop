@@ -1,7 +1,7 @@
 {
   "name": "deepseek-harness-desktop-launcher",
   "productName": "DSH Launcher",
-  "version": "0.4.0-beta.1",
+  "version": "0.4.0-beta.2",
   "description": "Windows launcher and plugin manager for DeepSeek Harness Desktop",
   "main": "launcher/main.js",
   "license": "MIT",
@@ -14,7 +14,7 @@
     "lint:fix": "oxlint --fix",
     "format": "oxlint -c .oxlintrc.format.json --fix --quiet || oxlint -c .oxlintrc.format.json --fix",
     "format:check": "oxlint -c .oxlintrc.format.json",
-    "test": "node build/test-featured.cjs && node build/test-packaged-files.cjs && node --test build/launcher.test.cjs && node --test build/migration.test.cjs",
+    "test": "node build/test-featured.cjs && node build/test-packaged-files.cjs && node --test build/launcher.test.cjs build/migration.test.cjs build/test-profile-environment.cjs",
     "test:ui": "electron build/launcher-ui.cjs"
   },
   "devDependencies": {
@@ -36,6 +36,7 @@
       "launcher/*.html",
       "launcher/*.css",
       "featured.js",
+      "profile-environment.js",
       "runtime.js",
       "proxy-forward.js",
       "launcher/mark.svg",

@@ -57,6 +57,7 @@ output {
 }
 output.error {color:light-dark(#993318,#ffc6ac);background:light-dark(#fff0e9,#41251d)}
 aside {
+  min-height:0;overflow-y:auto;scrollbar-width:thin;
   display:flex;flex-direction:column;padding:26px 15px 22px;border-right:1px solid var(--line);
   background:radial-gradient(ellipse at 0 0,var(--tint),transparent 45%),var(--rail);
 }
@@ -197,6 +198,24 @@ form+div,#proxy .row,#proxy+p {margin-top:15px}
   .orbit::after {animation:none}
   * {transition:none!important}
 }
+#environment .row {flex-wrap:wrap}
+#environment article {margin-bottom:14px;padding:16px 19px}
+#environment p {margin:8px 0 0}
+#environment .envPath {display:block;direction:ltr;text-align:left;white-space:normal;overflow-wrap:anywhere}
+#environment .metrics {display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin:14px 0 0}
+#environment .metrics span {font:14px var(--mono);overflow-wrap:anywhere}
+#environment .metrics small {display:block;font:12px/2 "Segoe UI Variable","Microsoft YaHei UI",sans-serif}
+#environment .options label {padding:0;min-height:32px}
+#environment .options code {display:block;text-align:left;margin:2px 0 0}
+#environment .envWarn {color:light-dark(#a2450b,#ffbe79)}
+#environment .envActions {margin-top:14px}
+#environment .envActions button,#environment .row button {font-size:13px;padding:6px 11px}
+#environment .healthy {color:var(--good)}
+#envDialog {width:min(630px,90vw);max-height:87vh;padding:22px;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink)}
+#envDialog::backdrop {background:#040a1bb0}
+#envDialog h2 {font-size:18px;margin-bottom:8px}
+#envDialog .row {margin-top:16px;justify-content:end}
+#envDialog textarea {width:100%;height:32vh;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:13px/1.6 var(--mono);padding:12px;resize:vertical;white-space:pre}
 @media (max-height:720px) {
   main {padding-block:20px}
   header {margin-bottom:16px}

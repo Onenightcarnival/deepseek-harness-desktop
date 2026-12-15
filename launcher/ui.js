@@ -2,6 +2,7 @@
 
 const copy = {
   ...window.migrationView.copy,
+  ...window.environmentView.copy,
   home: ['启动', 'Launch'], featured: ['精选插件', 'Featured'], plugins: ['插件管理', 'Plugins'], network: ['网络代理', 'Network'],
   refreshAction: ['刷新', 'Refresh'], select: ['选择程序', 'Locate app'],
   github: ['在 GitHub 上查看启动器项目', 'View Launcher on GitHub'],
@@ -253,8 +254,8 @@ async function run(key, args = [], next = page) {
   const request = ++revision
   pending = true
   document.body.inert = true
-  if (next === 'migration') document.querySelector('main').scrollTop = 0
-  const progress = { migrationApply: 'migrating', migrationRestore: 'restoring' }
+  if (next === 'migration' || next === 'environment') document.querySelector('main').scrollTop = 0
+  const progress = { migrationApply: 'migrating', migrationRestore: 'restoring', environmentApply: 'envWorking' }
   message(t(progress[key] || 'busy'))
   try {
     const result = key ? await call(key, ...args) : null
@@ -264,7 +265,11 @@ async function run(key, args = [], next = page) {
     state = await call('status')
     render()
     const note = { start: state.state === 'running' ? null : 'started', saveProxy: 'saved', install: 'done', plugins: 'done' }[key]
-    if (page === 'migration') {
+    if (page === 'environment') {
+      const data = await call('environmentStatus')
+      window.environmentView.render({ data, state, guard: guard(), t, run })
+      window.environmentView.report({ key, result, t, message })
+    } else if (page === 'migration') {
       $('migration').replaceChildren()
       message(t('scanning'))
       const scan = await call('migrationScan')
@@ -277,7 +282,15 @@ async function run(key, args = [], next = page) {
       })
     }
   } catch (err) {
-    if (page === 'migration') {
+    if (page === 'environment') {
+      if (key === 'environmentApply') {
+        try {
+          const data = await call('environmentStatus')
+          window.environmentView.render({ data, state, guard: guard(), t, run })
+        } catch { $('environment').replaceChildren() }
+      } else $('environment').replaceChildren()
+      message(window.environmentView.errorText(err.message, t), true)
+    } else if (page === 'migration') {
       $('migration').replaceChildren()
       const retry = document.createElement('button')
       retry.textContent = t('retryScan')

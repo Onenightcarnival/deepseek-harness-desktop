@@ -6,6 +6,7 @@ const { execFile, spawn } = require('node:child_process')
 const { promisify } = require('node:util')
 const { applyProxyEnv } = require('../runtime.js')
 const { releaseVersion } = require('../featured.js')
+const { workspace } = require('../profile-environment.js')
 
 const exeName = 'DeepSeek Harness.exe'
 const pkgName = /^(?:@[a-z0-9][\w.-]*\/)?[a-z0-9][\w.-]*$/i
@@ -88,6 +89,20 @@ function profileInfo(home) {
   } catch { return { dir, initialized: false, invalid: true, plugins: [] } }
 }
 
+/** SSH 0.4.26 可使用 ssh2 的 JavaScript 实现。未选择构建时只对本次安装跳过脚本。 */
+function sshWithoutBuild(home, spec) {
+  if (spec !== '@linxin666/dsh-ssh@0.4.26') return false
+  const file = path.join(home, 'profiles/desktop/pnpm-workspace.yaml')
+  if (!fs.existsSync(file)) return true
+  try {
+    const doc = workspace(fs.readFileSync(file, 'utf8'))
+    const config = doc.toJS()
+    if (config?.dangerouslyAllowAllBuilds === true) return false
+    return !Object.entries(config?.allowBuilds || {}).some(([name, allowed]) =>
+      allowed === true && /^(?:ssh2|cpu-features)(?:@|$)/.test(name))
+  } catch { return true }
+}
+
 /** Windows 官方 dsh.cmd 的 argv 调用形式，插件参数不经过 cmd.exe。 */
 function command(desktop, home, proxy, port, args, source = process.env) {
   const enabled = proxy.mode !== 'none'
@@ -99,7 +114,8 @@ function command(desktop, home, proxy, port, args, source = process.env) {
   const flags = enabled ? ['--proxy-server=http://127.0.0.1:' + port] : ['--no-proxy-server']
   if (!args) return { file: desktop.exe, args: flags, env }
   env.ELECTRON_RUN_AS_NODE = '1'
-  return { file: desktop.exe, args: ['--expose-internals', desktop.cli, 'plugin', '--profile', 'desktop', ...args], env }
+  const options = args.length === 2 && args[0] === 'add' && sshWithoutBuild(home, args[1]) ? ['--ignore-scripts'] : []
+  return { file: desktop.exe, args: ['--expose-internals', desktop.cli, 'plugin', '--profile', 'desktop', ...args, ...options], env }
 }
 
 /** 启动独立桌面进程。 */
@@ -115,12 +131,29 @@ function launch({ file, args, env }, onExit) {
   })
 }
 
+/** 迁移诊断仅包含错误类别、包名、pnpm 错误码及日志编号。 */
+function pluginFailure(err) {
+  const output = [err.stdout, err.stderr].filter(Boolean).join('\n') || err.message
+  const code = output.match(/\b(?:ERR_PNPM_[A-Z0-9_]+|EACCES|EPERM|EBUSY|ETIMEDOUT|ECONNRESET|ENOTFOUND)\b/)?.[0]
+  const builds = output.match(/Ignored build scripts: ([^\r\n]+)/)?.[1].split(',').map(s => s.trim())
+    .filter(s => /^(?:@[\w.-]+\/)?[\w.-]+(?:@[\d][\w.-]*)?$/.test(s)).slice(0, 12)
+  const operation = output.match(/\boperation-[a-zA-Z0-9_-]+(?=[\\/]pnpm\.log)/)?.[0]
+  let reason = 'installFailed'
+  if (builds?.length || /IGNORED_BUILDS|PREPARE_NOT_ALLOWED/.test(code)) reason = 'buildBlocked'
+  else if (/incompatible with dsh|installation rejected|bundle activation rejected/i.test(output)) reason = 'incompatible'
+  else if (/FETCH|ETIMEDOUT|ECONNRESET|ENOTFOUND/.test(code)) reason = 'networkFailure'
+  else if (/EBUSY|EPERM|EACCES/.test(code)) reason = 'filesBusy'
+  const error = new Error(output.slice(-3500))
+  error.diagnostic = { reason, code, builds, operation }
+  return error
+}
+
 /** CLI 独占安装期间的完整输出。 */
 async function pluginCommand({ file, args, env }) {
   try {
     const { stdout, stderr } = await run(file, args, { cwd: env.DSH_HOME, env, windowsHide: true, maxBuffer: 8 * 1024 * 1024 })
     return (stdout + stderr).trim()
-  } catch (err) { throw new Error((err.stderr || err.stdout || err.message).slice(-3000)) }
+  } catch (err) { throw pluginFailure(err) }
 }
 
 function pluginArgs(action, spec, profile) {
@@ -133,4 +166,7 @@ function pluginArgs(action, spec, profile) {
   throw new Error('invalidPackage')
 }
 
-module.exports = { inspectDesktop, detectDesktop, running, desktopHome, profileInfo, command, launch, pluginCommand, pluginArgs }
+module.exports = {
+  inspectDesktop, detectDesktop, running, desktopHome, profileInfo, command, launch,
+  pluginCommand, pluginArgs, pluginFailure, sshWithoutBuild,
+}

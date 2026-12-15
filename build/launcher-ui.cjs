@@ -32,6 +32,13 @@ desktop.launch = async (cmd) => {
   active = true
 }
 dialog.showOpenDialog = async () => ({ filePaths: [client.exe] })
+let approveBuilds = false
+let confirmations = 0
+dialog.showMessageBox = async (_win, options) => {
+  assert.equal(options.defaultId, 0)
+  confirmations++
+  return { response: approveBuilds ? 1 : 0 }
+}
 dialog.showErrorBox = (_title, message) => { console.error(message); app.exit(1) }
 const timeout = setTimeout(() => { console.error('UI timeout'); app.exit(1) }, 60000)
 app.once('browser-window-created', (_event, win) => {
@@ -111,6 +118,26 @@ app.once('browser-window-created', (_event, win) => {
         name: 'dsh-profile-desktop', dependencies: {}, dsh: { profile: { bundles: [] } },
       }))
       const gotoPage = name => interact('document.querySelector("nav [data-page=' + name + ']").click()')
+      const yaml = path.join(dir, 'pnpm-workspace.yaml')
+      const workspace = '# keep\npackages:\n  - .\nnodeLinker: hoisted\nautoInstallPeers: false\n'
+      fs.writeFileSync(yaml, workspace)
+      await gotoPage('environment')
+      const switchBuilds = () => interact('document.querySelector("#allowAllBuilds").click()')
+      await switchBuilds()
+      assert.equal(confirmations, 1)
+      assert.equal(fs.readFileSync(yaml, 'utf8'), workspace)
+      approveBuilds = true
+      await switchBuilds()
+      assert.equal(confirmations, 2)
+      assert.match(fs.readFileSync(yaml, 'utf8'), /dangerouslyAllowAllBuilds: true/)
+      assert.equal(await evaluate('document.querySelector("#allowAllBuilds").checked'), true)
+      await switchBuilds()
+      assert.equal(confirmations, 2)
+      assert.match(fs.readFileSync(yaml, 'utf8'), /dangerouslyAllowAllBuilds: false/)
+      await capture('workspace')
+      await interact('document.querySelector(".envActions button").click()')
+      assert.match(await evaluate('document.querySelector("#envDialog textarea").value'), /# keep/)
+      await interact('document.querySelector("#envDialog button").click()')
       await gotoPage('home')
       assert.equal(await evaluate('document.querySelectorAll("#home h3, #home [data-page]").length'), 0)
       assert.equal(await evaluate('document.getElementById("count").textContent'), '0')
@@ -163,21 +190,21 @@ app.once('browser-window-created', (_event, win) => {
       assert.match(await evaluate('document.querySelector(".sessionCheck").innerText'), /Auto Review/)
       await interact('document.querySelector(".migrationGroup .migrationRow:last-child input").click()')
       await interact('document.querySelector(".migrationActions .primary").click()')
-      assert.equal(await evaluate('document.querySelectorAll("dialog input").length'), 2)
-      await interact('document.querySelector("dialog button").click()')
+      assert.equal(await evaluate('document.querySelectorAll("#migrationConfirm input").length'), 2)
+      await interact('document.querySelector("#migrationConfirm button").click()')
       await interact('document.querySelector(".migrationGroup .migrationRow:last-child input").click()')
       await interact('document.querySelector(".migrationGroup:last-of-type .migrationRow input").click()')
       await capture('migration')
       await interact('document.querySelector(".migrationActions .primary").click()')
-      assert.ok(await evaluate('document.querySelector("dialog .primary").disabled'))
-      await interact('document.querySelector("dialog input").click()')
+      assert.ok(await evaluate('document.querySelector("#migrationConfirm .primary").disabled'))
+      await interact('document.querySelector("#migrationConfirm input").click()')
       await capture('migration-preview')
-      await interact('document.querySelector("dialog .primary").click()')
+      await interact('document.querySelector("#migrationConfirm .primary").click()')
       assert.match(fs.readFileSync(patch, 'utf8'), /defaultMaxGoalRounds: 6/)
       assert.equal(fs.readFileSync(path.join(web, 'cordis.patch.yml'), 'utf8'), legacyPatch)
       assert.ok(!await evaluate('document.getElementById("migrationNav").classList.contains("attention")'))
       await interact('document.querySelector(".migrationBackup button").click()')
-      await interact('document.querySelector("dialog .primary").click()')
+      await interact('document.querySelector("#migrationConfirm .primary").click()')
       assert.equal(fs.readFileSync(patch, 'utf8'), originalPatch)
       await gotoPage('settings')
       await select('language', 'en')
@@ -252,6 +279,10 @@ app.once('browser-window-created', (_event, win) => {
       assert.equal(await evaluate('document.querySelector("#start").disabled'), true)
       const blocked = await evaluate('window.launcher.plugins("add", "demo")')
       assert.equal(blocked.error, 'quitDesktop')
+      await gotoPage('environment')
+      assert.equal(await evaluate('document.querySelector("#allowAllBuilds").disabled'), true)
+      const locked = await evaluate('window.launcher.environmentApply({action:"policy",enabled:true})')
+      assert.equal(locked.error, 'quitDesktop')
       win.close()
       assert.equal(win.isVisible(), false)
       console.log('PASS: Windows Launcher UI', testDir)

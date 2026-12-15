@@ -11,6 +11,7 @@ const { installPlan } = require('../featured.js')
 const { preferences, chinese } = require('./preferences.js')
 const { checkUpdate, projectUrl, releaseRoot } = require('./updates.js')
 const { migration, legacyPresent } = require('./migration.js')
+const { environment, workspace } = require('../profile-environment.js')
 const version = require('../package.json').version
 
 const page = path.join(__dirname, 'index.html')
@@ -27,7 +28,7 @@ let general = preferences()
 let launched = false
 let wakeId
 let updateVersion
-let assistant, legacy
+let assistant, legacy, profileEnv
 const tr = (cn, en) => zh ? cn : en
 
 /** 写入成功后切换内存设置。 */
@@ -60,9 +61,10 @@ function current() {
   return now
 }
 
-async function writable() {
+async function writable(maintenance = false) {
   const client = current()
   if (await desktop.running(client)) throw new Error('quitDesktop')
+  if (!maintenance && profileEnv.pending()) throw new Error('envPending')
   const profile = desktop.profileInfo(home)
   if (!profile.initialized) throw new Error(profile.invalid ? 'invalidProfile' : 'initialize')
   return profile
@@ -86,6 +88,7 @@ async function select() {
 }
 
 async function start() {
+  if (profileEnv.pending()) throw new Error('envPending')
   const client = current()
   if (await desktop.running(client)) throw new Error('alreadyRunning')
   await desktop.launch(desktop.command(client, home, proxyConfig, forwarder.port), () => {
@@ -248,7 +251,73 @@ function migrationAssistant() {
   })
 }
 
+function environmentStatus() {
+  const state = profileEnv.status()
+  let versions = {}
+  if (desktopApp) {
+    const file = path.join(path.dirname(desktopApp.exe), 'resources/runtime/versions.json')
+    try { versions = JSON.parse(fs.readFileSync(file, 'utf8')) } catch { /* 旧版本无运行时清单。 */ }
+  }
+  return { ...state, node: versions.node, pnpm: versions.pnpm }
+}
+
+/** 仅允许官方 CLI 重装当前 desktop 的锁定依赖。 */
+async function reinstall(_dir, frozen, online) {
+  await writable(true)
+  const args = ['install', '--ignore-scripts', '--ignore-pnpmfile']
+  if (frozen) args.push('--frozen-lockfile')
+  if (!online) args.push('--offline')
+  await desktop.pluginCommand(desktop.command(current(), home, proxyConfig, forwarder.port, args))
+}
+
+function intact(base, name) {
+  const entry = path.join(base, name, 'package.json')
+  const pkg = JSON.parse(fs.readFileSync(entry, 'utf8'))
+  return !!pkg.version && (!pkg.main || fs.existsSync(path.join(base, name, pkg.main)))
+}
+
+async function environmentApply(request) {
+  await writable(true)
+  if (request.action === 'recover') {
+    if (!profileEnv.pending() || request.revision !== profileEnv.status().revision) throw new Error('stale')
+    profileEnv.recover()
+    return { recovered: true }
+  }
+  const plan = profileEnv.plan(request)
+  const enables = workspace(plan.text ?? '').toJS()?.dangerouslyAllowAllBuilds === true
+  if (enables && !profileEnv.status().allowAll) {
+    const choice = await dialog.showMessageBox(win, {
+      type: 'warning',
+      message: tr('允许所有依赖运行构建脚本？', 'Allow build scripts for all dependencies?'),
+      detail: tr('当前和将来安装的直接与间接依赖都可在本机执行代码。此设置持续生效，直到手动关闭。',
+        'Current and future dependencies, including indirect ones, can run code on this computer until you turn this off.'),
+      buttons: [tr('取消', 'Cancel'), tr('允许所有构建', 'Allow all builds')], defaultId: 0, cancelId: 0,
+    })
+    if (choice.response !== 1) return { canceled: true }
+    await writable(true)
+    if (profileEnv.plan(request).text !== plan.text) throw new Error('stale')
+  }
+  try {
+    const commit = await profileEnv.replace(request, (dir, frozen) => reinstall(dir, frozen, request.online === true), intact)
+    commit()
+    return { ok: true }
+  } catch (error) {
+    if (!profileEnv.pending()) throw error
+    try {
+      await writable(true)
+      profileEnv.recover()
+    } catch { throw new Error('envPending') }
+    return { restored: true, code: error.diagnostic?.code }
+  }
+}
+
 const actions = {
+  environmentStatus, environmentApply,
+  environmentFolder: async () => {
+    profileEnv.status()
+    const error = await shell.openPath(profileEnv.root)
+    if (error) throw new Error(error)
+  },
   saveGeneral, updates,
   showMigration: visible => save({ migrationVisible: visible === true }),
   migrationScan: () => assistant.scan(),
@@ -307,6 +376,7 @@ function exit() {
 async function boot() {
   settingsFile = path.join(app.getPath('userData'), 'launcher.json')
   home = desktop.desktopHome(app.getPath('home'))
+  profileEnv = environment(path.join(home, 'profiles/desktop'))
   legacy = path.join(app.getPath('appData'), 'DeepSeek Harness')
   assistant = migrationAssistant()
   if (fs.existsSync(settingsFile)) settings = JSON.parse(fs.readFileSync(settingsFile, 'utf8'))

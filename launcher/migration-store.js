@@ -163,9 +163,12 @@ function backupStore(env) {
       journal.state = 'complete'
       persist(journal)
       return { count: files.length + plugins.length }
-    } catch {
-      try { await restore(journal) } catch { return { failed: true, pending: true, failedPlugin } }
-      return { failed: true, failedPlugin }
+    } catch (error) {
+      const known = ['installFailed', 'stale', 'quitDesktop', 'unknownProcess', 'noMatch', 'conflict', 'checksum', 'loginFailed', 'refresh']
+      const diagnostic = error.diagnostic || { reason: known.includes(error.message) ? error.message : 'migrationFailed' }
+      const failure = { failed: true, failedPlugin, diagnostic }
+      try { await restore(journal) } catch { return { ...failure, pending: true } }
+      return failure
     }
   }
   return { latest, apply, restore }

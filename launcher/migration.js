@@ -8,7 +8,7 @@ const { patchPlan } = require('./migration-patch.js')
 const { sessions } = require('./migration-sessions.js')
 const { backupStore, digest, fenced, read } = require('./migration-store.js')
 const { preferences } = require('./preferences.js')
-const { profileInfo } = require('./desktop.js')
+const { profileInfo, sshWithoutBuild } = require('./desktop.js')
 
 const autoReview = '@deepseek-ai/dsh-experimental-auto-review'
 const toolkit = '@onenightcarnival/dsh-toolkit'
@@ -94,6 +94,7 @@ function pluginPlan(env, old, dest, stats, choices) {
     const item = {
       group: 'plugins', label: name, from: featured ? 'Toolkit · ' + env.version : version, to: target,
       status: 'new', risk: name === autoReview ? 'autoReview' : 'plugin',
+      skipBuild: sshWithoutBuild(env.home, name + '@' + version),
       plugin: { name, featured, version, bundle: bundles.has(name) || name === autoReview },
     }
     if (active.has(name) || installed.has(name)) {
@@ -173,8 +174,8 @@ function migration(env) {
         if (old.insecure || old.caPath || (old.auth && !old.remember && !old.password)) warnings.push('tls')
       }
     } catch { warnings.push('proxy') }
-    const rows = choices.map(({ group, label, status, risk, from, to }, i) => ({
-      id: i, group, label, status, risk, from, to,
+    const rows = choices.map(({ group, label, status, risk, from, to, skipBuild }, i) => ({
+      id: i, group, label, status, risk, from, to, skipBuild,
     }))
     const token = digest(JSON.stringify([inputs, rows, warnings]))
     return { choices, rows, token, warnings, patch }

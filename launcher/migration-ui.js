@@ -54,6 +54,12 @@ window.migrationView = (() => {
     unsafePath: ['检测到不支持的链接或路径。', 'Unsupported link or path.'],
     retryScan: ['重新扫描', 'Rescan'],
     migrationFailed: ['迁移操作失败，请检查配置并重新扫描。', 'Migration failed. Check settings and rescan.'],
+    buildBlocked: ['pnpm 拦截了依赖构建脚本，请在「插件环境」中核对构建策略。', 'pnpm blocked dependency builds. Check the policy in Plugin environment.'],
+    installFailed: ['插件安装或登记失败。', 'Plugin installation or activation failed.'],
+    incompatible: ['官方客户端拒绝安装，请检查插件版本和平台兼容性。', 'Desktop rejected the plugin. Check version and platform compatibility.'],
+    networkFailure: ['下载失败，请检查网络、代理和包来源。', 'Download failed. Check the network, proxy and package source.'],
+    filesBusy: ['文件被占用或无写入权限。', 'Files are locked or not writable.'],
+    sshNoBuild: ['使用 JavaScript 实现，本次安装跳过构建脚本。', 'Use the JavaScript implementation and skip install scripts for this package.'],
   }
   function el(tag, cls, text) {
     const node = document.createElement(tag)
@@ -93,7 +99,11 @@ window.migrationView = (() => {
       route.append(card)
     }
     root.append(route)
-    if (result?.failed) alert(t(result.pending ? 'pendingRestore' : 'reverted') + ' ' + (result.failedPlugin || ''), true)
+    if (result?.failed) {
+      const d = result.diagnostic
+      alert([t(result.pending ? 'pendingRestore' : 'reverted'), result.failedPlugin, t(d.reason),
+        d.code, d.builds?.join(', '), d.operation].filter(Boolean).join(' · '), true)
+    }
     else if (key === 'migrationApply') alert(t('migrated'))
     else if (key === 'migrationRestore') alert(t('restored'))
     if (guard) alert(t(guard), true)
@@ -127,6 +137,7 @@ window.migrationView = (() => {
       }
       if (item.to != null) details.push(t('targetValue') + ' · ' + value(item.to))
       if (details.length) content.append(el('small', '', details.join('  /  ')))
+      if (item.skipBuild && item.status === 'new') content.append(el('small', '', t('sshNoBuild')))
       if (editable) {
         const box = el('input')
         box.type = 'checkbox'

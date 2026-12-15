@@ -10,6 +10,7 @@ const { zstdCompressSync } = require('node:zlib')
 const { migration, legacyPresent, legacyProxy } = require('../launcher/migration.js')
 const { preferences } = require('../launcher/preferences.js')
 const { sessions } = require('../launcher/migration-sessions.js')
+const { pluginFailure, command } = require('../launcher/desktop.js')
 
 const auto = '@deepseek-ai/dsh-experimental-auto-review'
 const patch = 'profiles/desktop/cordis.patch.yml'
@@ -147,6 +148,45 @@ test('工作区 Auto 诊断、损坏与缺失文件、权限二次确认、固�
   await assert.rejects(f.restore(after.backup.id), /confirmRisk/)
   await f.restore(after.backup.id, true)
   assert.deepEqual(JSON.parse(f.text(manifest)).dependencies, {})
+})
+
+test('SSH 安装失败时保留 stdout 中的构建错误码，回退半安装包并隐藏原始输出', async (t) => {
+  const f = fixture(t)
+  const name = '@linxin666/dsh-ssh'
+  f.put('profiles/web/package.json', { dependencies: { [name]: '0.4.26' } })
+  const add = f.env.add
+  f.env.add = async (plugin) => {
+    await add(plugin)
+    throw pluginFailure({
+      stdout: '[ERR_PNPM_IGNORED_BUILDS] Ignored build scripts: cpu-features@0.0.10, ssh2@1.17.0\nsecret',
+      stderr: 'Command failed with exit code 1: secret/logs/operation-abc123/pnpm.log',
+    })
+  }
+  const scan = await f.scan()
+  assert.equal(scan.rows[0].skipBuild, true)
+  const result = await f.apply(request(scan, [name]))
+  assert.equal(result.failedPlugin, name)
+  assert.deepEqual(result.diagnostic, {
+    reason: 'buildBlocked', code: 'ERR_PNPM_IGNORED_BUILDS', builds: ['cpu-features@0.0.10', 'ssh2@1.17.0'], operation: 'operation-abc123',
+  })
+  assert.doesNotMatch(JSON.stringify(result), /secret/)
+  assert.deepEqual(JSON.parse(f.text(manifest)).dependencies, {})
+})
+
+test('SSH 0.4.26 仅在未授权构建时跳过脚本，其他安装和用户策略保持原样', async (t) => {
+  const f = fixture(t)
+  const spec = '@linxin666/dsh-ssh@0.4.26'
+  const args = name => command({ exe: 'desktop', cli: 'cli' }, f.env.home, { mode: 'none' }, 0, ['add', name], {}).args
+  assert.equal(args(spec).at(-1), '--ignore-scripts')
+  assert.equal(args('other@1.0.0').at(-1), 'other@1.0.0')
+  const policy = 'profiles/desktop/pnpm-workspace.yaml'
+  f.put(policy, 'dangerouslyAllowAllBuilds: false\n')
+  const scan = await f.scan()
+  assert.equal(args(spec).at(-1), '--ignore-scripts')
+  f.put(policy, 'dangerouslyAllowAllBuilds: true\n')
+  assert.equal(args(spec).at(-1), spec)
+  assert.equal(f.text(policy), 'dangerouslyAllowAllBuilds: true\n')
+  assert.deepEqual(scan.rows, [])
 })
 
 test('第二个插件安装失败，回退新增插件，保留原插件和旧配置', async (t) => {

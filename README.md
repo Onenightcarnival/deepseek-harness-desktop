@@ -22,6 +22,7 @@
 | 启动 | 客户端位置、版本、运行状态、插件目录和代理模式 |
 | 精选插件 | 按客户端版本精确匹配 [dsh-toolkit](https://github.com/Onenightcarnival/dsh-toolkit) Release，校验 SHA-256 后安装插件或下载扩展 |
 | 插件管理 | 安装 npm 包或本地 .tgz、链接本地目录、移除外部依赖、打开插件目录 |
+| 插件环境 | Desktop 运行时版本、pnpm 工作区配置、构建开关、依赖重装和备份恢复 |
 | 网络代理 | 直连、系统 HTTP 代理、手动 HTTP 代理、认证、直连地址和 GitHub 连接测试 |
 | 设置 | 启动器语言、主题、开机启动、托盘行为、保持唤醒和检查更新 |
 | 旧版迁移 | 工作区会话诊断、差异预览、选择性导入和备份恢复 |
@@ -61,6 +62,20 @@
 备份位于 `%APPDATA%\DSH Launcher\migrations`，按 `DSH_HOME` 分区，使用当前 Windows 用户的 safeStorage 加密。每次写入前保存涉及的配置原文、启动器设置和变更记录。只读扫描不创建备份。
 
 迁移失败会尝试自动回退。中断后，从「旧版迁移」选择「恢复备份」继续恢复。恢复按最近一次操作逆序执行，撤销新增的插件和停用技能，恢复所选配置。插件撤销走官方 CLI，包管理器缓存与锁文件可能保留变动。检测到后续配置修改时停止恢复，避免覆盖新数据。
+
+插件迁移失败时，页面显示失败的包名、错误类别以及可用的 pnpm 错误码、依赖名称和诊断编号。官方日志位于 `profiles/desktop/.plugin-manager/logs/<诊断编号>/pnpm.log`。
+
+### 插件环境
+
+页面读取 `$DSH_HOME/profiles/desktop/pnpm-workspace.yaml`，分别显示配置布局和实际安装布局。修改前从托盘完全退出官方客户端。工作区或插件清单发生变化后需要刷新。
+
+- **编辑配置**校验 YAML。支持 `hoisted` 和 `isolated`。更改布局时重装依赖。自定义安装根目录和跨目录工作区需要手动维护。
+- **恢复默认**使用当前目录、`nodeLinker: hoisted` 和 `autoInstallPeers: false`。可通过「切换到 hoisted」保留其他工作区选项。
+- **允许所有依赖执行构建脚本**写入 `dangerouslyAllowAllBuilds`。未配置时默认关闭。开启前需要确认，当前和将来的直接及间接依赖可在安装时运行本机代码。切换开关只备份和保存配置。仅信任部分依赖时使用 [pnpm 的 allowBuilds](https://pnpm.io/settings/build#allowbuilds) 逐项设置。此开关不会从 web 环境自动导入。
+- **重装依赖**使用官方 CLI，默认离线，冻结已有锁文件，强制跳过安装脚本和 pnpmfile。可勾选联网补齐依赖。重装失败会尝试恢复原环境。
+- **环境备份**位于 `$DSH_HOME/backups/desktop-plugin-environment`，与旧壳和迁移助手的备份独立。仅配置备份要求插件清单和实际布局匹配。完整备份包含依赖目录与锁文件。备份可能含有私有源配置，请勿公开。维护中断后在本页恢复。
+
+安装或迁移 `@linxin666/dsh-ssh@0.4.26` 时，未授权构建的默认工作区仅对该次安装使用 `--ignore-scripts`。SSH 使用 ssh2 的 JavaScript 实现，跳过可选原生加速构建。开启全部构建或显式允许 ssh2、cpu-features 构建后，该次安装遵循工作区策略。
 
 #### Auto Review 会话
 

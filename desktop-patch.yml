@@ -30,3 +30,7 @@
 # 账号通知依赖官方账号菜单提供的服务，随其一并不挂载。
 - id: ui-account-notifications
   disabled: true
+
+# 自动电脑操作的实时预览依赖官方桌面端的共享纹理通道，不挂载应用投屏。
+- id: app-cast
+  disabled: true

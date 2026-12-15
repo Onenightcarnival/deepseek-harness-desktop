@@ -1,6 +1,6 @@
 # DeepSeek Harness Desktop
 
-[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的非官方桌面安装包，支持 Windows 与 macOS。当前内置内核：`0.3.0-rc.1`。
+[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的非官方桌面安装包，支持 Windows 与 macOS。当前内置内核：`0.3.0-rc.2`。
 
 应用在本机随机端口运行 dsh Web UI。数据与配置位于 `~/.dsh`，与命令行版共享。默认关窗退出；开启托盘模式后，关窗保留服务与任务。
 
@@ -52,6 +52,14 @@ Windows 桌面程序默认请求管理员权限，由系统 UAC 确认。内核�
 - 浏览页面不会自动进入模型上下文；浏览器标签不提供 Agent 操作工具。
 
 界面与导航使用内核自带的官方浏览器插件。桌面桥、网页实例管理与原生快捷键复用官方源码，来源及同步方式见 [vendor/deepseek-desktop](vendor/deepseek-desktop/README.md)。
+
+## 自动电脑操作
+
+内核内置自动电脑操作，支持 macOS 与 Windows，默认关闭。
+
+- 在主界面「插件 → 内置插件配置 → 自动电脑操作」中开启和管理应用授权。
+- macOS 的辅助功能与屏幕录制权限授予内核自带的 `DSH Computer Use.app`。
+- 不提供操作窗口的实时预览。
 
 ## 更新
 

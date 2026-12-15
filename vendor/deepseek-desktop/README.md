@@ -1,6 +1,6 @@
 # Official desktop browser sources
 
-Source: [deepseek-ai/deepseek-harness](https://github.com/deepseek-ai/deepseek-harness/tree/bb6cdc38265d7e445b9ae6e18ff025cc918a9b87/apps/desktop/src), commit `bb6cdc38265d7e445b9ae6e18ff025cc918a9b87`. License: [MIT](LICENSE).
+Source: [deepseek-ai/deepseek-harness](https://github.com/deepseek-ai/deepseek-harness/tree/3c8592f5417a5cb74e52832ac656260f3a3b58ee/apps/desktop/src), commit `3c8592f5417a5cb74e52832ac656260f3a3b58ee`. License: [MIT](LICENSE).
 
 | Source | Runtime responsibility |
 |---|---|

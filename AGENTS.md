@@ -98,6 +98,7 @@
 - 应用菜单的「设置…」由官方快捷键模块生成，快捷键随内核的「打开设置」绑定变化；「配置中心…」不带快捷键。
 - 主窗口启用 `webviewTag`；官方 guest 管理器校验租约、归属和分区，固定网页隔离策略。浏览器和快捷键 IPC 只接受当前内核来源的受管主 frame。
 - `desktop-patch.yml` 在 web profile 中启用官方 `ui-sidebar-browser`。浏览器行为见 [README](README.md#浏览器)，源码同步契约见 [vendor README](vendor/deepseek-desktop/README.md)。
+- 内核的自动电脑操作（`ui-cua` 与 `cua-runtime` 组）随 web 组合加载。`desktop-patch.yml` 停用 `app-cast`：实时预览依赖官方桌面端 preload 的 `textures` 通道，壳不暴露该通道。
 
 ### 代理链路
 

@@ -1,0 +1,135 @@
+'use strict'
+
+const fs = require('node:fs')
+const path = require('node:path')
+const { execFile, spawn } = require('node:child_process')
+const { promisify } = require('node:util')
+const { applyProxyEnv } = require('../runtime.js')
+const { releaseVersion } = require('../featured.js')
+
+const exeName = 'DeepSeek Harness.exe'
+const pkgName = /^(?:@[a-z0-9][\w.-]*\/)?[a-z0-9][\w.-]*$/i
+const run = promisify(execFile)
+
+/** Windows Desktop 与旧桌面壳使用相同的程序名。 */
+function inspectDesktop(exe) {
+  if (!exe || !path.isAbsolute(exe) || path.basename(exe).toLowerCase() !== exeName.toLowerCase()) return null
+  const resources = path.join(path.dirname(exe), 'resources')
+  const archive = path.join(resources, 'app.asar')
+  const cli = path.join(archive, 'dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js')
+  try {
+    if (![exe, cli, path.join(resources, 'runtime/cli/bin/dsh.cmd')].every(file => fs.statSync(file).isFile())) return null
+    const pkg = JSON.parse(fs.readFileSync(path.join(archive, 'package.json'), 'utf8'))
+    const version = releaseVersion(pkg.version)
+    if (!version || pkg.name !== '@deepseek-ai/dsh-desktop') return null
+    return { exe, version, cli }
+  } catch { return null }
+}
+
+/** Windows 系统命令使用 UTF-8 输出。 */
+async function windows(script) {
+  const shell = path.join(process.env.SystemRoot, 'System32/WindowsPowerShell/v1.0/powershell.exe')
+  const prefix = '[Console]::OutputEncoding=[Text.UTF8Encoding]::new(); $ErrorActionPreference="Stop"; '
+  const { stdout } = await run(shell, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', prefix + script],
+    { windowsHide: true, timeout: 12000 })
+  return stdout.trim().split(/\r?\n/).filter(Boolean)
+}
+
+/** 手动指定的有效程序优先。 */
+async function detectDesktop(saved) {
+  const selected = inspectDesktop(saved)
+  if (selected) return selected
+  const roots = await windows(
+    'Get-ItemProperty "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*" -ErrorAction SilentlyContinue | ' +
+    'Where-Object { $_.DisplayName -like "*DeepSeek*Harness*" } | ForEach-Object { $_.InstallLocation }',
+  ).catch(() => [])
+  for (const base of [process.env.LOCALAPPDATA, process.env.ProgramFiles]) {
+    if (base) roots.push(path.join(base, 'Programs/DeepSeek Harness'), path.join(base, 'DeepSeek Harness'))
+  }
+  for (const root of roots) {
+    const desktop = inspectDesktop(path.join(root, exeName))
+    if (desktop) return desktop
+  }
+  return null
+}
+
+/** 进程路径不可读时禁止插件写入。 */
+async function running(desktop) {
+  const paths = await windows(
+    'Get-Process -Name "DeepSeek Harness" -ErrorAction SilentlyContinue | ForEach-Object { if ($_.Path) { $_.Path } else { "?" } }; exit 0',
+  )
+  if (paths.some(file => file.toLowerCase() === desktop.exe.toLowerCase() || inspectDesktop(file))) return true
+  if (paths.includes('?')) throw new Error('unknownProcess')
+  return false
+}
+
+/** 官方配置目录与 CLI 使用同一个绝对 DSH_HOME。 */
+function desktopHome(home, raw = process.env.DSH_HOME) {
+  const value = raw?.trim() || path.join(home, '.dsh')
+  return path.resolve(value.replace(/^~(?=[\\/]|$)/, () => home))
+}
+
+/** 只展示 desktop profile 声明的外部依赖。 */
+function profileInfo(home) {
+  const dir = path.join(home, 'profiles/desktop')
+  const manifest = path.join(dir, 'package.json')
+  if (!fs.existsSync(manifest)) return { dir, initialized: false, plugins: [] }
+  try {
+    const pkg = JSON.parse(fs.readFileSync(manifest, 'utf8'))
+    if (pkg.name !== 'dsh-profile-desktop' || !Array.isArray(pkg.dsh?.profile?.bundles)) throw new Error()
+    const plugins = Object.keys(pkg.dependencies || {}).filter(name => pkgName.test(name)).map((name) => {
+      let version
+      try {
+        version = JSON.parse(fs.readFileSync(path.join(dir, 'node_modules', name, 'package.json'), 'utf8')).version
+      } catch { /* 依赖尚未安装 */ }
+      return { name, version: version || null }
+    })
+    return { dir, initialized: true, plugins }
+  } catch { return { dir, initialized: false, invalid: true, plugins: [] } }
+}
+
+/** Windows 官方 dsh.cmd 的 argv 调用形式，插件参数不经过 cmd.exe。 */
+function command(desktop, home, proxy, port, args, source = process.env) {
+  const enabled = proxy.mode !== 'none'
+  if (enabled && !port) throw new Error('proxyUnavailable')
+  const env = applyProxyEnv({ ...source, DSH_HOME: home }, enabled ? port : 0, proxy)
+  for (const key of Object.keys(env)) {
+    if (/^ELECTRON_RUN_AS_NODE$/i.test(key)) delete env[key]
+  }
+  const flags = enabled ? ['--proxy-server=http://127.0.0.1:' + port] : ['--no-proxy-server']
+  if (!args) return { file: desktop.exe, args: flags, env }
+  env.ELECTRON_RUN_AS_NODE = '1'
+  return { file: desktop.exe, args: ['--expose-internals', desktop.cli, 'plugin', '--profile', 'desktop', ...args], env }
+}
+
+/** 启动独立桌面进程。 */
+function launch({ file, args, env }) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(file, args, { cwd: path.dirname(file), env, stdio: 'ignore', detached: true })
+    child.once('error', reject)
+    child.once('spawn', () => {
+      child.unref()
+      resolve(child.pid)
+    })
+  })
+}
+
+/** CLI 独占安装期间的完整输出。 */
+async function pluginCommand({ file, args, env }) {
+  try {
+    const { stdout, stderr } = await run(file, args, { cwd: env.DSH_HOME, env, windowsHide: true, maxBuffer: 8 * 1024 * 1024 })
+    return (stdout + stderr).trim()
+  } catch (err) { throw new Error((err.stderr || err.stdout || err.message).slice(-3000)) }
+}
+
+function pluginArgs(action, spec, profile) {
+  if (action === 'remove' && profile.plugins.some(p => p.name === spec)) return [action, spec]
+  if (action === 'add' && typeof spec === 'string' && spec.length <= 300) {
+    const split = spec.lastIndexOf('@')
+    const name = split > 0 ? spec.slice(0, split) : spec
+    if (pkgName.test(name) && (split <= 0 || /^[\w][\w.-]*$/.test(spec.slice(split + 1)))) return [action, spec]
+  }
+  throw new Error('invalidPackage')
+}
+
+module.exports = { inspectDesktop, detectDesktop, running, desktopHome, profileInfo, command, launch, pluginCommand, pluginArgs }

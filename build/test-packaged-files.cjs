@@ -26,7 +26,7 @@ function* walk(dir) {
   }
 }
 const scripts = [...walk(root)].filter(rel => /\.(cjs|js)$/.test(rel) && packaged(rel))
-assert.ok(scripts.includes('main.js'), 'main.js must be packaged')
+assert.ok(scripts.includes(require('../package.json').main), 'Application entry must be packaged')
 const missing = []
 for (const file of scripts) {
   const source = fs.readFileSync(path.join(root, file), 'utf8')

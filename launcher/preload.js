@@ -1,0 +1,7 @@
+'use strict'
+
+const { contextBridge, ipcRenderer } = require('electron')
+
+const methods = ['status', 'select', 'start', 'official', 'saveProxy', 'testProxy', 'plugins', 'local', 'catalog', 'install', 'profile', 'releases']
+const api = Object.fromEntries(methods.map(name => [name, (...args) => ipcRenderer.invoke('launcher:' + name, ...args)]))
+contextBridge.exposeInMainWorld('launcher', api)

@@ -1,19 +1,20 @@
 {
-  "name": "deepseek-harness-desktop",
-  "productName": "DeepSeek Harness",
-  "version": "0.3.2",
-  "description": "Desktop shell for DeepSeek Harness (dsh) — unofficial packaging of the dsh web UI",
-  "main": "main.js",
+  "name": "deepseek-harness-desktop-launcher",
+  "productName": "DSH Launcher",
+  "version": "0.4.0-alpha.1",
+  "description": "Windows launcher and plugin manager for DeepSeek Harness Desktop",
+  "main": "launcher/main.js",
   "license": "MIT",
   "author": "DeepSeek Harness community build",
   "scripts": {
     "start": "electron .",
-    "stage": "node stage-dsh.mjs",
-    "dist": "electron-builder",
+    "dist": "electron-builder --win nsis --x64 --publish never",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "format": "oxlint -c .oxlintrc.format.json --fix --quiet || oxlint -c .oxlintrc.format.json --fix",
-    "format:check": "oxlint -c .oxlintrc.format.json"
+    "format:check": "oxlint -c .oxlintrc.format.json",
+    "test": "node build/test-featured.cjs && node build/test-packaged-files.cjs && node --test build/launcher.test.cjs",
+    "test:ui": "electron build/launcher-ui.cjs"
   },
   "devDependencies": {
     "@stylistic/eslint-plugin": "^5.10.0",
@@ -24,48 +25,29 @@
     "semver": "^7.8.5"
   },
   "build": {
-    "appId": "ai.deepseek.harness.desktop",
-    "productName": "DeepSeek Harness",
+    "appId": "io.github.onenightcarnival.dshlauncher",
+    "productName": "DSH Launcher",
     "electronLanguages": [
       "en-US",
       "zh-CN"
     ],
     "files": [
-      "main.js",
-      "desktop-i18n.js",
-      "splash.js",
-      "runtime.js",
-      "profile-environment.js",
-      "environment-ui.js",
+      "launcher/*.js",
+      "launcher/*.html",
+      "launcher/*.css",
       "featured.js",
+      "runtime.js",
       "proxy-forward.js",
-      "win-spawn-shim.js",
-      "splash.html",
-      "plugins.html",
-      "preload-desktop.js",
-      "window-chrome.js",
-      "desktop-browser.js",
-      "desktop-browser-ipc.js",
-      "desktop-browser-runtime.js",
-      "vendor/deepseek-desktop/*.js",
-      "vendor/deepseek-desktop/channels.json",
-      "vendor/deepseek-desktop/LICENSE",
-      "desktop.css",
       "build/icon.png"
     ],
     "directories": {
-      "output": "dist"
+      "output": "dist/launcher"
     },
     "asar": true,
     "npmRebuild": false,
-    "afterPack": "./afterPack.js",
-    "publish": {
-      "provider": "github",
-      "owner": "Onenightcarnival",
-      "repo": "deepseek-harness-desktop"
-    },
+    "publish": null,
     "win": {
-      "requestedExecutionLevel": "requireAdministrator",
+      "requestedExecutionLevel": "asInvoker",
       "target": [
         {
           "target": "nsis",
@@ -77,50 +59,17 @@
       "icon": "build/icon.ico"
     },
     "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
+      "oneClick": true,
+      "perMachine": false,
+      "allowElevation": false,
       "createDesktopShortcut": true,
-      "shortcutName": "DeepSeek Harness",
-      "artifactName": "DeepSeek-Harness-Setup-${version}-win-${arch}.${ext}",
-      "include": "build/installer.nsh",
-      "differentialPackage": false
-    },
-    "mac": {
-      "target": [
-        {
-          "target": "dmg",
-          "arch": [
-            "arm64"
-          ]
-        }
-      ],
-      "icon": "build/icon.icns",
-      "category": "public.app-category.developer-tools",
-      "identity": null,
-      "artifactName": "DeepSeek-Harness-${version}-mac-${arch}.${ext}"
-    },
-    "extraResources": [
-      {
-        "from": "desktop-patch.yml",
-        "to": "desktop-patch.yml"
-      },
-      {
-        "from": "plugins",
-        "to": "plugins",
-        "filter": [
-          "**/*"
-        ]
-      }
-    ]
+      "shortcutName": "DSH Launcher",
+      "artifactName": "DSH-Launcher-Setup-${version}-win-${arch}.${ext}"
+    }
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/deepseek-ai/deepseek-harness.git"
+    "url": "https://github.com/Onenightcarnival/deepseek-harness-desktop.git"
   },
-  "packageManager": "npm@10.9.3",
-  "updateRepo": "Onenightcarnival/deepseek-harness-desktop",
-  "dependencies": {
-    "electron-updater": "^6.8.9",
-    "yaml": "^2.9.1"
-  }
+  "packageManager": "npm@10.9.3"
 }

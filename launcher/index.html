@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DSH Launcher</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="ui.js"></script>
+</head>
+<body>
+<aside>
+  <div class="brand"><svg width="32" height="32" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#3867ed"/><path fill="white" d="M6 15 25 6l-8 20-3-9z"/><path fill="#a8ceff" d="m14 17 11-11-8 20z"/></svg>DSH Launcher</div>
+  <nav>
+    <button data-page="home"><svg viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v10H3zM9 20v-7h6v7"/></svg><span data-t="home"></span></button>
+    <button data-page="featured"><svg viewBox="0 0 24 24"><path d="m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z"/></svg><span data-t="featured"></span></button>
+    <button data-page="plugins"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 17h7m-3.5-3.5v7"/></svg><span data-t="plugins"></span></button>
+    <button data-page="network"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4" ry="9.5"/><path d="M3 12h18"/></svg><span data-t="network"></span></button>
+  </nav>
+  <footer><button id="official" data-t="official"></button><small id="build"></small></footer>
+</aside>
+<main>
+  <header><h1 id="title">DSH Launcher</h1><button id="refresh" data-t="refreshAction"></button></header>
+  <output hidden id="notice" role="status"></output>
+  <section id="home">
+    <article class="hero">
+      <div class="row"><b class="badge" id="state"></b><span id="version"></span></div>
+      <h2>DeepSeek Harness</h2>
+      <p id="hint"></p>
+      <div class="row"><button class="primary" id="start"></button><button id="select" data-t="select"></button></div>
+    </article>
+    <h3 data-t="setup"></h3>
+    <article class="group">
+      <div><span data-t="location"></span><code id="location"></code></div>
+      <div><span data-t="profile"></span><code id="dir"></code></div>
+      <div><span data-t="network"></span><button class="link" data-page="network" id="modeLink"></button></div>
+      <div><span data-t="plugins"></span><button class="link" data-page="plugins" id="count"></button></div>
+    </article>
+  </section>
+  <section id="plugins" hidden>
+    <p class="guard"></p>
+    <article class="add">
+      <form id="add" class="row"><input id="spec" placeholder="@scope/plugin@1.0.0" required maxlength="300" aria-label="npm"><button class="primary" data-t="add"></button></form>
+      <div class="row"><button id="archive" data-t="archive"></button><button id="folder" data-t="folder"></button><button id="open" class="link" data-t="open"></button></div>
+    </article>
+    <h3 data-t="installed"></h3><div id="installed"></div>
+  </section>
+  <section id="featured" hidden>
+    <div class="row"><span class="grow" id="match"></span><button id="releases" class="link">GitHub ↗</button></div>
+    <p class="guard"></p><div id="catalog"></div>
+  </section>
+  <section id="network" hidden>
+    <p data-t="networkHint"></p>
+    <form id="proxy">
+      <article>
+        <label><span data-t="mode"></span><select name="mode"><option value="none" data-t="none"></option><option value="system" data-t="system"></option><option value="manual" data-t="manual"></option></select></label>
+        <div id="manual">
+          <label><span data-t="host"></span><input name="host" placeholder="127.0.0.1"></label>
+          <label><span data-t="port"></span><input name="port" type="number" min="1" max="65535" placeholder="7890"></label>
+          <label><span data-t="bypass"></span><input name="bypass" placeholder="*.example.com, 10.*"></label>
+          <label><span data-t="login"></span><input name="login" autocomplete="off"></label>
+          <label><span data-t="password"></span><input name="password" type="password" autocomplete="off"></label>
+        </div>
+      </article>
+      <div class="row"><button class="primary" data-t="save"></button><button type="button" id="test" data-t="test"></button></div>
+    </form>
+    <p data-t="passwordHint"></p>
+  </section>
+</main>
+</body>
+</html>

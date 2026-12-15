@@ -1,6 +1,6 @@
 # 协作规范
 
-本仓库提供 DeepSeek Harness 的 Electron 桌面壳、Windows EXE 与 macOS DMG。内核由 `stage-dsh.mjs` 从 npm 安装；内核行为在上游仓库维护。
+launcher 分支提供 DeepSeek Harness 官方桌面客户端的 Windows x64 启动器。
 
 ## 文档、注释与 UI 文案
 
@@ -16,7 +16,7 @@
 
 用户可见文案陈述结果，不解释动机；简短、具体，术语一致。涉及数据采集、权限或不可逆操作的必要信息在操作处呈现。
 
-- 用户界面提供中文与英文，跟随内核页面语言；首次启动使用系统语言。
+- 用户界面提供中文与英文，启动器跟随系统语言，旧壳跟随内核页面语言。
 - 中英文文案字典包含相同键集，插值参数保持一致。
 
 ## 文档维护
@@ -27,7 +27,32 @@
 - 文件职责变化更新文件地图；构建与测试变化更新验证入口；用户行为变化更新 README。
 - 命令说明列出依赖、平台和输入要求；中英文说明保留相同的功能、边界与约束。
 
-## 架构
+## Windows Launcher
+
+| 文件 | 职责 |
+|---|---|
+| `launcher/main.js` | 主窗口、托盘、单实例、配置存储、启动与插件操作互斥、IPC 来源校验 |
+| `launcher/desktop.js` | Windows 安装位置、官方版本与进程检测、desktop profile、启动参数和官方 CLI |
+| `launcher/catalog.js` | GitHub 目录、版本匹配、缓存、下载与校验 |
+| `launcher/proxy.js` | 系统代理、凭据加密、转发器和 Chromium 会话 |
+| `launcher/preload.js` | 配置窗口 IPC 白名单 |
+| `launcher/index.html`、`launcher/ui.js`、`launcher/style.css` | 启动、精选、插件与代理界面，中英文文案 |
+| `runtime.js`、`proxy-forward.js`、`featured.js` | 版本比较、代理环境、HTTP / CONNECT 转发、目录校验与互斥计划 |
+| `package.json`、`.github/workflows/release.yml` | Windows x64 NSIS、独立安装标识和 launcher-v 标签 |
+
+- 主进程使用 CommonJS。打包入口和静态文件由 `package.json` 的 `main` 和 `build.files` 声明。
+- 客户端安装结构以官方 Desktop 的 `resources/runtime/cli/bin/dsh.cmd` 和 `resources/app.asar` 为准。CLI 使用等价的进程参数，插件来源作为独立参数传入。
+- 仅使用官方 CLI 写入 `profiles/desktop`。写入前复核运行状态、安装版本和初始化状态。旧壳 `profiles/web` 保持独立。
+- 精选下载需命中精确版本和 SHA-256。全家桶与独立包切换保留手动移除步骤。
+- 代理密码仅由主进程加密落盘。子进程使用回环端口。配置页只加载本地文件，IPC 限于窗口主 frame。
+- `npm test` 运行目录、打包文件、命令参数和转发器测试。`npm run test:ui` 使用隔离目录检查窗口、插件写入限制、代理与托盘。构建命令见 [README](README.md)。
+- 校验规则来自 `.oxlintrc.json` 和 `.oxlintrc.format.json`。JavaScript 使用两空格缩进、单引号、无分号和多行尾逗号。
+
+## 旧版桌面壳
+
+以下约束仅适用于保留的旧桌面壳源码。Launcher 的构建、发布与验证使用上节入口。
+
+### 架构
 
 主进程使用 Electron 内置 Node，以 `ELECTRON_RUN_AS_NODE=1` 启动 dsh 服务。服务监听随机回环端口；主进程解析 stdout 就绪 URL 并加载到 BrowserWindow。
 

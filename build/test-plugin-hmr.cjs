@@ -16,7 +16,7 @@ const args = ['--expose-internals', cli]
 const name = '@local-test/live-panel'
 const source = path.join(root, 'plugins/dsh-desktop-activity/index.js').replaceAll('\\', '/')
 
-/** Local fixture with independently observable client and server versions. */
+/** Local fixture with independently observable client and server versions, and one row switched off. */
 function pack(home, version) {
   const release = Math.min(version, 2)
   const dir = path.join(home, 'package')
@@ -27,7 +27,7 @@ function pack(home, version) {
     dsh: { bundle: { patch: './cordis.patch.yml' }, client: { platform: 'web', inject: [] } },
   }
   fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify(manifest))
-  fs.writeFileSync(path.join(dir, 'cordis.patch.yml'), JSON.stringify([{ insert: [{ id: 'qa-panel', name }] }]))
+  fs.writeFileSync(path.join(dir, 'cordis.patch.yml'), JSON.stringify([{ insert: [{ id: 'qa-panel', name }, { id: 'qa-off', name, disabled: true }] }]))
   fs.writeFileSync(path.join(dir, 'client.js'), 'window.__ModuleLoader__.load({id:"' + name +
     '",factory(){return {name:"qa-client-' + version + '",apply(){}}}})\n')
   fs.writeFileSync(path.join(dir, 'index.js'), [

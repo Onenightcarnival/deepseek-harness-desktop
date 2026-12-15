@@ -26,6 +26,8 @@ export async function reloadProfile(ctx, { added, removed }) {
     if (!bundle?.enabled || !bundle.installed || bundle.error) return 'inactive-bundle'
     for (const row of bundle.rows) {
       const entry = inventory?.entries.find(item => item.entryId === row.entryId)
+      // A row the profile switched off has no fiber and is not expected to run.
+      if (entry?.enabled === false) continue
       if (!row.entryId || (inventory && entry?.fiberPhase !== 'active')) return 'inactive-entry'
     }
     const root = join(dir, 'node_modules', name)

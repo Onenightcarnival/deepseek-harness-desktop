@@ -39,10 +39,13 @@ launcher 分支提供 DeepSeek Harness 官方桌面客户端的 Windows x64 启�
 | `launcher/updates.js` | 启动器 Release 过滤、Windows 安装包匹配和语义版本比较 |
 | `launcher/preload.js` | 配置窗口 IPC 白名单 |
 | `launcher/index.html`、`launcher/ui.js`、`launcher/style.css` | 启动、精选、插件与代理界面，中英文文案 |
+| `launcher/catalog-icons.js` | 精选插件线性图标与包类型回退 |
+| `launcher/mark.svg`、`build/launcher-art.cjs` | 矢量标志和轨道图形，生成 `launcher/launcher.ico` 与 `launcher/orbit.webp` |
 | `runtime.js`、`proxy-forward.js`、`featured.js` | 版本比较、代理环境、HTTP / CONNECT 转发、目录校验与互斥计划 |
 | `package.json`、`.github/workflows/release.yml` | Windows x64 NSIS、独立安装标识和 launcher-v 标签 |
 
 - 主进程使用 CommonJS。打包入口和静态文件由 `package.json` 的 `main` 和 `build.files` 声明。
+- 窗口、托盘、安装器和卸载器使用同一多尺寸 ICO。图形资源更新后执行 `npm run art`、`npm test` 和 `npm run test:ui`。
 - 客户端安装结构以官方 Desktop 的 `resources/runtime/cli/bin/dsh.cmd` 和 `resources/app.asar` 为准。CLI 使用等价的进程参数，插件来源作为独立参数传入。
 - 仅使用官方 CLI 写入 `profiles/desktop`。写入前复核运行状态、安装版本和初始化状态。旧壳 `profiles/web` 保持独立。
 - 精选下载需命中精确版本和 SHA-256。全家桶与独立包切换保留手动移除步骤。

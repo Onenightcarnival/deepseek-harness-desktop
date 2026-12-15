@@ -2,8 +2,10 @@
 
 const copy = {
   home: ['启动', 'Launch'], featured: ['精选插件', 'Featured'], plugins: ['插件管理', 'Plugins'], network: ['网络代理', 'Network'],
-  refreshAction: ['刷新', 'Refresh'], select: ['选择程序', 'Locate Desktop'],
+  refreshAction: ['刷新', 'Refresh'], select: ['选择程序', 'Locate app'],
   github: ['在 GitHub 上查看启动器项目', 'View Launcher on GitHub'],
+  copyPath: ['复制路径', 'Copy path'], copied: ['已复制', 'Copied'], copyFailed: ['无法复制路径', 'Could not copy path'],
+  pluginCount: ['已安装 {n} 个插件', '{n} installed'],
   settings: ['设置', 'Settings'], appearance: ['外观', 'Appearance'], language: ['启动器语言', 'Launcher language'],
   theme: ['主题', 'Theme'], auto: ['跟随系统', 'System'], light: ['浅色', 'Light'], dark: ['深色', 'Dark'],
   startup: ['启动与托盘', 'Startup and tray'], openAtLogin: ['开机自动启动', 'Start Launcher at sign-in'],
@@ -23,7 +25,7 @@ const copy = {
   unknown: ['进程状态未知', 'Unknown state'], launch: ['启动客户端', 'Launch Desktop'], download: ['下载官方客户端', 'Download Desktop'],
   missingHint: ['安装 Windows 版后刷新，或选择已安装的 DeepSeek Harness.exe。', 'Install Desktop for Windows and refresh, or locate DeepSeek Harness.exe.'],
   initialize: ['首次启动官方客户端并完成初始化后，完全退出客户端即可管理插件。', 'Launch Desktop once to initialize the profile, then quit it to manage plugins.'],
-  readyHint: ['使用当前网络设置打开官方客户端。', 'Launch Desktop with the current network settings.'],
+  readyHint: ['使用当前网络设置打开官方客户端。', 'Launch with the current network settings.'],
   quitDesktop: ['请从系统托盘完全退出官方客户端，再刷新后管理插件。', 'Quit Desktop from the system tray, then refresh to manage plugins.'],
   alreadyRunning: ['客户端已在运行，新的启动设置将在下次启动时生效。', 'Desktop is already running. Launch settings apply on the next start.'],
   unknownProcess: ['无法确认客户端进程状态，请完全退出客户端后刷新。', 'Cannot verify Desktop status. Quit Desktop and refresh.'],
@@ -110,13 +112,21 @@ function render() {
   $('state').textContent = t(state.state)
   $('state').dataset.state = state.state
   $('version').textContent = state.version ? 'v' + state.version : ''
-  $('start').textContent = t({ missing: 'download', ready: 'launch' }[state.state] || state.state)
+  $('startText').textContent = t({ missing: 'download', ready: 'launch' }[state.state] || state.state)
   $('start').disabled = ['running', 'unknown'].includes(state.state)
+  $('start').hidden = state.state === 'running'
   $('hint').textContent = t(state.managed ? 'managed' : state.state === 'running' ? 'alreadyRunning' : guard() || 'readyHint')
   $('location').textContent = state.exe || '—'
   $('dir').textContent = state.profile.dir
-  $('modeLink').textContent = t(state.proxy.mode) + '  ›'
-  $('count').textContent = (state.profile.initialized ? state.profile.plugins.length : '—') + '  ›'
+  for (const button of document.querySelectorAll('[data-copy]')) {
+    const path = $(button.dataset.copy)
+    path.title = path.textContent
+    button.disabled = path.textContent === '—'
+    button.title = t('copyPath')
+    button.setAttribute('aria-label', t('copyPath') + ' · ' + t(button.dataset.copy === 'dir' ? 'profile' : 'location'))
+  }
+  $('modeLink').textContent = t(state.proxy.mode)
+  $('count').textContent = state.profile.initialized ? t('pluginCount').replace('{n}', state.profile.plugins.length) : '—'
   for (const el of [...$('add').elements, $('archive'), $('folder')]) el.disabled = !!guard()
   $('open').disabled = !state.profile.initialized
   $('installed').replaceChildren(...state.profile.plugins.map(p => item(p.name, '', p.version || '—', 'remove', () => {
@@ -177,7 +187,7 @@ function featuredCard(entry, version, bundle, modules) {
   const card = document.createElement('article')
   card.className = 'card ' + entry.kind
   const title = document.createElement('h3')
-  title.textContent = entry.title[lang]
+  title.append(window.catalogIcon(entry), entry.title[lang])
   const name = document.createElement('small')
   name.textContent = name.title = entry.name
   const description = document.createElement('p')
@@ -248,7 +258,7 @@ async function run(key, args = [], next = page) {
     page = next
     state = await call('status')
     render()
-    const note = { start: 'started', saveProxy: 'saved', install: 'done', plugins: 'done' }[key]
+    const note = { start: state.state === 'running' ? null : 'started', saveProxy: 'saved', install: 'done', plugins: 'done' }[key]
     message(result?.canceled ? '' : typeof result === 'string' && result || (note && t(note)))
     if (page === 'featured') {
       loadCatalog(key === null, request).catch((err) => {
@@ -265,6 +275,21 @@ async function run(key, args = [], next = page) {
 
 document.querySelectorAll('[data-page]').forEach((el) => { el.onclick = () => run('', [], el.dataset.page) })
 $('refresh').onclick = () => run(null)
+for (const button of document.querySelectorAll('[data-copy]')) {
+  let reset
+  button.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText($(button.dataset.copy).textContent)
+      window.clearTimeout(reset)
+      button.classList.add('copied')
+      button.title = t('copied')
+      reset = window.setTimeout(() => {
+        button.classList.remove('copied')
+        button.title = t('copyPath')
+      }, 1600)
+    } catch { message(t('copyFailed'), true) }
+  }
+}
 $('github').onclick = () => call('github').catch(err => message(err.message, true))
 $('start').onclick = () => run(state.exe ? 'start' : 'official')
 for (const name of ['select', 'releases']) $(name).onclick = () => run(name)

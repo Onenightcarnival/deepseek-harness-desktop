@@ -13,7 +13,7 @@ const { checkUpdate, projectUrl, releaseRoot } = require('./updates.js')
 const version = require('../package.json').version
 
 const page = path.join(__dirname, 'index.html')
-const icon = path.join(__dirname, '../build/icon.png')
+const icon = path.join(__dirname, 'launcher.ico')
 const site = 'https://www.deepseek.com/harness/'
 const releases = 'https://github.com/Onenightcarnival/dsh-toolkit/releases'
 let win, tray, home, desktopApp, forwarder, proxyConfig, settingsFile
@@ -270,7 +270,8 @@ async function boot() {
   await proxy.configure(proxyConfig.mode, forwarder.port)
   Menu.setApplicationMenu(null)
   win = new BrowserWindow({
-    title: 'DSH Launcher', icon, width: 980, height: 700, minWidth: 790, minHeight: 570, show: false,
+    title: 'DSH Launcher', icon, width: 1040, height: 732, minWidth: 790, minHeight: 570, show: false,
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#090f1d' : '#f4f7fd',
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, preload: path.join(__dirname, 'preload.js') },
   })
   win.webContents.on('will-navigate', event => event.preventDefault())

@@ -127,3 +127,26 @@ test('Windows Launcher 与旧壳使用不同的安装及发布标识', () => {
   assert.equal(pkg.build.extraResources, undefined)
   assert.equal(pkg.build.publish, null)
 })
+
+test('Windows 安装器、卸载器、主窗口和托盘共用多尺寸 ICO', () => {
+  const icon = pkg.build.win.icon
+  assert.equal(icon, 'launcher/launcher.ico')
+  assert.equal(pkg.build.nsis.installerIcon, icon)
+  assert.equal(pkg.build.nsis.uninstallerIcon, icon)
+  for (const file of [icon, 'launcher/mark.svg', 'launcher/orbit.webp']) {
+    assert.ok(pkg.build.files.includes(file) && fs.existsSync(path.join(__dirname, '..', file)))
+  }
+  const bytes = fs.readFileSync(path.join(__dirname, '..', icon))
+  assert.equal(bytes.readUInt16LE(2), 1)
+  const sizes = []
+  for (let i = 0; i < bytes.readUInt16LE(4); i++) {
+    const entry = 6 + i * 16
+    const offset = bytes.readUInt32LE(entry + 12)
+    const size = bytes[entry] || 256
+    assert.equal(bytes.readUInt32BE(offset), 0x89504e47)
+    assert.equal(bytes.readUInt32BE(offset + 16), size)
+    assert.equal(bytes.readUInt32BE(offset + 20), size)
+    sizes.push(size)
+  }
+  assert.deepEqual(sizes, [16, 20, 24, 32, 40, 48, 64, 128, 256])
+})

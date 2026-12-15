@@ -15,6 +15,8 @@
 
 右上角 GitHub 图标在系统浏览器中打开[启动器仓库](https://github.com/Onenightcarnival/deepseek-harness-desktop)。左下角显示当前启动器版本。
 
+启动页显示客户端版本和运行状态。点击网络或插件卡片进入对应页面。悬停在截断的路径上查看完整内容，点击右侧复制按钮复制完整路径。系统启用减少动态效果时，启动页光效保持静止。
+
 | 页面 | 功能 |
 |---|---|
 | 启动 | 客户端位置、版本、运行状态、插件目录和代理模式 |
@@ -70,6 +72,8 @@ Auto Review 使用完整主机访问权限。确认需要恢复该模式后，�
 ## 开发与发布
 
 Windows x64、Node.js 24、npm 10。仓库根目录执行。
+
+图标与启动页资源随仓库分发。调整 `launcher/mark.svg` 或 `build/launcher-art.cjs` 后，执行 `npm run art` 生成多尺寸 ICO 和 WebP。脚本使用本地 Electron 隐藏窗口。
 
 ```powershell
 npm ci

@@ -51,8 +51,11 @@ app.once('browser-window-created', (_event, win) => {
       }
     }
     const capture = async (name) => {
-      await new Promise(resolve => setTimeout(resolve, 150))
-      fs.writeFileSync(path.join(testDir, name + '.png'), (await win.capturePage()).toPNG())
+      await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))')
+      await new Promise(resolve => setTimeout(resolve, 200))
+      const image = await win.capturePage()
+      const width = await evaluate('window.innerWidth')
+      fs.writeFileSync(path.join(testDir, name + '.png'), image.resize({ width, quality: 'best' }).toPNG())
     }
     const select = (name, value) => interact(
       'document.querySelector("[name=' + name + ']").value="' + value + '";' +
@@ -96,6 +99,8 @@ app.once('browser-window-created', (_event, win) => {
       await interact('document.querySelector("[data-page=home]").click()')
       await interact('document.querySelector("#select").click()')
       assert.equal(await evaluate('document.querySelector("#state").dataset.state'), 'ready')
+      assert.equal(await evaluate('document.querySelector(".brand img").naturalWidth'), 256)
+      await evaluate('const heroImage = new Image(); heroImage.src = "orbit.webp"; heroImage.decode()')
       await interact('document.querySelector("nav [data-page=plugins]").click()')
       assert.equal(await evaluate('document.querySelector("#spec").disabled'), true)
       const dir = path.join(process.env.DSH_HOME, 'profiles/desktop')
@@ -103,6 +108,25 @@ app.once('browser-window-created', (_event, win) => {
       fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({
         name: 'dsh-profile-desktop', dependencies: {}, dsh: { profile: { bundles: [] } },
       }))
+      const gotoPage = name => interact('document.querySelector("nav [data-page=' + name + ']").click()')
+      await gotoPage('home')
+      await capture('launch-light')
+      await gotoPage('settings')
+      await select('theme', 'dark')
+      await gotoPage('home')
+      await capture('launch-dark')
+      await evaluate('Object.defineProperty(navigator,"clipboard",{value:{writeText:async text=>{window.testPath=text}}})')
+      await interact('document.querySelector("[data-copy=location]").click()')
+      assert.equal(await evaluate('window.testPath'), client.exe)
+      await gotoPage('settings')
+      await select('language', 'en')
+      win.setSize(790, 570)
+      await gotoPage('home')
+      await capture('launch-compact')
+      assert.ok(await evaluate('document.querySelector("main").scrollWidth <= document.querySelector("main").clientWidth'))
+      win.setSize(1040, 732)
+      await gotoPage('settings')
+      await select('language', 'zh')
       const tag = 'v1.0.0'
       const asset = { name: 'demo-1.0.0.tgz', url: 'https://example.invalid/demo' }
       const entry = { id: 'demo', kind: 'module', name: 'demo', asset: 'demo', ext: 'tgz', title: { zh: '示例', en: 'Demo' } }
@@ -130,6 +154,20 @@ app.once('browser-window-created', (_event, win) => {
       const blockedModule = await evaluate('window.launcher.install("demo1", "1.0.0")')
       assert.equal(blockedModule.error, 'conflict')
       await capture('featured')
+      const samples = path.join(__dirname, '../../dsh-toolkit/featured.json')
+      if (fs.existsSync(samples)) {
+        const actual = require('../featured.js').normalizeCatalog(JSON.parse(fs.readFileSync(samples, 'utf8')))
+        const catalogFile = path.join(testDir, 'featured-cache.json')
+        const previous = fs.readFileSync(catalogFile, 'utf8')
+        const catalog = JSON.parse(previous)
+        catalog.catalogs[tag] = actual
+        catalog.releases[0].assets = actual.map(p => ({ ...asset, name: p.asset + '-1.0.0.' + p.ext }))
+        catalog.sums[tag] = Object.fromEntries(catalog.releases[0].assets.map(a => [a.name, '0'.repeat(64)]))
+        fs.writeFileSync(catalogFile, JSON.stringify(catalog))
+        await setInstalled(actual.find(p => p.kind === 'bundle').name)
+        await capture('toolkit')
+        fs.writeFileSync(catalogFile, previous)
+      }
       win.setSize(1360, 760)
       await setInstalled('demo1')
       assert.equal(await evaluate('document.querySelectorAll(".bundle button").length'), 0)
@@ -148,6 +186,7 @@ app.once('browser-window-created', (_event, win) => {
       fs.writeFileSync(path.join(testDir, 'home.png'), (await win.capturePage()).toPNG())
       await interact('document.querySelector("#start").click()')
       assert.ok(active)
+      await capture('running')
       assert.equal(await evaluate('document.querySelector("#start").disabled'), true)
       const blocked = await evaluate('window.launcher.plugins("add", "demo")')
       assert.equal(blocked.error, 'quitDesktop')

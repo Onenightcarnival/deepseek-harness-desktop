@@ -130,19 +130,12 @@ header button {height:37px;border-radius:10px;font-size:13px;box-shadow:var(--de
 #select {background:#ffffff0b;border-color:#93acda57;backdrop-filter:blur(8px)}
 #select:hover {background:#ffffff1c;border-color:#cbe4ff96}
 #select svg {width:17px}
-#home h3 {margin:26px 0 14px;font-size:16px}
-.shortcuts {display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
-.shortcuts button {padding:17px 20px;justify-content:flex-start;text-align:left;gap:14px;border-radius:var(--radius);box-shadow:var(--depth)}
-.shortcuts svg {width:43px;height:43px;background:var(--soft);color:var(--accent);border-radius:13px;padding:10px}
-.shortcuts button+button svg {color:var(--purple);background:color-mix(in srgb,currentColor 13%,transparent)}
-.shortcuts button::after {content:"";margin-left:auto;width:7px;height:7px;border:solid var(--muted);border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}
-.shortcuts small {font-weight:450;font-size:12px}
-.shortcuts strong {display:block;font-size:16px;font-weight:610;margin-top:2px}
-.group {padding:0 19px}
+.group {padding:0 19px;margin-top:20px}
 .group>div {min-height:56px;padding:9px 0;gap:12px}
 .group>div+div {border-top:1px solid var(--subtle)}
 .group svg {color:var(--muted);width:17px}
 .group span {flex-shrink:0;font-size:13px}
+.group .value {margin-left:auto;margin-right:40px;color:var(--muted)}
 code {
   text-align:right;margin-left:auto;font:12.5px/1.55 var(--mono);white-space:nowrap;
   text-overflow:ellipsis;overflow:hidden;direction:rtl;unicode-bidi:plaintext;
@@ -159,8 +152,6 @@ code {
   .orbit {width:54%;background-position:83% center;mask-image:linear-gradient(90deg,transparent,#000 47%)}
   .actions button {padding-inline:12px;font-size:13px}
   .actions #select svg {display:none}
-  .shortcuts button {padding:14px;gap:10px}
-  .shortcuts strong {font-size:14px}
 }
 label {display:grid;grid-template-columns:155px 1fr;padding:6px;align-items:center;gap:12px}
 form+div,#proxy .row,#proxy+p {margin-top:15px}

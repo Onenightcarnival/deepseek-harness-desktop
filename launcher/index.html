@@ -47,18 +47,15 @@
         </div>
       </div>
     </article>
-    <h3 data-t="setup"></h3>
-    <div class="shortcuts">
-      <button data-page="network">
-        <svg class="line" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
-        <span><small data-t="network"></small><strong id="modeLink"></strong></span>
-      </button>
-      <button data-page="plugins">
-        <svg class="line" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"/></svg>
-        <span><small data-t="plugins"></small><strong id="count"></strong></span>
-      </button>
-    </div>
     <article class="group">
+      <div>
+        <svg class="line" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
+        <span data-t="network"></span><span class="value" id="proxyMode"></span>
+      </div>
+      <div>
+        <svg class="line" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"/></svg>
+        <span data-t="installed"></span><span class="value" id="count"></span>
+      </div>
       <div><svg class="line" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg><span data-t="location"></span><code id="location"></code><button data-copy="location"></button></div>
       <div><svg class="line" viewBox="0 0 24 24"><path d="M3 18V5h7l3 3h8v3M3 19l3-8h16l-3 8H3z"/></svg><span data-t="profile"></span><code id="dir"></code><button data-copy="dir"></button></div>
     </article>

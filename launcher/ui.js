@@ -5,7 +5,6 @@ const copy = {
   refreshAction: ['刷新', 'Refresh'], select: ['选择程序', 'Locate app'],
   github: ['在 GitHub 上查看启动器项目', 'View Launcher on GitHub'],
   copyPath: ['复制路径', 'Copy path'], copied: ['已复制', 'Copied'], copyFailed: ['无法复制路径', 'Could not copy path'],
-  pluginCount: ['已安装 {n} 个插件', '{n} installed'],
   settings: ['设置', 'Settings'], appearance: ['外观', 'Appearance'], language: ['启动器语言', 'Launcher language'],
   theme: ['主题', 'Theme'], auto: ['跟随系统', 'System'], light: ['浅色', 'Light'], dark: ['深色', 'Dark'],
   startup: ['启动与托盘', 'Startup and tray'], openAtLogin: ['开机自动启动', 'Start Launcher at sign-in'],
@@ -20,7 +19,7 @@ const copy = {
   updateError: ['检查失败，请检查网络或代理后重试。', 'Check failed. Verify the network or proxy and try again.'],
   included: ['已包含在全家桶', 'Included in bundle'], blocked: ['与已装子包互斥', 'Standalone modules installed'],
   exclusive: ['全家桶与独立子包二选一。切换前请先移除已装的冲突包。', 'Choose the bundle or standalone modules. Remove conflicting packages before switching.'],
-  setup: ['配置中心', 'Configuration'], location: ['客户端位置', 'Application'], profile: ['插件目录', 'Desktop profile'],
+  location: ['客户端位置', 'Application'], profile: ['插件目录', 'Desktop profile'],
   missing: ['未检测到官方客户端', 'Desktop not found'], ready: ['可以启动', 'Ready'], running: ['运行中', 'Running'],
   unknown: ['进程状态未知', 'Unknown state'], launch: ['启动客户端', 'Launch Desktop'], download: ['下载官方客户端', 'Download Desktop'],
   missingHint: ['安装 Windows 版后刷新，或选择已安装的 DeepSeek Harness.exe。', 'Install Desktop for Windows and refresh, or locate DeepSeek Harness.exe.'],
@@ -125,8 +124,8 @@ function render() {
     button.title = t('copyPath')
     button.setAttribute('aria-label', t('copyPath') + ' · ' + t(button.dataset.copy === 'dir' ? 'profile' : 'location'))
   }
-  $('modeLink').textContent = t(state.proxy.mode)
-  $('count').textContent = state.profile.initialized ? t('pluginCount').replace('{n}', state.profile.plugins.length) : '—'
+  $('proxyMode').textContent = t(state.proxy.mode)
+  $('count').textContent = state.profile.initialized ? state.profile.plugins.length : '—'
   for (const el of [...$('add').elements, $('archive'), $('folder')]) el.disabled = !!guard()
   $('open').disabled = !state.profile.initialized
   $('installed').replaceChildren(...state.profile.plugins.map(p => item(p.name, '', p.version || '—', 'remove', () => {
@@ -273,7 +272,7 @@ async function run(key, args = [], next = page) {
   }
 }
 
-document.querySelectorAll('[data-page]').forEach((el) => { el.onclick = () => run('', [], el.dataset.page) })
+document.querySelectorAll('nav [data-page]').forEach((el) => { el.onclick = () => run('', [], el.dataset.page) })
 $('refresh').onclick = () => run(null)
 for (const button of document.querySelectorAll('[data-copy]')) {
   let reset

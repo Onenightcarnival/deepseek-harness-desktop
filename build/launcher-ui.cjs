@@ -32,8 +32,9 @@ desktop.launch = async (cmd) => {
 }
 dialog.showOpenDialog = async () => ({ filePaths: [client.exe] })
 dialog.showErrorBox = (_title, message) => { console.error(message); app.exit(1) }
-const timeout = setTimeout(() => { console.error('UI timeout'); app.exit(1) }, 30000)
+const timeout = setTimeout(() => { console.error('UI timeout'); app.exit(1) }, 60000)
 app.once('browser-window-created', (_event, win) => {
+  win.webContents.setBackgroundThrottling(false)
   win.webContents.on('console-message', (details) => {
     if (details.level === 'error') console.error(details.message, details.lineNumber)
   })
@@ -110,6 +111,9 @@ app.once('browser-window-created', (_event, win) => {
       }))
       const gotoPage = name => interact('document.querySelector("nav [data-page=' + name + ']").click()')
       await gotoPage('home')
+      assert.equal(await evaluate('document.querySelectorAll("#home h3, #home [data-page]").length'), 0)
+      assert.equal(await evaluate('document.getElementById("count").textContent'), '0')
+      assert.equal(await evaluate('document.getElementById("proxyMode").textContent'), '直连')
       await capture('launch-light')
       await gotoPage('settings')
       await select('theme', 'dark')
@@ -182,6 +186,8 @@ app.once('browser-window-created', (_event, win) => {
       await interact('document.querySelector("#proxy").requestSubmit()')
       assert.ok(!fs.readFileSync(path.join(testDir, 'launcher.json'), 'utf8').includes('fixture-pass'))
       await interact('document.querySelector("nav [data-page=home]").click()')
+      assert.equal(await evaluate('document.getElementById("count").textContent'), '1')
+      assert.equal(await evaluate('document.getElementById("proxyMode").textContent'), '手动 HTTP 代理')
       await new Promise(resolve => setTimeout(resolve, 200))
       fs.writeFileSync(path.join(testDir, 'home.png'), (await win.capturePage()).toPNG())
       await interact('document.querySelector("#start").click()')

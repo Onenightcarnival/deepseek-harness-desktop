@@ -16,6 +16,7 @@ const root = path.resolve(__dirname, '../staging')
 fs.mkdirSync(root, { recursive: true })
 const testDir = fs.mkdtempSync(path.join(root, 'launcher-test-'))
 app.setPath('userData', testDir)
+app.setPath('appData', testDir)
 process.env.DSH_HOME = path.join(testDir, 'home')
 const original = desktop.inspectDesktop
 const exe = process.env.LAUNCHER_TEST_EXE
@@ -131,6 +132,61 @@ app.once('browser-window-created', (_event, win) => {
       win.setSize(1040, 732)
       await gotoPage('settings')
       await select('language', 'zh')
+      assert.equal(await evaluate('document.getElementById("migrationNav").hidden'), true)
+      await interact('document.getElementById("showMigration").click()')
+      await gotoPage('migration')
+      assert.equal(await evaluate('document.querySelectorAll(".migrationRow").length'), 0)
+      const web = path.join(process.env.DSH_HOME, 'profiles/web')
+      fs.mkdirSync(web, { recursive: true })
+      const legacyPatch = '- id: goal\n  config:\n    defaultMaxGoalRounds: 6\n'
+      fs.writeFileSync(path.join(web, 'cordis.patch.yml'), legacyPatch)
+      fs.writeFileSync(path.join(web, 'package.json'), JSON.stringify({
+        dependencies: { '@linxin666/dsh-ssh': '0.4.26', 'dsh-better-sidebar': '0.35.1' },
+      }))
+      const storages = path.join(process.env.DSH_HOME, 'storages')
+      const session = path.join(process.env.DSH_HOME, 'sessions/demo/session-demo')
+      fs.mkdirSync(storages, { recursive: true })
+      fs.mkdirSync(session, { recursive: true })
+      fs.writeFileSync(path.join(storages, 'workspace.json'), JSON.stringify({
+        tables: { workspaces: { demo: { sessionIds: ['session-demo'] } } },
+      }))
+      const events = [
+        { type: 'session', version: 4, id: 'session-demo' },
+        { type: 'permission/preset', seq: 0, data: { preset: 'auto' } },
+      ]
+      const compressed = require('node:zlib').zstdCompressSync(Buffer.from(events.map(e => JSON.stringify(e)).join('\n')))
+      fs.writeFileSync(path.join(session, 'session.v4.jsonl.zstd'), compressed)
+      const patch = path.join(dir, 'cordis.patch.yml')
+      const originalPatch = '- id: goal\n  config:\n    defaultMaxGoalRounds: 3\n'
+      fs.writeFileSync(patch, originalPatch)
+      await gotoPage('migration')
+      assert.match(await evaluate('document.querySelector(".sessionCheck").innerText'), /Auto Review/)
+      await interact('document.querySelector(".migrationGroup .migrationRow:last-child input").click()')
+      await interact('document.querySelector(".migrationActions .primary").click()')
+      assert.equal(await evaluate('document.querySelectorAll("dialog input").length'), 2)
+      await interact('document.querySelector("dialog button").click()')
+      await interact('document.querySelector(".migrationGroup .migrationRow:last-child input").click()')
+      await interact('document.querySelector(".migrationGroup:last-of-type .migrationRow input").click()')
+      await capture('migration')
+      await interact('document.querySelector(".migrationActions .primary").click()')
+      assert.ok(await evaluate('document.querySelector("dialog .primary").disabled'))
+      await interact('document.querySelector("dialog input").click()')
+      await capture('migration-preview')
+      await interact('document.querySelector("dialog .primary").click()')
+      assert.match(fs.readFileSync(patch, 'utf8'), /defaultMaxGoalRounds: 6/)
+      assert.equal(fs.readFileSync(path.join(web, 'cordis.patch.yml'), 'utf8'), legacyPatch)
+      assert.ok(!await evaluate('document.getElementById("migrationNav").classList.contains("attention")'))
+      await interact('document.querySelector(".migrationBackup button").click()')
+      await interact('document.querySelector("dialog .primary").click()')
+      assert.equal(fs.readFileSync(patch, 'utf8'), originalPatch)
+      await gotoPage('settings')
+      await select('language', 'en')
+      await select('theme', 'light')
+      await gotoPage('migration')
+      await capture('migration-light')
+      await gotoPage('settings')
+      await select('language', 'zh')
+      await select('theme', 'dark')
       const tag = 'v1.0.0'
       const asset = { name: 'demo-1.0.0.tgz', url: 'https://example.invalid/demo' }
       const entry = { id: 'demo', kind: 'module', name: 'demo', asset: 'demo', ext: 'tgz', title: { zh: '示例', en: 'Demo' } }

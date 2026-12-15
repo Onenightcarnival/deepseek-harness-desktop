@@ -1,6 +1,7 @@
 'use strict'
 
 const copy = {
+  ...window.migrationView.copy,
   home: ['启动', 'Launch'], featured: ['精选插件', 'Featured'], plugins: ['插件管理', 'Plugins'], network: ['网络代理', 'Network'],
   refreshAction: ['刷新', 'Refresh'], select: ['选择程序', 'Locate app'],
   github: ['在 GitHub 上查看启动器项目', 'View Launcher on GitHub'],
@@ -92,6 +93,9 @@ function item(title, info, version, action, click, disabled) {
 }
 
 function render() {
+  $('migrationNav').hidden = !state.migrationVisible
+  $('migrationNav').classList.toggle('attention', state.migrationAlert)
+  $('showMigration').checked = state.migrationVisible
   document.documentElement.lang = state.zh ? 'zh-CN' : 'en'
   document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = t(el.dataset.t) })
   document.querySelectorAll('nav button').forEach(el => el.classList.toggle('active', el.dataset.page === page))
@@ -249,7 +253,9 @@ async function run(key, args = [], next = page) {
   const request = ++revision
   pending = true
   document.body.inert = true
-  message(t('busy'))
+  if (next === 'migration') document.querySelector('main').scrollTop = 0
+  const progress = { migrationApply: 'migrating', migrationRestore: 'restoring' }
+  message(t(progress[key] || 'busy'))
   try {
     const result = key ? await call(key, ...args) : null
     if (key === 'plugins') $('spec').value = ''
@@ -258,14 +264,27 @@ async function run(key, args = [], next = page) {
     state = await call('status')
     render()
     const note = { start: state.state === 'running' ? null : 'started', saveProxy: 'saved', install: 'done', plugins: 'done' }[key]
-    message(result?.canceled ? '' : typeof result === 'string' && result || (note && t(note)))
+    if (page === 'migration') {
+      $('migration').replaceChildren()
+      message(t('scanning'))
+      const scan = await call('migrationScan')
+      window.migrationView.render({ scan, state, guard: guard(), t, run, result, key })
+      message('')
+    } else message(result?.canceled ? '' : typeof result === 'string' && result || (note && t(note)))
     if (page === 'featured') {
       loadCatalog(key === null, request).catch((err) => {
         if (revision === request) { $('match').textContent = t('noEntries'); message(t(err.message), true) }
       })
     }
   } catch (err) {
-    message(t(err.message), true)
+    if (page === 'migration') {
+      $('migration').replaceChildren()
+      const retry = document.createElement('button')
+      retry.textContent = t('retryScan')
+      retry.onclick = () => run(null)
+      $('migration').append(retry)
+      message(Object.hasOwn(copy, err.message) ? t(err.message) : t('migrationFailed'), true)
+    } else message(t(err.message), true)
   } finally {
     document.body.inert = false
     pending = false
@@ -293,6 +312,7 @@ $('github').onclick = () => call('github').catch(err => message(err.message, tru
 $('start').onclick = () => run(state.exe ? 'start' : 'official')
 for (const name of ['select', 'releases']) $(name).onclick = () => run(name)
 $('general').onchange = event => changeGeneral(event.target)
+$('showMigration').onchange = event => run('showMigration', [event.target.checked])
 $('check').onclick = checkUpdates
 $('openUpdate').onclick = () => run('openUpdate')
 $('open').onclick = () => run('profile')

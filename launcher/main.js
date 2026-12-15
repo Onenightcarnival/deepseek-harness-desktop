@@ -1,6 +1,6 @@
 'use strict'
 
-const { app, BrowserWindow, Menu, Tray, dialog, ipcMain, shell, net, nativeTheme, powerSaveBlocker } = require('electron')
+const { app, BrowserWindow, Menu, Tray, dialog, ipcMain, shell, net, nativeTheme, powerSaveBlocker, safeStorage } = require('electron')
 const fs = require('node:fs')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
@@ -10,6 +10,7 @@ const { featuredCatalog, downloadFeaturedAsset } = require('./catalog.js')
 const { installPlan } = require('../featured.js')
 const { preferences, chinese } = require('./preferences.js')
 const { checkUpdate, projectUrl, releaseRoot } = require('./updates.js')
+const { migration, legacyPresent } = require('./migration.js')
 const version = require('../package.json').version
 
 const page = path.join(__dirname, 'index.html')
@@ -26,6 +27,7 @@ let general = preferences()
 let launched = false
 let wakeId
 let updateVersion
+let assistant, legacy
 const tr = (cn, en) => zh ? cn : en
 
 /** 写入成功后切换内存设置。 */
@@ -43,9 +45,12 @@ async function status() {
     try { state = await desktop.running(desktopApp) ? 'running' : 'ready' } catch { state = 'unknown' }
   }
   if (state === 'ready') managed = false
+  const detected = legacyPresent(home, legacy)
   return {
     state, exe: desktopApp?.exe, version: desktopApp?.version, profile: desktop.profileInfo(home),
     proxy: proxyConfig, managed, zh, launcher: version, general,
+    migrationVisible: settings.migrationVisible ?? detected,
+    migrationAlert: detected && !settings.migrationDone,
   }
 }
 
@@ -208,8 +213,47 @@ async function updates() {
   return result
 }
 
+/** 仅应用备份中列出的启动器设置。代理密码始终以 Windows 加密形式落盘。 */
+async function importSettings(changes) {
+  if (changes.general) saveGeneral(changes.general)
+  if (changes.proxy !== undefined) {
+    const next = proxy.normalize(proxy.decode(changes.proxy))
+    await proxy.configure(next.mode, forwarder.port)
+    save({ proxy: changes.proxy })
+    proxyConfig = next
+  }
+  save({ migrationDone: changes.migrationDone })
+}
+
+function migrationAssistant() {
+  return migration({
+    home, legacy, userData: app.getPath('userData'),
+    get version() { return desktopApp?.version },
+    getSettings: () => ({ general, proxy: settings.proxy ?? null, migrationDone: !!settings.migrationDone }),
+    setSettings: importSettings, normalizeProxy: proxy.normalize, encodeProxy: proxy.encode,
+    decodeProxy: raw => proxy.normalize(proxy.decode(raw)),
+    seal: text => safeStorage.encryptString(text),
+    unseal: bytes => safeStorage.decryptString(bytes),
+    guard: writable,
+    remove: name => changePlugin(['remove', name]),
+    async add(plugin) {
+      if (plugin.featured) {
+        const data = await catalog(false)
+        const row = data.packages.find(p => p.name === plugin.name && p.kind !== 'file')
+        if (!row?.asset?.sha256 || !data.compatible) throw new Error('noMatch')
+        return install(row.id, data.compatible.version)
+      }
+      return changePlugin(desktop.pluginArgs('add', plugin.name + '@' + plugin.version))
+    },
+  })
+}
+
 const actions = {
   saveGeneral, updates,
+  showMigration: visible => save({ migrationVisible: visible === true }),
+  migrationScan: () => assistant.scan(),
+  migrationApply: request => assistant.apply(request),
+  migrationRestore: (id, autoConfirmed) => assistant.restore(id, autoConfirmed),
   openUpdate: () => {
     if (updateVersion) return shell.openExternal(releaseRoot + updateVersion)
   },
@@ -263,6 +307,8 @@ function exit() {
 async function boot() {
   settingsFile = path.join(app.getPath('userData'), 'launcher.json')
   home = desktop.desktopHome(app.getPath('home'))
+  legacy = path.join(app.getPath('appData'), 'DeepSeek Harness')
+  assistant = migrationAssistant()
   if (fs.existsSync(settingsFile)) settings = JSON.parse(fs.readFileSync(settingsFile, 'utf8'))
   applyPreferences(preferences({ ...settings.general, openAtLogin: app.getLoginItemSettings().openAtLogin }))
   proxyConfig = proxy.normalize(proxy.decode(settings.proxy))

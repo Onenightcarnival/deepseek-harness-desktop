@@ -37,6 +37,10 @@ launcher 分支提供 DeepSeek Harness 官方桌面客户端的 Windows x64 启�
 | `launcher/proxy.js` | 系统代理、凭据加密、转发器和 Chromium 会话 |
 | `launcher/preferences.js` | 语言、主题与启动设置归一化，托盘依赖约束 |
 | `launcher/updates.js` | 启动器 Release 过滤、Windows 安装包匹配和语义版本比较 |
+| `launcher/migration.js` | 旧版检测、脱敏候选项、扫描快照校验与迁移选择 |
+| `launcher/migration-patch.js`、`launcher/migration-sessions.js` | YAML 结构合并、工作区会话完整性与 Auto Review 检查 |
+| `launcher/migration-store.js` | Windows 用户加密备份、写入、回退与恢复前差异检查 |
+| `launcher/migration-ui.js`、`launcher/migration.css` | 旧版迁移页签、逐项选择、确认与恢复 |
 | `launcher/preload.js` | 配置窗口 IPC 白名单 |
 | `launcher/index.html`、`launcher/ui.js`、`launcher/style.css` | 启动、精选、插件与代理界面，中英文文案 |
 | `launcher/catalog-icons.js` | 精选插件线性图标与包类型回退 |
@@ -47,7 +51,9 @@ launcher 分支提供 DeepSeek Harness 官方桌面客户端的 Windows x64 启�
 - 主进程使用 CommonJS。打包入口和静态文件由 `package.json` 的 `main` 和 `build.files` 声明。
 - 窗口、托盘、安装器和卸载器使用同一多尺寸 ICO。图形资源更新后执行 `npm run art`、`npm test` 和 `npm run test:ui`。
 - 客户端安装结构以官方 Desktop 的 `resources/runtime/cli/bin/dsh.cmd` 和 `resources/app.asar` 为准。CLI 使用等价的进程参数，插件来源作为独立参数传入。
-- 仅使用官方 CLI 写入 `profiles/desktop`。写入前复核运行状态、安装版本和初始化状态。旧壳 `profiles/web` 保持独立。
+- 插件及激活清单仅通过官方 CLI 变更。迁移助手可写入已选的 `cordis.patch.yml` 和 `dsh-toolkit.json` 配置。写入前复核运行状态、安装版本和初始化状态。旧壳 `profiles/web` 和会话文件保持只读。
+- 迁移 IPC 只接收扫描标识、候选编号、备份编号和确认状态。主进程复算候选项，备份后写入。Auto Review 需独立确认。迁移测试使用隔离的 home、appData 和 userData。
+- `build/migration.test.cjs` 由 `npm test` 运行，覆盖扫描、脱敏、权限、互斥、失败回退、中断恢复与后续编辑保护。界面测试覆盖中英文迁移预览、加密备份与恢复。
 - 精选下载需命中精确版本和 SHA-256。全家桶与独立包切换保留手动移除步骤。
 - 代理密码仅由主进程加密落盘。子进程使用回环端口。配置页只加载本地文件，IPC 限于窗口主 frame。
 - `npm test` 运行设置、更新、目录、打包文件、命令参数和转发器测试。`npm run test:ui` 使用隔离目录检查语言、主题、窗口、精选卡片、互斥、代理与托盘，登录项和更新响应使用模拟。构建命令见 [README](README.md)。

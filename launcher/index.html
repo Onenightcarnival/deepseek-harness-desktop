@@ -6,7 +6,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DSH Launcher</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="migration.css">
 <script defer src="catalog-icons.js"></script>
+<script defer src="migration-ui.js"></script>
 <script defer src="ui.js"></script>
 </head>
 <body>
@@ -18,6 +20,7 @@
     <button data-page="plugins"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 17h7m-3.5-3.5v7"/></svg><span data-t="plugins"></span></button>
     <button data-page="network"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4" ry="9.5"/><path d="M3 12h18"/></svg><span data-t="network"></span></button>
     <button data-page="settings"><svg viewBox="0 0 24 24"><path d="M4 6h7m4 0h5M4 12h3m4 0h9M4 18h9m4 0h3"/><circle cx="13" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="15" cy="18" r="2"/></svg><span data-t="settings"></span></button>
+    <button data-page="migration" id="migrationNav" hidden><svg viewBox="0 0 24 24"><path d="M3 7h17l-4-4m5 14H4l4 4"/></svg><span data-t="migration"></span></button>
   </nav>
   <footer><small id="build"></small></footer>
 </aside>
@@ -94,12 +97,15 @@
       </article>
       <p data-t="trayHelp"></p>
     </form>
+    <article class="options"><label><span data-t="showMigration"></span><input type="checkbox" role="switch" id="showMigration"></label></article>
     <h3 data-t="launcherUpdates"></h3>
     <article id="updateBox">
       <div class="row"><strong id="currentVersion" class="grow"></strong><button id="check" data-t="check"></button></div>
       <div class="row" id="updateResult" hidden><span class="grow" id="updateMessage" role="status"></span><button class="primary" id="openUpdate" data-t="openUpdate" hidden></button></div>
     </article>
   </section>
+  <section id="migration" hidden></section>
+  <dialog id="migrationConfirm"></dialog>
   <section id="network" hidden>
     <p data-t="networkHint"></p>
     <form id="proxy">

@@ -78,8 +78,8 @@ nav button.active::before {
   content:"";position:absolute;left:-1px;top:12px;bottom:12px;width:3px;border-radius:8px;
   background:var(--accent);box-shadow:0 0 10px color-mix(in srgb,var(--accent) 52%,transparent);
 }
-nav button:last-child {margin-top:21px}
-nav button:last-child::after {content:"";position:absolute;top:-12px;left:8px;right:8px;height:1px;background:var(--subtle)}
+nav [data-page="settings"] {margin-top:21px}
+nav [data-page="settings"]::after {content:"";position:absolute;top:-12px;left:8px;right:8px;height:1px;background:var(--subtle)}
 footer {margin-top:auto;padding:16px 0 0 14px}
 footer small {font:12px var(--mono);letter-spacing:.3px;white-space:nowrap}
 main {min-height:0;overflow:auto;padding:26px clamp(24px,3.4vw,58px) 32px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}

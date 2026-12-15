@@ -12,6 +12,10 @@ const copy = {
   desktopControls: ['官方客户端', 'Official Desktop'],
   accountMenu: ['显示「登录」和「意见反馈」菜单', 'Show the Sign in and Feedback menu'],
   sessionLog: ['使用官方模型 API 时上传 Session Log', 'Upload Session Log when using the official model API'],
+  nativeUpdates: ['官方客户端内置更新与渠道选择', 'Built-in Desktop updates and channel selection'],
+  nativeUpdateHint: ['关闭时，启动器将官方 app-update.yml 改名保留，隐藏「版本与更新」。可在「客户端管理」中手动检查更新。强制更新策略仍生效。', 'When off, Launcher renames and keeps app-update.yml and hides Version & Updates. Check updates in Manage Desktop. Mandatory policies still apply.'],
+  updateConflict: ['官方更新源或本地扩展与预期不符。请检查安装目录和 desktop 配置。', 'Unexpected update source or local extension. Check the installation and desktop profile.'],
+  updatePolicyFailed: ['无法切换内置更新。请检查安装目录与 desktop 配置的写入权限。', 'Cannot change built-in updates. Check write access to the installation and desktop profile.'],
   desktopHint: ['下次启动客户端时生效。隐藏账号菜单会同时隐藏账号通知和退出登录入口，保留「设置」。', 'Applies at the next launch. Hiding the account menu also hides account notifications and Sign out. Settings stays available.'],
   desktopBusy: ['请从系统托盘退出官方客户端，再刷新并修改。', 'Quit Desktop from the system tray, then refresh to make changes.'],
   settingsChanged: ['官方配置已变化，请刷新后重试。', 'Desktop settings changed. Refresh and try again.'],
@@ -122,6 +126,8 @@ function render() {
   const blocked = guard()
   const hint = blocked === 'quitDesktop' ? 'desktopBusy' : blocked
   const locked = controls.accountMenu === null || controls.sessionLog === null
+  $('nativeUpdates').checked = controls.nativeUpdates
+  $('nativeUpdates').disabled = ['running', 'unknown'].includes(state.state)
   for (const id of ['accountMenu', 'sessionLog']) {
     const field = $(id)
     field.indeterminate = controls[id] === null
@@ -354,7 +360,7 @@ $('github').onclick = () => call('github').catch(err => message(err.message, tru
 window.setupView.bind({ $, t, run, call, message })
 for (const name of ['select', 'releases']) $(name).onclick = () => run(name)
 $('general').onchange = event => changeGeneral(event.target)
-for (const key of ['accountMenu', 'sessionLog']) {
+for (const key of ['accountMenu', 'sessionLog', 'nativeUpdates']) {
   $(key).onchange = event => run('saveDesktopSetting', [key, event.target.checked, state.controls.revision])
 }
 $('showMigration').onchange = event => run('showMigration', [event.target.checked])

@@ -89,7 +89,8 @@ window.setupView = (() => {
       if (action === 'cancel') compatibility = null
     } catch (err) {
       if (action === 'install' || action === 'focus') await run('', [], 'home')
-      message(t(Object.hasOwn(copy, err.message) || ['busy', 'refresh', 'envPending', 'defaultsFailed'].includes(err.message)
+      const known = ['busy', 'refresh', 'envPending', 'defaultsFailed', 'updateConflict', 'updatePolicyFailed', 'settingsChanged']
+      message(t(Object.hasOwn(copy, err.message) || known.includes(err.message)
         ? err.message : 'installerFailed'), true)
     } finally {
       if (action === 'install') document.body.inert = false

@@ -12,6 +12,53 @@ const { preferences, chinese } = require('../launcher/preferences.js')
 const { latestVersion, checkUpdate } = require('../launcher/updates.js')
 const { desktopSettings, setDesktopSetting, applyDesktopDefaults } = require('../launcher/desktop-settings.js')
 const yaml = require('yaml')
+const { configureUpdates } = require('../launcher/update-policy.js')
+
+test('内置更新默认停用，版本源与界面恢复不影响其他配置', (t) => {
+  const write = fixture(t)
+  const home = path.dirname(write('anchor'))
+  const client = { exe: write('client/DeepSeek Harness.exe'), version: '0.3.0-rc.2' }
+  const text = 'provider: generic\nurl: https://download.deepseek.com/dsh-desk/feeds/win-x64/\nchannel: stable\n'
+  const source = write('client/resources/app-update.yml', text)
+  const patch = write('profiles/desktop/cordis.patch.yml', '# keep\n- insert:\n    - id: original\n      name: example\n')
+  const saved = source + '.launcher-disabled-' + client.version
+  const read = () => fs.readFileSync(patch, 'utf8')
+  configureUpdates(home, client, false)
+  assert.equal(fs.readFileSync(saved, 'utf8'), text)
+  assert.ok(!fs.existsSync(source))
+  const first = read()
+  assert.match(first, /# keep/)
+  assert.equal(yaml.parse(first)[1].insert[0].id, 'dsh-launcher-update-settings')
+  configureUpdates(home, client, false)
+  assert.equal(read(), first)
+  fs.writeFileSync(source, text)
+  configureUpdates(home, client, false)
+  assert.ok(!fs.existsSync(source))
+  configureUpdates(home, client, true)
+  assert.deepEqual(yaml.parse(read()), [{ insert: [{ id: 'original', name: 'example' }] }])
+  assert.equal(fs.readFileSync(source, 'utf8'), text)
+  assert.ok(!fs.existsSync(saved))
+})
+
+test('更新策略不替换未知来源、冲突备份或用户同名配置', (t) => {
+  const write = fixture(t)
+  const home = path.dirname(write('anchor'))
+  const client = { exe: write('client/DeepSeek Harness.exe'), version: '0.3.0-rc.2' }
+  const source = write('client/resources/app-update.yml', 'url: https://example.org/')
+  const patch = write('profiles/desktop/cordis.patch.yml', '[]')
+  const change = () => configureUpdates(home, client, false)
+  assert.throws(change, /updateConflict/)
+  assert.equal(fs.readFileSync(patch, 'utf8'), '[]')
+  const official = 'provider: generic\nurl: https://download.deepseek.com/dsh-desk/feeds/win-x64/'
+  fs.writeFileSync(source, official)
+  const saved = write('client/resources/app-update.yml.launcher-disabled-0.3.0-rc.2', 'other')
+  assert.throws(change, /updateConflict/)
+  assert.equal(fs.readFileSync(saved, 'utf8'), 'other')
+  fs.unlinkSync(saved)
+  fs.writeFileSync(patch, '- insert: [{ id: dsh-launcher-update-settings, name: user-entry }]')
+  assert.throws(change, /updateConflict/)
+  assert.equal(fs.readFileSync(source, 'utf8'), official)
+})
 
 test('官方客户端菜单与日志独立，保留账号配置、注释和已有通知策略', (t) => {
   const write = fixture(t)

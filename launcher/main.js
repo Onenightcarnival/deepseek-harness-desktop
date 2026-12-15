@@ -14,6 +14,7 @@ const { migration, legacyPresent } = require('./migration.js')
 const { localInstallSpec } = require('./migration-local.js')
 const { environment, workspace } = require('../profile-environment.js')
 const { desktopSettings, setDesktopSetting, applyDesktopDefaults } = require('./desktop-settings.js')
+const { configureUpdates } = require('./update-policy.js')
 const setup = require('./installer.js')
 const semver = require('semver')
 const version = require('../package.json').version
@@ -54,7 +55,7 @@ async function status() {
   return {
     state, exe: desktopApp?.exe, version: desktopApp?.version, profile: desktop.profileInfo(home),
     proxy: proxyConfig, managed, zh, launcher: version, general,
-    controls: desktopSettings(home),
+    controls: { ...desktopSettings(home), nativeUpdates: settings.nativeUpdates === true },
     setup: installer.snapshot(),
     migrationVisible: settings.migrationVisible ?? detected,
     migrationAlert: detected && !settings.migrationDone,
@@ -98,6 +99,7 @@ async function start() {
   const client = current()
   if (await desktop.running(client)) throw new Error('alreadyRunning')
   applyDesktopDefaults(home)
+  configureUpdates(home, client, settings.nativeUpdates === true)
   await desktop.launch(desktop.command(client, home, proxyConfig, forwarder.port), () => {
     launched = false
     managed = false
@@ -138,6 +140,7 @@ async function setupAction(action) {
       desktopApp = installed || desktop.inspectDesktop(settings.exe)
       if (!desktopApp || semver.lt(desktopApp.version, installer.snapshot().version)) throw new Error('installMissing')
       save({ exe: desktopApp.exe })
+      if (!await desktop.running(desktopApp)) configureUpdates(home, desktopApp, settings.nativeUpdates === true)
     })
     return
   }
@@ -377,6 +380,18 @@ async function environmentApply(request) {
 
 /** 重新启用日志上传需要单独确认。提交前复核客户端状态和配置版本。 */
 async function saveDesktopSetting(key, enabled, revision) {
+  if (key === 'nativeUpdates') {
+    if (typeof enabled !== 'boolean') throw new Error('settingsLocked')
+    if (desktopApp) {
+      const client = current()
+      if (await desktop.running(client)) throw new Error('quitDesktop')
+      if (profileEnv.pending()) throw new Error('envPending')
+      if (desktopSettings(home).revision !== revision) throw new Error('settingsChanged')
+      configureUpdates(home, current(), enabled)
+    }
+    save({ nativeUpdates: enabled })
+    return
+  }
   await writable()
   if (key === 'sessionLog' && enabled === true) {
     const choice = await dialog.showMessageBox(win, {

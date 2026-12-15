@@ -35,6 +35,7 @@ launcher 分支提供 DeepSeek Harness 官方桌面客户端的 Windows x64 启�
 | `launcher/desktop.js` | Windows 安装位置、官方版本与进程检测、desktop profile、启动参数和官方 CLI |
 | `launcher/installer.js`、`launcher/installer-ui.js` | 官方稳定版清单、下载与续传、签名及摘要校验、交互式安装器和启动页管理 |
 | `launcher/desktop-settings.js` | 官方账号界面、通知和会话日志上传选项，检测共享覆盖与配置版本 |
+| `launcher/update-policy.js` | 普通更新源的停用与恢复、desktop 本地设置分组扩展 |
 | `build/launcher-installer.nsh` | Windows 卸载注册项的发布者和按版本分隔的图标路径 |
 | `profile-environment.js`、`launcher/environment-ui.js` | 工作区校验、构建策略、配置及依赖备份、恢复与插件环境页面 |
 | `launcher/catalog.js` | GitHub 目录、版本匹配、缓存、下载与校验 |
@@ -57,9 +58,10 @@ launcher 分支提供 DeepSeek Harness 官方桌面客户端的 Windows x64 启�
 - 窗口、托盘、安装器和卸载器使用同一多尺寸 ICO。图形资源更新后执行 `npm run art`、`npm test` 和 `npm run test:ui`。
 - 客户端安装结构以官方 Desktop 的 `resources/runtime/cli/bin/dsh.cmd` 和 `resources/app.asar` 为准。CLI 使用等价的进程参数，插件来源作为独立参数传入。
 - 外部 ASAR 通过原生文件系统短时读取，释放文件句柄后再运行官方安装器。安装器来源限 Windows x64 官方清单或本地对话框选择的 EXE。主进程处理缓存、校验和安装，渲染进程只提交动作名。安装前应用隐私缺省值，退出后核对实际版本。
+- 客户端内置更新默认关闭。仅对已识别的官方 Windows 常规更新源做同目录改名，保留不同版本的备份和原有强制策略。界面扩展使用 desktop 覆盖层的独立文件 URL 条目。测试仅写临时客户端目录。
 - `build/installer.test.cjs` 由 `npm test` 执行，覆盖清单、签名策略、断点、取消、降级保护、缓存篡改和安装目录原位替换。界面测试模拟下载与安装，不修改真实安装。
 - 插件及激活清单仅通过官方 CLI 变更。迁移助手可写入已选的 `cordis.patch.yml` 和 `dsh-toolkit.json` 配置。写入前复核运行状态、安装版本和初始化状态。旧壳 `profiles/web` 和会话文件保持只读。
-- 官方客户端设置只写入 desktop 配置的 `ui-settings-account.disabled`、`ui-account-notifications.disabled` 和 `session-log-deepseek.config.enabled`。启动前一次性补齐缺省值，默认关闭账号菜单及日志上传，保留显式选择。配置文件只在主进程解析，上传重新开启前由主进程确认。
+- 账号和日志设置只写入 desktop 配置的 `ui-settings-account.disabled`、`ui-account-notifications.disabled` 和 `session-log-deepseek.config.enabled`。启动前一次性补齐缺省值，默认关闭账号菜单及日志上传，保留显式选择。配置文件只在主进程解析，上传重新开启前由主进程确认。
 - 插件环境页维护 desktop 的 `pnpm-workspace.yaml`。开关、编辑和恢复启用全部构建前须经主进程确认。重装走官方 CLI，跳过脚本。desktop 的维护目录、事务标记与旧 web 环境独立。
 - `build/test-profile-environment.cjs` 由 `npm test` 运行，覆盖工作区变更、备份兼容和中断恢复。设置 `DSHDESKTOP_TEST_RUNTIME` 指向含 `tools/node_modules/pnpm/bin/pnpm.cjs` 的旧版运行时后增加离线安装测试。
 - 迁移 IPC 只接收扫描标识、候选编号、备份编号和确认状态。主进程复算候选项，备份后写入。Auto Review 需独立确认。迁移测试使用隔离的 home、appData 和 userData。

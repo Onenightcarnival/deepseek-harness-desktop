@@ -190,7 +190,7 @@ form+div,#proxy .row,#proxy+p {margin-top:15px}
 .card .tag {color:var(--good);font-size:12px;font-weight:550}
 #exclusive {color:var(--accent);margin-top:-6px}
 #settings>h3:first-child {margin-top:0}
-#desktopHint {margin:10px 3px}
+#desktopHint,#nativeUpdateHint {margin:9px 3px}
 .options {padding:0 19px}
 .options label {justify-content:space-between;min-height:46px;gap:15px;padding:8px 0}
 .options label+label {border-top:1px solid var(--subtle)}

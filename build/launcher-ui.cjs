@@ -21,8 +21,15 @@ app.setPath('appData', testDir)
 process.env.DSH_HOME = path.join(testDir, 'home')
 const original = desktop.inspectDesktop
 const exe = process.env.LAUNCHER_TEST_EXE
-const client = exe ? original(exe) : { exe: 'C:\\Demo\\DeepSeek Harness.exe', version: '0.3.0-rc.2' }
-assert.ok(client, 'Missing official Desktop CLI')
+const inspected = exe ? original(exe) : { version: '0.3.0-rc.2' }
+assert.ok(inspected, 'Missing official Desktop CLI')
+const client = { ...inspected, exe: path.join(testDir, 'fixture', 'DeepSeek Harness.exe') }
+const resources = path.join(testDir, 'fixture/resources')
+const feed = path.join(resources, 'app-update.yml')
+const feedText = 'provider: generic\nurl: https://download.deepseek.com/dsh-desk/feeds/win-x64/\nchannel: stable\n'
+fs.mkdirSync(resources, { recursive: true })
+fs.writeFileSync(feed, feedText)
+if (exe) fs.copyFileSync(path.join(path.dirname(exe), 'resources/runtime/versions.json'), path.join(resources, 'versions.json'))
 let installed = false
 desktop.detectDesktop = async () => installed ? client : null
 desktop.inspectDesktop = file => file === client.exe ? client : null
@@ -63,6 +70,8 @@ desktop.launch = async (cmd) => {
   assert.equal(rows.find(row => row.id === 'ui-settings-account').disabled, true)
   assert.equal(rows.find(row => row.id === 'ui-account-notifications').disabled, true)
   assert.equal(rows.find(row => row.id === 'session-log-deepseek').config.enabled, false)
+  assert.ok(rows.some(row => row.insert?.some(child => child.id === 'dsh-launcher-update-settings')))
+  assert.ok(!fs.existsSync(feed))
   active = true
 }
 dialog.showOpenDialog = async () => ({ filePaths: [client.exe] })
@@ -128,6 +137,7 @@ app.once('browser-window-created', (_event, win) => {
       await interact('document.getElementById("start").click()')
       await waitFor('document.getElementById("state").dataset.state === "ready"')
       assert.equal(installed, true)
+      assert.ok(!fs.existsSync(feed))
       await interact('document.getElementById("manageDesktop").click()')
       await interact('document.querySelector("[data-setup=check]").click()')
       await waitFor('document.getElementById("transfer").dataset.phase === "available"')
@@ -210,6 +220,15 @@ app.once('browser-window-created', (_event, win) => {
       const switched = name => evaluate('document.getElementById("' + name + '").checked')
       assert.equal(await switched('accountMenu'), false)
       assert.equal(await switched('sessionLog'), false)
+      assert.equal(await switched('nativeUpdates'), false)
+      await setClient('nativeUpdates')
+      assert.equal(await switched('nativeUpdates'), true)
+      await setClient('nativeUpdates')
+      assert.ok(!fs.existsSync(feed))
+      await setClient('nativeUpdates')
+      assert.equal(fs.readFileSync(feed, 'utf8'), feedText)
+      await setClient('nativeUpdates')
+      assert.equal(await switched('nativeUpdates'), false)
       approveBuilds = false
       await setClient('sessionLog')
       assert.equal(confirmations, 3)
@@ -396,6 +415,7 @@ app.once('browser-window-created', (_event, win) => {
       await gotoPage('settings')
       assert.equal(await evaluate('document.getElementById("accountMenu").disabled'), true)
       assert.equal(await evaluate('document.getElementById("sessionLog").disabled'), true)
+      assert.equal(await evaluate('document.getElementById("nativeUpdates").disabled'), true)
       const denied = await evaluate('window.launcher.saveDesktopSetting("accountMenu",false,"")')
       assert.equal(denied.error, 'quitDesktop')
       await gotoPage('environment')

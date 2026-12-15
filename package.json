@@ -1,7 +1,7 @@
 {
   "name": "deepseek-harness-desktop-launcher",
   "productName": "DSH Launcher",
-  "version": "0.4.0-beta.7",
+  "version": "0.4.0-beta.8",
   "description": "Windows launcher and plugin manager for DeepSeek Harness Desktop",
   "main": "launcher/main.js",
   "license": "MIT",

@@ -175,7 +175,8 @@ form+div,#proxy .row,#proxy+p {margin-top:15px}
 .card button {padding:5px 10px;font-size:13px}
 .card .tag {color:var(--good);font-size:12px;font-weight:550}
 #exclusive {color:var(--accent);margin-top:-6px}
-#settings h3:first-child {margin-top:0}
+#settings>h3:first-child {margin-top:0}
+#desktopHint {margin:10px 3px}
 .options {padding:0 19px}
 .options label {justify-content:space-between;min-height:46px;gap:15px;padding:8px 0}
 .options label+label {border-top:1px solid var(--subtle)}
@@ -185,6 +186,7 @@ form+div,#proxy .row,#proxy+p {margin-top:15px}
 .options input::before {content:"";display:block;width:16px;height:16px;border-radius:50%;background:white;transition:transform .16s}
 .options input:checked {background:linear-gradient(100deg,#1981ec,#7057f9)}
 .options input:checked::before {transform:translateX(16px)}
+.options input:indeterminate::before {height:2px;margin:7px auto;width:12px}
 .options input:disabled {cursor:default}
 #general p {margin:10px 3px}
 #updateBox {padding:14px 19px}

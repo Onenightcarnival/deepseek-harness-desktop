@@ -12,6 +12,7 @@ const { preferences, chinese } = require('./preferences.js')
 const { checkUpdate, projectUrl, releaseRoot } = require('./updates.js')
 const { migration, legacyPresent } = require('./migration.js')
 const { environment, workspace } = require('../profile-environment.js')
+const { desktopSettings, setDesktopSetting } = require('./desktop-settings.js')
 const version = require('../package.json').version
 
 const page = path.join(__dirname, 'index.html')
@@ -50,6 +51,7 @@ async function status() {
   return {
     state, exe: desktopApp?.exe, version: desktopApp?.version, profile: desktop.profileInfo(home),
     proxy: proxyConfig, managed, zh, launcher: version, general,
+    controls: desktopSettings(home),
     migrationVisible: settings.migrationVisible ?? detected,
     migrationAlert: detected && !settings.migrationDone,
   }
@@ -311,7 +313,25 @@ async function environmentApply(request) {
   }
 }
 
+/** 重新启用日志上传需要单独确认。提交前复核客户端状态和配置版本。 */
+async function saveDesktopSetting(key, enabled, revision) {
+  await writable()
+  if (key === 'sessionLog' && enabled === true) {
+    const choice = await dialog.showMessageBox(win, {
+      type: 'warning', defaultId: 0, cancelId: 0,
+      message: tr('重新开启 Session Log 上传？', 'Enable Session Log uploads again?'),
+      detail: tr('使用官方模型 API 时，客户端可能补传关闭期间产生的会话记录。',
+        'When using the official model API, Desktop may also send session events recorded while uploads were off.'),
+      buttons: [tr('取消', 'Cancel'), tr('开启上传', 'Enable uploads')],
+    })
+    if (choice.response !== 1) return { canceled: true }
+    await writable()
+  }
+  setDesktopSetting(home, key, enabled, revision)
+}
+
 const actions = {
+  saveDesktopSetting,
   environmentStatus, environmentApply,
   environmentFolder: async () => {
     profileEnv.status()

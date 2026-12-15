@@ -8,6 +8,15 @@ const copy = {
   github: ['在 GitHub 上查看启动器项目', 'View Launcher on GitHub'],
   copyPath: ['复制路径', 'Copy path'], copied: ['已复制', 'Copied'], copyFailed: ['无法复制路径', 'Could not copy path'],
   settings: ['设置', 'Settings'], appearance: ['外观', 'Appearance'], language: ['启动器语言', 'Launcher language'],
+  desktopControls: ['官方客户端', 'Official Desktop'],
+  accountMenu: ['显示「登录」和「意见反馈」菜单', 'Show the Sign in and Feedback menu'],
+  sessionLog: ['使用官方模型 API 时上传 Session Log', 'Upload Session Log when using the official model API'],
+  desktopHint: ['下次启动客户端时生效。隐藏账号菜单会同时隐藏账号通知和退出登录入口，保留「设置」。', 'Applies at the next launch. Hiding the account menu also hides account notifications and Sign out. Settings stays available.'],
+  desktopBusy: ['请从系统托盘退出官方客户端，再刷新并修改。', 'Quit Desktop from the system tray, then refresh to make changes.'],
+  settingsChanged: ['官方配置已变化，请刷新后重试。', 'Desktop settings changed. Refresh and try again.'],
+  settingsLocked: ['存在共享覆盖或无法安全编辑的配置，相关选项只读。', 'Shared overrides or unsupported settings make the affected options read-only.'],
+  logDisabled: ['Session Log 插件已停用，上传已关闭。', 'The Session Log plugin is disabled. Uploads are off.'],
+  desktopSaved: ['已保存，下次启动官方客户端时生效。', 'Saved. Applies at the next Desktop launch.'],
   theme: ['主题', 'Theme'], auto: ['跟随系统', 'System'], light: ['浅色', 'Light'], dark: ['深色', 'Dark'],
   startup: ['启动与托盘', 'Startup and tray'], openAtLogin: ['开机自动启动', 'Start Launcher at sign-in'],
   trayIcon: ['显示托盘图标', 'Show tray icon'], startMinimized: ['启动时最小化到托盘', 'Start minimized to tray'],
@@ -106,6 +115,18 @@ function render() {
   $('github').title = t('github')
   $('github').setAttribute('aria-label', t('github'))
   $('currentVersion').textContent = 'DSH Launcher v' + state.launcher
+  const controls = state.controls
+  const blocked = guard()
+  const hint = blocked === 'quitDesktop' ? 'desktopBusy' : blocked
+  const locked = controls.accountMenu === null || controls.sessionLog === null
+  for (const id of ['accountMenu', 'sessionLog']) {
+    const field = $(id)
+    field.indeterminate = !!blocked && !state.profile.initialized || controls[id] === null
+    field.checked = !field.indeterminate && controls[id]
+    field.disabled = !!blocked || controls[id] === null || (id === 'sessionLog' && controls.logDisabled)
+  }
+  $('desktopHint').textContent = [hint || 'desktopHint', locked && 'settingsLocked', controls.logDisabled && 'logDisabled']
+    .filter(Boolean).map(t).join(' ')
   for (const field of $('general').elements) {
     if (field.type === 'checkbox') field.checked = state.general[field.name]
     else field.value = state.general[field.name]
@@ -264,7 +285,10 @@ async function run(key, args = [], next = page) {
     page = next
     state = await call('status')
     render()
-    const note = { start: state.state === 'running' ? null : 'started', saveProxy: 'saved', install: 'done', plugins: 'done' }[key]
+    const note = {
+      start: state.state === 'running' ? null : 'started', saveProxy: 'saved', install: 'done', plugins: 'done',
+      saveDesktopSetting: 'desktopSaved',
+    }[key]
     if (page === 'environment') {
       const data = await call('environmentStatus')
       window.environmentView.render({ data, state, guard: guard(), t, run })
@@ -282,7 +306,10 @@ async function run(key, args = [], next = page) {
       })
     }
   } catch (err) {
-    if (page === 'environment') {
+    if (key === 'saveDesktopSetting') {
+      render()
+      message(t(err.message), true)
+    } else if (page === 'environment') {
       if (key === 'environmentApply') {
         try {
           const data = await call('environmentStatus')
@@ -325,6 +352,9 @@ $('github').onclick = () => call('github').catch(err => message(err.message, tru
 $('start').onclick = () => run(state.exe ? 'start' : 'official')
 for (const name of ['select', 'releases']) $(name).onclick = () => run(name)
 $('general').onchange = event => changeGeneral(event.target)
+for (const key of ['accountMenu', 'sessionLog']) {
+  $(key).onchange = event => run('saveDesktopSetting', [key, event.target.checked, state.controls.revision])
+}
 $('showMigration').onchange = event => run('showMigration', [event.target.checked])
 $('check').onclick = checkUpdates
 $('openUpdate').onclick = () => run('openUpdate')

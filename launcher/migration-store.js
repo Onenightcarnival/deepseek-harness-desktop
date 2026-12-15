@@ -174,4 +174,4 @@ function backupStore(env) {
   return { latest, apply, restore }
 }
 
-module.exports = { backupStore, digest, fenced, read }
+module.exports = { backupStore, digest, fenced, read, write }

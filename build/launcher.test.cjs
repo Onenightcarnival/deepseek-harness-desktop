@@ -10,6 +10,58 @@ const { createForwarder } = require('../proxy-forward.js')
 const pkg = require('../package.json')
 const { preferences, chinese } = require('../launcher/preferences.js')
 const { latestVersion, checkUpdate } = require('../launcher/updates.js')
+const { desktopSettings, setDesktopSetting } = require('../launcher/desktop-settings.js')
+const yaml = require('yaml')
+
+test('官方客户端菜单与日志独立，保留账号配置、注释和已有通知策略', (t) => {
+  const write = fixture(t)
+  const home = path.dirname(write('anchor'))
+  const file = write('profiles/desktop/cordis.patch.yml', [
+    '# keep settings', '- id: ui-settings-account', '  config: { step: 2, usage: compact }',
+    '- id: ui-account-notifications', '  disabled: true',
+    '- id: session-log-deepseek', '  config: { enabled: false, maxBytes: 50000 }',
+    '- id: unrelated', '  config: { env: !!js env.EXAMPLE }', '',
+  ].join('\n'))
+  const first = desktopSettings(home)
+  assert.equal(first.accountMenu, true)
+  assert.equal(first.sessionLog, false)
+  setDesktopSetting(home, 'accountMenu', false, first.revision)
+  assert.equal(desktopSettings(home).accountMenu, false)
+  assert.throws(() => setDesktopSetting(home, 'sessionLog', true, first.revision), /settingsChanged/)
+  setDesktopSetting(home, 'accountMenu', true, desktopSettings(home).revision)
+  assert.equal(desktopSettings(home).sessionLog, false)
+  setDesktopSetting(home, 'sessionLog', true, desktopSettings(home).revision)
+  const result = fs.readFileSync(file, 'utf8')
+  assert.match(result, /# keep settings/)
+  assert.match(result, /!!js env.EXAMPLE/)
+  const rows = yaml.parse(result, { logLevel: 'silent' })
+  assert.deepEqual(rows[0].config, { step: 2, usage: 'compact' })
+  assert.equal(rows[1].disabled, true)
+  assert.deepEqual(rows[2].config, { enabled: true, maxBytes: 50000 })
+})
+
+test('空配置只写入指定字段，主目录覆盖、重复行和损坏文件不改写', (t) => {
+  const write = fixture(t)
+  const home = path.dirname(write('anchor'))
+  const key = 'profiles/desktop/cordis.patch.yml'
+  const apply = (name, value) => setDesktopSetting(home, name, value, desktopSettings(home).revision)
+  assert.equal(desktopSettings(home).sessionLog, true)
+  apply('sessionLog', false)
+  assert.deepEqual(yaml.parse(fs.readFileSync(path.join(home, key), 'utf8')), [{ id: 'session-log-deepseek', config: { enabled: false } }])
+  apply('accountMenu', false)
+  assert.equal(yaml.parse(fs.readFileSync(path.join(home, key), 'utf8')).filter(r => r.disabled).length, 2)
+  apply('accountMenu', true)
+  assert.ok(!fs.readFileSync(path.join(home, key), 'utf8').includes('ui-account-notifications'))
+  write('cordis.patch.yml', '- id: session-log-deepseek\n  config: { enabled: true }\n')
+  assert.equal(desktopSettings(home).sessionLog, null)
+  assert.throws(() => apply('sessionLog', false), /settingsLocked/)
+  assert.throws(() => apply('other', true), /settingsLocked/)
+  for (const bad of ['- id: ui-settings-account\n- id: ui-settings-account\n', '[broken']) {
+    const file = write(key, bad)
+    assert.throws(() => apply('accountMenu', false), /settingsLocked/)
+    assert.equal(fs.readFileSync(file, 'utf8'), bad)
+  }
+})
 
 test('语言、主题及托盘联动', () => {
   assert.equal(chinese('system', 'zh-CN'), true)
@@ -124,7 +176,11 @@ test('Windows Launcher 与旧壳使用不同的安装及发布标识', () => {
   assert.notEqual(pkg.build.appId, 'ai.deepseek.harness.desktop')
   assert.equal(pkg.build.win.requestedExecutionLevel, 'asInvoker')
   assert.equal(pkg.build.afterPack, undefined)
-  assert.equal(pkg.build.extraResources, undefined)
+  assert.deepEqual(pkg.build.extraResources, [{ from: pkg.build.win.icon, to: 'launcher-${version}.ico' }])
+  assert.equal(pkg.author, 'onenightcarnival')
+  const hook = fs.readFileSync(path.join(__dirname, '..', pkg.build.nsis.include), 'utf8')
+  assert.ok(hook.includes('"DisplayIcon" "$INSTDIR\\resources\\launcher-${VERSION}.ico"'))
+  assert.ok(hook.includes('"Publisher" "${COMPANY_NAME}"'))
   assert.equal(pkg.build.publish, null)
 })
 

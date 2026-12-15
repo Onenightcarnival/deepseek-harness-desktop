@@ -133,4 +133,4 @@ function patchPlan(source, target) {
   }
 }
 
-module.exports = { patchPlan }
+module.exports = { patchPlan, parse }

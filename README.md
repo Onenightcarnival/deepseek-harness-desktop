@@ -5,7 +5,7 @@
 ## 安装与启动
 
 1. 从 [DeepSeek 官网](https://www.deepseek.com/harness/) 安装 Windows 桌面客户端。旧桌面壳与官方程序均名为 `DeepSeek Harness.exe`，两者使用不同的安装目录。
-2. 安装 `DSH-Launcher-Setup-<版本>-win-x64.exe`。启动器按当前用户安装，快捷方式名为 **DSH Launcher**。
+2. 安装 `DSH-Launcher-Setup-<版本>-win-x64.exe`。启动器按当前用户安装，快捷方式名为 **DSH Launcher**。Windows「已安装的应用」显示发布者 `onenightcarnival`，图标路径包含启动器版本号。
 3. 打开启动器。选择「刷新」检测安装位置，或「选择程序」指定官方客户端的可执行文件。
 4. 按需保存网络代理，点击「启动客户端」。
 
@@ -24,10 +24,19 @@
 | 插件管理 | 安装 npm 包或本地 .tgz、链接本地目录、移除外部依赖、打开插件目录 |
 | 插件环境 | Desktop 运行时版本、pnpm 工作区配置、构建开关、依赖重装和备份恢复 |
 | 网络代理 | 直连、系统 HTTP 代理、手动 HTTP 代理、认证、直连地址和 GitHub 连接测试 |
-| 设置 | 启动器语言、主题、开机启动、托盘行为、保持唤醒和检查更新 |
+| 设置 | 官方客户端菜单与日志上传、启动器语言、主题、开机启动、托盘行为、保持唤醒和检查更新 |
 | 旧版迁移 | 工作区会话诊断、差异预览、选择性导入和备份恢复 |
 
 ### 设置
+
+#### 官方客户端
+
+启动器读取 `$DSH_HOME/profiles/desktop/cordis.patch.yml`。从托盘完全退出官方客户端，刷新启动器，进入「设置 → 官方客户端」调整选项。下次打开官方客户端时生效。主目录存在同项覆盖、配置冲突或文件无法安全编辑时，对应选项只读。
+
+- **显示「登录」和「意见反馈」菜单**控制左下角「更多」中的[账号菜单](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.2/packages/client/ui-settings-account/src/client/AccountMenu.tsx)。关闭后保留「设置」，同时隐藏账号设置、账号通知和退出登录入口。已有登录状态和凭据保留。独立的消息反馈、首次启动欢迎页与服务端认证不受此开关控制。
+- **使用官方模型 API 时上传 Session Log**与官方客户端「设置 → 数据管理」使用相同的[会话日志配置](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.2/packages/session/session-log-deepseek/README.md)。关闭后，后续官方模型请求不再附带 `dsh_session_log`。模型请求正文与子智能体归属请求头仍按官方逻辑发送。重新开启需要确认，可能补传关闭期间产生的记录。
+
+#### 启动器
 
 - 语言支持跟随系统、简体中文和 English。主题支持跟随系统、浅色和深色。更改立即生效，仅应用于启动器及其托盘菜单。
 - 开机自动启动在当前用户登录 Windows 时打开启动器。官方客户端由启动页单独启动。

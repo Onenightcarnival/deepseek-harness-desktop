@@ -17,6 +17,8 @@ const copy = {
   settingsLocked: ['存在共享覆盖或无法安全编辑的配置，相关选项只读。', 'Shared overrides or unsupported settings make the affected options read-only.'],
   logDisabled: ['Session Log 插件已停用，上传已关闭。', 'The Session Log plugin is disabled. Uploads are off.'],
   desktopSaved: ['已保存，下次启动官方客户端时生效。', 'Saved. Applies at the next Desktop launch.'],
+  defaultsPending: ['未设置的选项默认关闭，下次通过启动器启动时写入。', 'Unset options default to off and will be saved when you next launch Desktop here.'],
+  defaultsFailed: ['无法写入隐私默认值，客户端未启动。请检查 desktop 配置和写入权限。', 'Desktop was not started. Check the profile and write permissions to save privacy defaults.'],
   theme: ['主题', 'Theme'], auto: ['跟随系统', 'System'], light: ['浅色', 'Light'], dark: ['深色', 'Dark'],
   startup: ['启动与托盘', 'Startup and tray'], openAtLogin: ['开机自动启动', 'Start Launcher at sign-in'],
   trayIcon: ['显示托盘图标', 'Show tray icon'], startMinimized: ['启动时最小化到托盘', 'Start minimized to tray'],
@@ -121,11 +123,12 @@ function render() {
   const locked = controls.accountMenu === null || controls.sessionLog === null
   for (const id of ['accountMenu', 'sessionLog']) {
     const field = $(id)
-    field.indeterminate = !!blocked && !state.profile.initialized || controls[id] === null
+    field.indeterminate = controls[id] === null
     field.checked = !field.indeterminate && controls[id]
     field.disabled = !!blocked || controls[id] === null || (id === 'sessionLog' && controls.logDisabled)
   }
-  $('desktopHint').textContent = [hint || 'desktopHint', locked && 'settingsLocked', controls.logDisabled && 'logDisabled']
+  $('desktopHint').textContent = [hint || 'desktopHint', controls.pendingDefaults && 'defaultsPending',
+    locked && 'settingsLocked', controls.logDisabled && 'logDisabled']
     .filter(Boolean).map(t).join(' ')
   for (const field of $('general').elements) {
     if (field.type === 'checkbox') field.checked = state.general[field.name]

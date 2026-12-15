@@ -23,21 +23,25 @@ function inspect(home) {
     const matches = rows.flatMap((row, index) => row.id === id ? [index] : [])
     const index = matches[0]
     const row = rows[index] || {}
-    const disabled = row.disabled ?? false
-    const enabled = row.config?.enabled ?? true
+    const disabled = row.disabled
+    const enabled = row.config?.enabled
     const locked = matches.length > 1 || shared.some(item => item.id === id) ||
-      typeof disabled !== 'boolean' || doc.getIn([index, 'disabled'], true)?.tag ||
-      (id === log && (typeof enabled !== 'boolean' || doc.getIn([index, 'config', 'enabled'], true)?.tag))
+      (disabled !== undefined && typeof disabled !== 'boolean') || doc.getIn([index, 'disabled'], true)?.tag ||
+      (id === log && ((enabled !== undefined && typeof enabled !== 'boolean') || doc.getIn([index, 'config', 'enabled'], true)?.tag))
     entries.set(id, { index, disabled, enabled, locked: !!locked })
   }
   const menu = entries.get(account)
   const notifications = entries.get(notices)
   const upload = entries.get(log)
+  const menuLocked = menu.locked || notifications.locked
+  const needsMenu = !menuLocked && (menu.disabled === undefined || (menu.disabled && !notifications.disabled))
+  const needsLog = !upload.locked && !upload.disabled && upload.enabled === undefined
   const view = {
     revision,
-    accountMenu: menu.locked || notifications.locked ? null : !menu.disabled,
-    sessionLog: upload.locked ? null : !upload.disabled && upload.enabled,
+    accountMenu: menuLocked ? null : menu.disabled === false,
+    sessionLog: upload.locked ? null : !upload.disabled && upload.enabled === true,
     logDisabled: upload.disabled === true,
+    pendingDefaults: needsMenu || needsLog,
   }
 
   function entry(id) {
@@ -64,23 +68,37 @@ function inspect(home) {
     }
   }
 
+  function uploadEnabled(enabled) {
+    const node = entry(log)
+    if (!node.has('config')) node.set('config', doc.createNode({}))
+    node.setIn(['config', 'enabled'], enabled)
+  }
+
+  function commit() {
+    const result = doc.toString({ lineWidth: 0 })
+    parse(result)
+    if (inspect(home).view.revision !== revision) throw new Error('settingsChanged')
+    write(file, result)
+  }
+
+  /** 只补齐缺省值，保留用户明确选择和更高优先级的覆盖。 */
+  function applyDefaults() {
+    if (!view.pendingDefaults) return
+    if (needsMenu) menuVisible(false)
+    if (needsLog) uploadEnabled(false)
+    commit()
+  }
+
   function change(key, enabled, expected) {
     if (revision !== expected) throw new Error('settingsChanged')
     if (!settings.includes(key) || typeof enabled !== 'boolean' || view[key] === null ||
       (key === 'sessionLog' && view.logDisabled)) throw new Error('settingsLocked')
-    if (view[key] === enabled) return
+    if (view[key] === enabled && !(key === 'accountMenu' ? needsMenu : needsLog)) return
     if (key === 'accountMenu') menuVisible(enabled)
-    else {
-      const node = entry(log)
-      if (!node.has('config')) node.set('config', doc.createNode({}))
-      node.setIn(['config', 'enabled'], enabled)
-    }
-    const result = doc.toString({ lineWidth: 0 })
-    parse(result)
-    if (inspect(home).view.revision !== expected) throw new Error('settingsChanged')
-    write(file, result)
+    else uploadEnabled(enabled)
+    commit()
   }
-  return { view, change }
+  return { view, change, applyDefaults }
 }
 
 function desktopSettings(home) {
@@ -94,4 +112,11 @@ function setDesktopSetting(home, key, enabled, expected) {
   }
 }
 
-module.exports = { desktopSettings, setDesktopSetting }
+function applyDesktopDefaults(home) {
+  try { inspect(home).applyDefaults() } catch (err) {
+    if (err.message === 'settingsChanged') throw err
+    throw new Error('defaultsFailed')
+  }
+}
+
+module.exports = { desktopSettings, setDesktopSetting, applyDesktopDefaults }

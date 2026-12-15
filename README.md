@@ -31,7 +31,9 @@
 
 #### 官方客户端
 
-启动器读取 `$DSH_HOME/profiles/desktop/cordis.patch.yml`。从托盘完全退出官方客户端，刷新启动器，进入「设置 → 官方客户端」调整选项。下次打开官方客户端时生效。主目录存在同项覆盖、配置冲突或文件无法安全编辑时，对应选项只读。
+「登录」和「意见反馈」菜单、官方模型 API 的 Session Log 上传默认关闭。首次通过启动器启动客户端或升级后，启动器在启动前将缺失的选项写入 `$DSH_HOME/profiles/desktop/cordis.patch.yml`，保留已有明确选择。直接使用官方快捷方式启动不会触发默认值写入。
+
+从托盘完全退出官方客户端，刷新启动器，进入「设置 → 官方客户端」调整选项。下次打开官方客户端时生效。主目录存在同项覆盖或条目冲突时，对应选项只读。默认值写入失败时，启动器提示检查配置和写入权限。
 
 - **显示「登录」和「意见反馈」菜单**控制左下角「更多」中的[账号菜单](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.2/packages/client/ui-settings-account/src/client/AccountMenu.tsx)。关闭后保留「设置」，同时隐藏账号设置、账号通知和退出登录入口。已有登录状态和凭据保留。独立的消息反馈、首次启动欢迎页与服务端认证不受此开关控制。
 - **使用官方模型 API 时上传 Session Log**与官方客户端「设置 → 数据管理」使用相同的[会话日志配置](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.2/packages/session/session-log-deepseek/README.md)。关闭后，后续官方模型请求不再附带 `dsh_session_log`。模型请求正文与子智能体归属请求头仍按官方逻辑发送。重新开启需要确认，可能补传关闭期间产生的记录。

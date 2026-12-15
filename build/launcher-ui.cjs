@@ -29,6 +29,10 @@ desktop.running = async () => active
 desktop.launch = async (cmd) => {
   assert.equal(cmd.file, client.exe)
   assert.ok(cmd.args[0].startsWith('--proxy-server=http://127.0.0.1:'))
+  const rows = require('yaml').parse(fs.readFileSync(path.join(cmd.env.DSH_HOME, 'profiles/desktop/cordis.patch.yml'), 'utf8'))
+  assert.equal(rows.find(row => row.id === 'ui-settings-account').disabled, true)
+  assert.equal(rows.find(row => row.id === 'ui-account-notifications').disabled, true)
+  assert.equal(rows.find(row => row.id === 'session-log-deepseek').config.enabled, false)
   active = true
 }
 dialog.showOpenDialog = async () => ({ filePaths: [client.exe] })
@@ -147,10 +151,7 @@ app.once('browser-window-created', (_event, win) => {
       await select('theme', 'dark')
       const setClient = name => interact('document.getElementById("' + name + '").click()')
       const switched = name => evaluate('document.getElementById("' + name + '").checked')
-      await setClient('accountMenu')
       assert.equal(await switched('accountMenu'), false)
-      assert.equal(await switched('sessionLog'), true)
-      await setClient('sessionLog')
       assert.equal(await switched('sessionLog'), false)
       approveBuilds = false
       await setClient('sessionLog')
@@ -160,6 +161,11 @@ app.once('browser-window-created', (_event, win) => {
       await capture('desktop-settings')
       await setClient('accountMenu')
       assert.equal(await switched('accountMenu'), true)
+      approveBuilds = true
+      await setClient('sessionLog')
+      assert.equal(await switched('sessionLog'), true)
+      await setClient('sessionLog')
+      assert.equal(await switched('sessionLog'), false)
       await gotoPage('home')
       await capture('launch-dark')
       await evaluate('Object.defineProperty(navigator,"clipboard",{value:{writeText:async text=>{window.testPath=text}}})')

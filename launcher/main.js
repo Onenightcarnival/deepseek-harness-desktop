@@ -12,7 +12,7 @@ const { preferences, chinese } = require('./preferences.js')
 const { checkUpdate, projectUrl, releaseRoot } = require('./updates.js')
 const { migration, legacyPresent } = require('./migration.js')
 const { environment, workspace } = require('../profile-environment.js')
-const { desktopSettings, setDesktopSetting } = require('./desktop-settings.js')
+const { desktopSettings, setDesktopSetting, applyDesktopDefaults } = require('./desktop-settings.js')
 const version = require('../package.json').version
 
 const page = path.join(__dirname, 'index.html')
@@ -93,6 +93,7 @@ async function start() {
   if (profileEnv.pending()) throw new Error('envPending')
   const client = current()
   if (await desktop.running(client)) throw new Error('alreadyRunning')
+  applyDesktopDefaults(home)
   await desktop.launch(desktop.command(client, home, proxyConfig, forwarder.port), () => {
     launched = false
     managed = false

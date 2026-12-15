@@ -1401,6 +1401,9 @@ function buildMenu() {
   if (process.platform === 'win32') for (const win of BrowserWindow.getAllWindows()) win.setMenuBarVisibility(false)
 }
 
+/** Dependency spec of an archived tarball, relative to the profile. */
+const ARCHIVE_PREFIX = 'file:.desktop-archives/'
+
 /** Keep local archives addressable for future reinstalls, including rebuilds with an unchanged version. */
 async function localArchive(spec) {
   if (!spec.startsWith('file:') || !/\.tgz$/i.test(spec)) return spec
@@ -1419,10 +1422,36 @@ async function localArchive(spec) {
     if (fs.existsSync(target)) {
       if (!(await fs.promises.lstat(target)).isFile()) throw new Error('无效的包名')
     } else await fs.promises.rename(temporary, target)
-    return 'file:.desktop-archives/' + file
+    await fs.promises.writeFile(temporary, JSON.stringify({ ...archiveSources(), [file]: spec }, null, 2), { mode: 0o600 })
+    await fs.promises.rename(temporary, path.join(cache, 'sources.json'))
+    return ARCHIVE_PREFIX + file
   } finally {
     if (fs.existsSync(temporary)) await fs.promises.unlink(temporary)
   }
+}
+
+/** Install specs the user chose, by archive file name; empty when unreadable. */
+function archiveSources() {
+  try {
+    const file = path.join(app.getPath('home'), '.dsh', 'profiles', 'web', '.desktop-archives', 'sources.json')
+    const sources = JSON.parse(fs.readFileSync(file, 'utf8'))
+    return sources && typeof sources === 'object' && !Array.isArray(sources) ? sources : {}
+  } catch { return {} }
+}
+
+/** Dependency specs for display: an archived tarball shows the chosen path, or its version when no path is recorded. */
+function displayedSpecs(deps) {
+  const sources = archiveSources()
+  return Object.fromEntries(Object.entries(deps).map(([name, spec]) => {
+    if (!spec.startsWith(ARCHIVE_PREFIX)) return [name, spec]
+    const source = sources[spec.slice(ARCHIVE_PREFIX.length)]
+    if (typeof source === 'string') return [name, source]
+    let version = '?'
+    try {
+      version = JSON.parse(fs.readFileSync(path.join(app.getPath('home'), '.dsh', 'profiles', 'web', 'node_modules', name, 'package.json'), 'utf8')).version
+    } catch { /* not installed */ }
+    return [name, t('本地 .tgz（v{0}）', version)]
+  }))
 }
 
 /** Include a content change at an unchanged dependency spec, such as a local tarball rebuild. */
@@ -1663,7 +1692,7 @@ ipcMain.handle('plugins:list', async () => {
   try {
     const manifest = path.join(app.getPath('home'), '.dsh', 'profiles', 'web', 'package.json')
     const parsed = JSON.parse(fs.readFileSync(manifest, 'utf8'))
-    return { deps: parsed.dependencies ?? {}, bundles: parsed.dsh?.profile?.bundles ?? [] }
+    return { deps: displayedSpecs(parsed.dependencies ?? {}), bundles: parsed.dsh?.profile?.bundles ?? [] }
   } catch {
     return { deps: {}, bundles: [] }
   }

@@ -43,8 +43,8 @@ function pack(home, version) {
 /** Actual shell command and IPC path, isolated from the current desktop and its proxy. */
 function shellCommands(child, home, env) {
   const code = fs.readFileSync(path.join(root, 'main.js'), 'utf8')
-  const source = code.slice(code.indexOf('async function localArchive('), code.indexOf('let pluginWindow = null'))
-  return require('node:vm').runInNewContext(source + '\nrunDshCli', {
+  const source = code.slice(code.indexOf('const ARCHIVE_PREFIX = '), code.indexOf('let pluginWindow = null'))
+  return require('node:vm').runInNewContext(source + '\n;({ install: runDshCli, displayedSpecs })', {
     crypto: require('node:crypto'), path, fs, setTimeout, clearTimeout, spawn, serverProc: child,
     pluginOperations: 0, environmentBusy: false, restartingServer: false, featuredBusy: false,
     profileEnvironment: () => require('../profile-environment').environment(path.join(home, '.dsh/profiles/web')),
@@ -84,13 +84,21 @@ async function test(home) {
     const res = await fetch(url, { redirect: 'manual' })
     const cookie = res.headers.getSetCookie().map(v => v.split(';')[0]).join('; ')
     const get = route => fetch(new URL(route, url), { headers: { cookie }, signal: AbortSignal.timeout(10000) })
-    const install = shellCommands(child, home, env)
+    const { install, displayedSpecs } = shellCommands(child, home, env)
+    const profile = path.join(home, '.dsh/profiles/web')
+    const shown = () => displayedSpecs(JSON.parse(fs.readFileSync(path.join(profile, 'package.json'), 'utf8')).dependencies)[name]
     // Build 3 replaces version 2 at the same path and keeps its package version.
     for (const version of [1, 2, 3, 0]) {
       const operation = version ? ['add', pack(home, version)] : ['remove', name]
       const result = await install(['plugin', '--profile', 'web', ...operation], version === 1)
       assert.equal(result.code, 0, result.output)
       assert.equal(result.restartRequired, false, result.output)
+      // The list shows the chosen path, not the content-addressed copy the profile depends on.
+      if (version) assert.equal(shown(), operation[1])
+      if (version === 3) {
+        fs.rmSync(path.join(profile, '.desktop-archives/sources.json'))
+        assert.equal(shown(), '本地 .tgz（v{0}）')
+      }
       const response = await get('/api/qa-panel')
       const html = await (await get('/')).text()
       const resource = html.match(/plugins\/\?\?@local-test\/live-panel\/client\.js&rev=[\da-f]+/)?.[0]

@@ -81,6 +81,7 @@
     '按内核版本匹配 GitHub Release，下载校验后安装并热加载。dsh-toolkit 全家桶与子包二选一。': 'Compatible GitHub releases are verified and hot-reloaded after installation. Choose either the toolkit bundle or individual plugins.',
     '未确认热加载，请重启内核并检查插件状态。': 'Hot reload could not be verified. Restart the kernel and check the plugin.',
     '已热加载': 'Hot reload complete',
+    '本地 .tgz（v{0}）': 'Local .tgz (v{0})',
     '内核已重启': 'Kernel restarted',
     '目录以软链方式安装，插件自身依赖需先在该目录执行 pnpm install。': 'Directory installs use a link. Run pnpm install in that directory for its own dependencies.',
     '撤销': 'Undo',

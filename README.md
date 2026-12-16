@@ -186,16 +186,16 @@ $file = Read-Host '安装包文件名'
 
 | 触发方式 | 结果 |
 |---|---|
-| 手动运行 | Actions 构建产物 |
-| 推送 `vX.Y.Z`，如 `v0.5.0` | 正式 Release |
+| 手动运行 | 按源码版本构建 Actions 产物，不发布 |
+| 推送 `vX.Y.Z`，如 `v0.5.1` | 正式 Release |
 | 推送预发布标签，如 `v0.5.0-rc.1` | 预发布 Release |
 
-1. 同步 `package.json`、`package-lock.json`、`src-tauri/Cargo.toml` 和 `src-tauri/Cargo.lock` 中的应用版本。
-2. 提交并[验证](AGENTS.md#验证)待发布代码。
-3. 使用有仓库写权限的账户推送与应用版本一致的标签。
+**标签决定发布版本。** 工作流仅在 CI 工作目录内同步 npm 和 Cargo 版本。推送 `v0.5.1` 时，程序版本为 `0.5.1`，安装包为 `DSH-Launcher-Setup-0.5.1-win-x64.exe`。源码版本保持不变。
+
+在已[验证](AGENTS.md#验证)的待发布提交上，使用有仓库写权限的账户执行。
 
 ```powershell
-$version = (Get-Content -Raw package.json | ConvertFrom-Json).version
+$version = Read-Host '发布版本号（不含 v）'
 git tag "v$version"
 if ($LASTEXITCODE -eq 0) { git push origin "refs/tags/v$version" }
 ```

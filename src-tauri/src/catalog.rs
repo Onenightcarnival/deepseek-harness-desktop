@@ -379,6 +379,12 @@ mod tests {
             "tag_name":"v0.5.0","assets":[{"name":"DSH-Launcher-Setup-0.5.0-win-x64.exe"}]
         }));
         assert_eq!(latest(&list).unwrap().to_string(), "0.5.0");
+        list.as_array_mut().unwrap().push(json!({
+            "tag_name":"v0.5.1","assets":[{"name":"DSH-Launcher-Setup-0.5.1-win-x64.exe"}]
+        }));
+        let update = latest(&list).unwrap();
+        assert!(update > Version::new(0, 5, 0));
+        assert_eq!(update, Version::new(0, 5, 1));
         assert!(!package("@scope/../x"));
         assert!(package("@scope/dsh-name"));
     }

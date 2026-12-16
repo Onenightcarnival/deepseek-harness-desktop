@@ -73,7 +73,7 @@
 | [tauri-web.cjs](build/tauri-web.cjs) | 复制前端白名单至 `staging/tauri-web`，将 profile 事务打包为 `staging/profile-worker.cjs` |
 | [launcher-art.cjs](build/launcher-art.cjs) | 按尺寸生成 ICO，24 px 及以下使用简化图形 |
 | [tauri-package.cjs](build/tauri-package.cjs) | 命名本地安装包和免安装版，分别计算 SHA-256 |
-| [release.yml](.github/workflows/release.yml) | 标签校验、构建、测试和单个安装包发布 |
+| [release.yml](.github/workflows/release.yml)、[release-version.cjs](build/release-version.cjs) | 标签构建在 CI 工作目录内同步 npm、Cargo 及锁文件中的应用版本，手动构建沿用源码版本。发布单个安装包 |
 | [build/reference](build/reference) | JavaScript 测试使用的客户端检测、下载与更新行为基准。生产入口在 Rust 模块中 |
 
 ## 运行约束

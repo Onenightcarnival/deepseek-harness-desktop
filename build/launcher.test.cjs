@@ -252,10 +252,43 @@ test('代理与 CLI 参数独立，密码和继承的代理不进入客户端', 
 })
 
 const tauri = require('../src-tauri/tauri.conf.json')
+const { prepare, releaseVersion } = require('./release-version.cjs')
+
+test('标签版本同步到 npm、Rust 和安装包，手动构建使用源码版本', async (t) => {
+  const write = fixture(t)
+  const root = path.dirname(write('package.json', { version: '0.5.0' }))
+  write('package-lock.json', { version: '0.5.0', packages: { '': { version: '0.5.0' }, dep: { version: '0.5.0' } } })
+  const entry = 'name = "dsh-launcher"\r\nversion = "0.5.0"\r\n'
+  write('src-tauri/Cargo.toml', '[package]\r\n' + entry)
+  write('src-tauri/Cargo.lock', '[[package]]\r\n' + entry + '[[package]]\r\nname = "dep"\r\nversion = "0.5.0"\r\n')
+  const read = file => fs.readFileSync(path.join(root, file), 'utf8')
+  assert.equal(prepare(root).installer, 'DSH-Launcher-Setup-0.5.0-win-x64.exe')
+  for (const tag of ['0.5.1', 'v0.5', 'vv0.5.1', 'v0.5.01', 'v0.5.1\nextra=1']) {
+    assert.throws(() => releaseVersion(tag, '0.5.0'))
+  }
+  const { installer, prerelease } = prepare(root, 'v0.5.1')
+  assert.equal(installer, 'DSH-Launcher-Setup-0.5.1-win-x64.exe')
+  assert.equal(prerelease, false)
+  assert.equal(JSON.parse(read('package.json')).version, '0.5.1')
+  const lock = JSON.parse(read('package-lock.json'))
+  assert.equal(lock.version, '0.5.1')
+  assert.equal(lock.packages[''].version, '0.5.1')
+  assert.equal(lock.packages.dep.version, '0.5.0')
+  for (const file of ['src-tauri/Cargo.toml', 'src-tauri/Cargo.lock']) {
+    assert.ok(read(file).includes(entry.replace('0.5.0', '0.5.1')))
+  }
+  assert.ok(read('src-tauri/Cargo.lock').includes('name = "dep"\r\nversion = "0.5.0"'))
+  const fetch = async () => ({ ok: true, json: async () => [{ tag_name: 'v0.5.1', assets: [{ name: installer }] }] })
+  assert.deepEqual(await checkUpdate(fetch, '0.5.0'), { latest: '0.5.1', available: true })
+  assert.equal((await checkUpdate(fetch, '0.5.1')).available, false)
+  assert.equal(prepare(root, 'v0.6.0-rc.1').prerelease, true)
+})
+
 test('v 标签只发布当前 Windows 启动器安装包，摘要写入正文', () => {
   const workflow = yaml.parse(fs.readFileSync(path.join(__dirname, '../.github/workflows/release.yml'), 'utf8'))
   const { windows, release } = workflow.jobs
   assert.deepEqual(workflow.on.push.tags, ['v*'])
+  assert.equal(windows.steps.find(step => step.id === 'version').run, 'node build/release-version.cjs')
   assert.match(release.if, /github.event_name == 'push'/)
   const artifact = windows.steps.find(s => s.uses?.startsWith('actions/upload-artifact@')).with
   const publish = release.steps.find(s => s.uses?.startsWith('softprops/action-gh-release@')).with

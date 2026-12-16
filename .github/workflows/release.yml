@@ -17,16 +17,6 @@ jobs:
       prerelease: ${{ steps.version.outputs.prerelease }}
     steps:
       - uses: actions/checkout@v4
-      - name: Check tag and select Windows installer
-        id: version
-        shell: pwsh
-        run: |
-          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          if ($env:GITHUB_EVENT_NAME -eq 'push' -and $env:GITHUB_REF_NAME -cne "v$version") {
-            throw "Expected v$version"
-          }
-          "installer=DSH-Launcher-Setup-$version-win-x64.exe" >> $env:GITHUB_OUTPUT
-          "prerelease=$($version.Split('+')[0].Contains('-').ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -35,6 +25,9 @@ jobs:
         with:
           components: rustfmt
       - run: npm ci --no-audit --no-fund
+      - name: Set build version and select Windows installer
+        id: version
+        run: node build/release-version.cjs
       - run: npm run lint
       - run: npm test
       - run: cargo fmt --manifest-path src-tauri/Cargo.toml --check

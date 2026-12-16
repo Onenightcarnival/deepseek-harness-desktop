@@ -1,6 +1,6 @@
 # 协作规范
 
-本仓库提供 DeepSeek Harness 的 Electron 桌面壳、Windows EXE 与 macOS DMG。内核由 `stage-dsh.mjs` 从 npm 安装；内核行为在上游仓库维护。
+DSH Launcher 是 DeepSeek Harness 官方桌面客户端的第三方 Windows x64 启动器。
 
 ## 文档、注释与 UI 文案
 
@@ -16,7 +16,8 @@
 
 用户可见文案陈述结果，不解释动机；简短、具体，术语一致。涉及数据采集、权限或不可逆操作的必要信息在操作处呈现。
 
-- 用户界面提供中文与英文，跟随内核页面语言；首次启动使用系统语言。
+- 用户界面提供中文与英文，启动器默认跟随系统语言，可在设置中覆盖。旧壳跟随内核页面语言。
+- 启动器按功能分组展示字段、状态和操作。只读原因随限制显示，精选卡片直接展示插件说明，覆盖范围和风险在确认时显示。
 - 中英文文案字典包含相同键集，插值参数保持一致。
 
 ## 文档维护
@@ -27,7 +28,57 @@
 - 文件职责变化更新文件地图；构建与测试变化更新验证入口；用户行为变化更新 README。
 - 命令说明列出依赖、平台和输入要求；中英文说明保留相同的功能、边界与约束。
 
-## 架构
+## Windows Launcher
+
+| 文件 | 职责 |
+|---|---|
+| `launcher/main.js` | 主窗口、托盘、单实例、配置存储、启动与插件操作互斥、IPC 来源校验 |
+| `launcher/desktop.js` | Windows 安装位置、官方版本与进程检测、desktop profile、启动参数和官方 CLI |
+| `launcher/installer.js`、`launcher/installer-ui.js` | 官方稳定版清单、下载与续传、签名及摘要校验、交互式安装器和启动页管理 |
+| `launcher/desktop-settings.js` | 官方账号界面、通知和会话日志上传选项，检测共享覆盖与配置版本 |
+| `launcher/update-policy.js` | 普通更新源的停用与恢复、desktop 本地设置分组扩展 |
+| `build/launcher-installer.nsh` | Windows 卸载注册项的发布者和按版本分隔的图标路径 |
+| `profile-environment.js`、`launcher/environment-ui.js` | 工作区校验、构建策略、配置及依赖备份、恢复与插件环境页面 |
+| `launcher/catalog.js` | GitHub 目录、版本匹配、缓存、下载与校验 |
+| `launcher/proxy.js` | 系统代理、凭据加密、转发器和 Chromium 会话 |
+| `launcher/preferences.js` | 语言、主题与启动设置归一化，托盘依赖约束 |
+| `launcher/updates.js` | 启动器 Release 过滤、Windows 安装包匹配和语义版本比较 |
+| `launcher/migration.js` | 旧版检测、脱敏候选项、扫描快照校验与迁移选择 |
+| `launcher/migration-local.js` | 本地包及目录来源解析、清单与摘要校验、离线包独立缓存 |
+| `launcher/migration-patch.js`、`launcher/migration-sessions.js` | YAML 结构合并、工作区会话完整性与 Auto Review 检查 |
+| `launcher/migration-store.js` | Windows 用户加密备份、写入、回退与恢复前差异检查 |
+| `launcher/migration-ui.js`、`launcher/migration.css` | 旧版迁移页签、逐项选择、确认与恢复 |
+| `launcher/preload.js` | 配置窗口 IPC 白名单 |
+| `launcher/index.html`、`launcher/ui.js`、`launcher/style.css` | 启动、精选、插件与代理界面，中英文文案 |
+| `launcher/catalog-icons.js` | 精选插件线性图标与包类型回退 |
+| `launcher/mark.svg`、`build/launcher-art.cjs` | 矢量标志与多尺寸 `launcher/launcher.ico` 生成 |
+| `launcher/whale-light.webp`、`launcher/whale-dark.webp`、`launcher/currents.js` | 明暗主题主视觉、侧栏波面和启动页粒子，按可见性和系统动效偏好调度 |
+| `runtime.js`、`proxy-forward.js`、`featured.js` | 版本比较、代理环境、HTTP / CONNECT 转发、目录校验与互斥计划 |
+| `package.json`、`.github/workflows/release.yml` | Windows x64 NSIS、独立安装标识和 launcher-v 标签 |
+
+- 主进程使用 CommonJS。打包入口和静态文件由 `package.json` 的 `main` 和 `build.files` 声明。
+- 窗口、托盘、安装器和卸载器使用同一多尺寸 ICO。SVG 按目标尺寸独立渲染，24 px 及以下使用简化图形。图形资源更新后执行 `npm run art`、`npm test` 和 `npm run test:ui`。
+- 客户端安装结构以官方 Desktop 的 `resources/runtime/cli/bin/dsh.cmd` 和 `resources/app.asar` 为准。CLI 使用等价的进程参数，插件来源作为独立参数传入。
+- 外部 ASAR 通过原生文件系统短时读取，释放文件句柄后再运行官方安装器。安装器来源限 Windows x64 官方清单或本地对话框选择的 EXE。主进程处理缓存、校验和安装，渲染进程只提交动作名。安装前应用隐私缺省值，退出后核对实际版本。
+- 客户端内置更新默认关闭。仅对已识别的官方 Windows 常规更新源做同目录改名，保留不同版本的备份和原有强制策略。界面扩展使用 desktop 覆盖层的独立文件 URL 条目。测试仅写临时客户端目录。
+- `build/installer.test.cjs` 由 `npm test` 执行，覆盖清单、签名策略、断点、取消、降级保护、缓存篡改和安装目录原位替换。界面测试模拟下载与安装，不修改真实安装。
+- 插件及激活清单仅通过官方 CLI 变更。迁移助手可写入已选的 `cordis.patch.yml` 和 `dsh-toolkit.json` 配置。写入前复核运行状态、安装版本和初始化状态。旧壳 `profiles/web` 和会话文件保持只读。
+- 账号和日志设置只写入 desktop 配置的 `ui-settings-account.disabled`、`ui-account-notifications.disabled` 和 `session-log-deepseek.config.enabled`。启动前一次性补齐缺省值，默认关闭账号菜单及日志上传，保留显式选择。配置文件只在主进程解析，上传重新开启前由主进程确认。
+- 插件环境页维护 desktop 的 `pnpm-workspace.yaml`。开关、编辑和恢复启用全部构建前须经主进程确认。重装走官方 CLI，跳过脚本。desktop 的维护目录、事务标记与旧 web 环境独立。
+- `build/test-profile-environment.cjs` 由 `npm test` 运行，覆盖工作区变更、备份兼容和中断恢复。设置 `DSHDESKTOP_TEST_RUNTIME` 指向含 `tools/node_modules/pnpm/bin/pnpm.cjs` 的旧版运行时后增加离线安装测试。
+- 迁移 IPC 只接收扫描标识、候选编号、备份编号和确认状态。主进程复算候选项，备份后写入。Auto Review 需独立确认。迁移测试使用隔离的 home、appData 和 userData。
+- 本地来源路径和摘要留在主进程，离线包在扫描和安装时核对内容，目录链接核对清单。迁移列表和底部操作栏分别布局，界面测试校验中英文状态文案及末行可见性。
+- `build/migration.test.cjs` 由 `npm test` 运行，覆盖扫描、脱敏、权限、互斥、失败回退、中断恢复与后续编辑保护。界面测试覆盖中英文迁移预览、加密备份与恢复。
+- 精选下载需命中精确版本和 SHA-256。全家桶与独立包切换保留手动移除步骤。
+- 代理密码仅由主进程加密落盘。子进程使用回环端口。配置页只加载本地文件，IPC 限于窗口主 frame。
+- `npm test` 运行设置、更新、目录、打包文件、命令参数和转发器测试。`npm run test:ui` 使用隔离目录检查语言、主题、窗口、精选卡片、互斥、代理与托盘，登录项和更新响应使用模拟。构建命令见 [README](README.md)。
+- 校验规则来自 `.oxlintrc.json` 和 `.oxlintrc.format.json`。JavaScript 使用两空格缩进、单引号、无分号和多行尾逗号。
+
+## 旧版桌面壳
+
+以下约束仅适用于保留的旧桌面壳源码。Launcher 的构建、发布与验证使用上节入口。
+
+### 架构
 
 主进程使用 Electron 内置 Node，以 `ELECTRON_RUN_AS_NODE=1` 启动 dsh 服务。服务监听随机回环端口；主进程解析 stdout 就绪 URL 并加载到 BrowserWindow。
 

@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <style>
+      @media (max-width: 24px) {
+        .detail {display:none}
+        .eye {r:11px}
+        .launch {transform:translate(120px,132px) scale(1.22) translate(-120px,-132px)}
+      }
+    </style>
+    <linearGradient id="sea" x1=".25" x2=".7" y2="1">
+      <stop stop-color="#0e275b"/>
+      <stop offset=".56" stop-color="#103b9c"/>
+      <stop offset="1" stop-color="#2921a6"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".22" cy=".68" r=".8">
+      <stop stop-color="#008aff"/>
+      <stop offset="1" stop-color="#007dff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rim" x2=".55" y2="1">
+      <stop stop-color="#67eaff"/>
+      <stop offset=".5" stop-color="#358aff"/>
+      <stop offset="1" stop-color="#736dff"/>
+    </linearGradient>
+    <linearGradient id="whale" x1=".34" y1=".18" x2=".64" y2="1">
+      <stop stop-color="#ffffff"/>
+      <stop offset=".48" stop-color="#bcfaff"/>
+      <stop offset=".8" stop-color="#45deff"/>
+      <stop offset="1" stop-color="#37aaff"/>
+    </linearGradient>
+    <linearGradient id="fin" x1=".27" y1="0" x2=".68" y2="1">
+      <stop stop-color="#edffff"/>
+      <stop offset=".53" stop-color="#67f2ff"/>
+      <stop offset="1" stop-color="#4b9bff"/>
+    </linearGradient>
+    <linearGradient id="play" x2=".88" y2=".65">
+      <stop stop-color="#052665"/>
+      <stop offset="1" stop-color="#1453db"/>
+    </linearGradient>
+  </defs>
+  <rect x="3" y="3" width="250" height="250" rx="59" fill="url(#sea)"/>
+  <rect x="3" y="3" width="250" height="250" rx="59" fill="url(#glow)" stroke="url(#rim)" stroke-width="4"/>
+  <path class="detail" fill="#9cf4ff" d="M78 28Q81 49 102 52Q81 55 78 76Q75 55 54 52Q75 49 78 28Z"/>
+  <path fill="url(#whale)" d="M24 124C24 97 53 82 88 82C132 82 149 115 176 110C192 107 198 92 198 80C172 80 156 59 156 33C175 37 192 44 201 61C209 48 222 43 237 42C234 63 226 76 214 82C218 149 174 194 111 194C62 194 24 158 24 124Z"/>
+  <path class="detail" fill="#308eff" fill-opacity=".52" d="M25 133C40 155 69 163 97 163C150 163 190 148 209 121C197 167 155 194 111 194C68 194 32 167 25 133Z"/>
+  <path fill="url(#fin)" d="M110 174C112 163 136 162 153 175C166 184 170 201 187 218C149 218 105 194 110 174Z"/>
+  <circle class="eye" cx="57" cy="123" r="8.5" fill="#062761"/>
+  <path class="launch" fill="url(#play)" d="M99 110Q99 101 107 105L146 127Q154 132 146 137L107 159Q99 163 99 154Z"/>
+</svg>

@@ -41,6 +41,10 @@ function workspace(text) {
   const config = doc.toJS({ maxAliasCount: 50 }) ?? {}
   if (config.nodeLinker !== undefined && !['isolated', 'hoisted'].includes(config.nodeLinker)) throw new Error('不支持此依赖布局')
   if (config.autoInstallPeers !== undefined && typeof config.autoInstallPeers !== 'boolean') throw new Error('请检查 YAML 格式')
+  if ('dangerously-allow-all-builds' in config ||
+      (config.dangerouslyAllowAllBuilds !== undefined && typeof config.dangerouslyAllowAllBuilds !== 'boolean')) {
+    throw new Error('请检查 YAML 格式')
+  }
   if ((config.packages !== undefined && (!Array.isArray(config.packages) || config.packages.some(p => p !== '.'))) ||
     (config.modulesDir && config.modulesDir !== MODULES) || config.virtualStoreDir || config.lockfileDir ||
     config['modules-dir'] || config['virtual-store-dir'] || config['lockfile-dir']) {
@@ -82,7 +86,7 @@ function dependencies(dir) {
   return names
 }
 
-/** Environment status for the active web profile. */
+/** Environment status for one profile. */
 function inspect(dir) {
   const text = read(path.join(dir, WORKSPACE))
   const actual = installedLayout(dir)
@@ -90,9 +94,12 @@ function inspect(dir) {
   const missing = names.filter(name => !fs.existsSync(path.join(dir, MODULES, name, MANIFEST)))
   let configured = null
   let proposed = DEFAULTS
+  let allowAll = false
   let error
   try {
-    configured = workspace(text ?? '').get('nodeLinker') || null
+    const doc = workspace(text ?? '')
+    configured = doc.get('nodeLinker') || null
+    allowAll = doc.get('dangerouslyAllowAllBuilds') === true
     proposed = recommended(text)
   } catch (reason) { error = reason.message }
   let state = 'ready'
@@ -101,7 +108,7 @@ function inspect(dir) {
   else if (missing.length || (!actual && names.length)) state = 'incomplete'
   else if (actual && actual !== (configured || 'isolated')) state = 'mismatch'
   else if (configured !== 'hoisted' || actual === 'isolated') state = 'legacy'
-  return { dir, text, configured, actual, count: names.length, missing, state, proposed, error, revision: revision(dir) }
+  return { dir, text, configured, actual, allowAll, count: names.length, missing, state, proposed, error, revision: revision(dir) }
 }
 
 /** Unmanaged desktop stubs and manually installed packages have no lockfile entry. */
@@ -122,7 +129,9 @@ function preserveExtras(old, target, names) {
 
 /** One transaction per profile. Its journal also covers interrupted starts and manual restores. */
 function environment(dir) {
-  const root = path.resolve(dir, '../../backups/plugin-environment')
+  const desktop = path.basename(dir) === 'desktop'
+  const root = path.resolve(dir, '../../backups', desktop ? 'desktop-plugin-environment' : 'plugin-environment')
+  const managed = desktop ? [MANIFEST, WORKSPACE, LOCK] : FILES
   const modules = path.join(dir, MODULES)
   const marker = path.join(root, 'pending.json')
   const location = (id) => {
@@ -136,21 +145,27 @@ function environment(dir) {
     for (const entry of [path.dirname(dir), dir, modules, path.dirname(root), root, marker]) checkPath(entry)
     for (const file of FILES) checkPath(path.join(dir, file))
   }
-  function backups() {
+  function backups(actual) {
     if (!fs.existsSync(root)) return []
+    const manifest = read(path.join(dir, MANIFEST))
     return fs.readdirSync(root).filter(id => BACKUP_ID.test(id) && fs.existsSync(path.join(location(id), 'complete')))
       .sort().reverse().map((id) => {
         const folder = location(id)
-        return { id, time: Number(id.split('-')[0]), layout: installedLayout(folder),
-          compatible: read(path.join(folder, MANIFEST)) === read(path.join(dir, MANIFEST)) }
+        const saved = read(path.join(folder, 'config-only'))
+        const configOnly = saved !== null
+        const layout = configOnly ? saved || null : installedLayout(folder)
+        const matches = !configOnly || layout === actual
+        return { id, time: Number(id.split('-')[0]), layout, configOnly,
+          compatible: matches && read(path.join(folder, MANIFEST)) === manifest }
       })
   }
   function status() {
     safePaths()
-    return { ...inspect(dir), defaults: DEFAULTS, backups: backups(), pending: fs.existsSync(marker) }
+    const state = inspect(dir)
+    return { ...state, defaults: DEFAULTS, backups: backups(state.actual), pending: fs.existsSync(marker) }
   }
   /** Absent files in the snapshot were created by this operation. Keep them with the failed install. */
-  function applyFiles(folder, files = FILES) {
+  function applyFiles(folder, files = managed) {
     for (const file of files) {
       const from = path.join(folder, file), target = path.join(dir, file)
       checkPath(from)
@@ -164,8 +179,14 @@ function environment(dir) {
     safePaths()
     const journal = read(marker)
     if (!journal) return false
-    const { id, hadModules, restore } = JSON.parse(journal)
+    const { id, hadModules, restore, configOnly } = JSON.parse(journal)
     const folder = location(id), previous = path.join(folder, MODULES)
+    if (!fs.existsSync(path.join(folder, MANIFEST))) throw new Error('无效的备份')
+    if (configOnly) {
+      applyFiles(folder, [WORKSPACE])
+      fs.unlinkSync(marker)
+      return true
+    }
     if (fs.existsSync(previous) || !hadModules) {
       if (fs.existsSync(modules)) {
         const source = restore && path.join(location(restore), MODULES)
@@ -183,30 +204,51 @@ function environment(dir) {
     const state = status()
     if (state.pending || request.revision !== state.revision) throw new Error('环境已更改，请重新检测')
     if (request.action === 'restore') {
-      if (!state.backups.some(b => b.id === request.id && b.compatible)) throw new Error('无效的备份')
-      return { restore: request.id }
+      const backup = state.backups.find(b => b.id === request.id && b.compatible)
+      if (!backup) throw new Error('无效的备份')
+      const source = path.join(location(backup.id), WORKSPACE)
+      checkPath(source)
+      return { restore: request.id, configOnly: backup.configOnly, text: read(source) }
     }
-    if (!['migrate', 'edit', 'reinstall', 'reset'].includes(request.action)) throw new Error('无效操作')
+    if (!['migrate', 'edit', 'reinstall', 'reset', 'policy'].includes(request.action)) throw new Error('无效操作')
     let text = request.text
+    if (request.action === 'policy') {
+      if (typeof request.enabled !== 'boolean') throw new Error('无效操作')
+      const doc = workspace(state.text ?? DEFAULTS)
+      if (!doc.contents) doc.contents = doc.createNode({})
+      doc.set('dangerouslyAllowAllBuilds', request.enabled)
+      text = doc.toString({ lineWidth: 0 })
+    }
     if (request.action === 'migrate') text = recommended(state.text)
     if (request.action === 'reset') text = DEFAULTS
     if (request.action === 'reinstall') text = state.text ?? DEFAULTS
     const layout = workspace(text).get('nodeLinker') ?? 'isolated'
-    return { text, layout }
+    const configOnly = desktop && (request.action === 'policy' ||
+      (['edit', 'reset'].includes(request.action) && layout === (state.actual || state.configured || 'isolated')))
+    return { text, layout, configOnly }
   }
   /** Caller holds the desktop operation lock and the server is stopped until activation. */
   async function replace(request, install, intact) {
-    const { restore, text, layout } = plan(request)
+    const { restore, text, layout, configOnly } = plan(request)
     const id = Date.now() + '-' + randomUUID().slice(0, 8)
     const folder = location(id)
     const previous = path.join(folder, MODULES)
     fs.mkdirSync(folder, { recursive: true, mode: 0o700 })
-    for (const file of FILES) {
+    for (const file of configOnly ? [MANIFEST, WORKSPACE] : managed) {
       const source = path.join(dir, file)
       if (fs.existsSync(source)) fs.copyFileSync(source, path.join(folder, file))
     }
     const hadModules = fs.existsSync(modules)
-    write(marker, JSON.stringify({ id, hadModules, restore }))
+    if (configOnly) write(path.join(folder, 'config-only'), installedLayout(dir) || '')
+    write(marker, JSON.stringify({ id, hadModules, restore, configOnly }))
+    if (configOnly) {
+      if (restore) applyFiles(location(restore), [WORKSPACE])
+      else write(path.join(dir, WORKSPACE), text)
+      return () => {
+        write(path.join(folder, 'complete'), 'ok')
+        fs.unlinkSync(marker)
+      }
+    }
     if (hadModules) fs.renameSync(modules, previous)
     if (restore) {
       const source = location(restore)
@@ -225,7 +267,7 @@ function environment(dir) {
           throw new Error('插件校验失败' + ' ' + name)
         }
       }
-      preserveExtras(previous, modules, names)
+      if (!desktop) preserveExtras(previous, modules, names)
     }
     return () => {
       if (restore) fs.unlinkSync(path.join(location(restore), 'complete'))
@@ -233,7 +275,7 @@ function environment(dir) {
       fs.unlinkSync(marker)
     }
   }
-  return { status, plan, replace, recover, root }
+  return { status, plan, replace, recover, root, pending: () => fs.existsSync(marker) }
 }
 
 module.exports = { environment, workspace, recommended }

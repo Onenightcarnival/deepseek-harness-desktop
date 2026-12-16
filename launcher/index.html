@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DSH Launcher</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="migration.css">
+<script defer src="catalog-icons.js"></script>
+<script defer src="migration-ui.js"></script>
+<script defer src="environment-ui.js"></script>
+<script defer src="installer-ui.js"></script>
+<script defer src="ui.js"></script>
+<script defer src="currents.js"></script>
+</head>
+<body>
+<aside>
+  <div class="brand"><img width="42" height="42" src="mark.svg" alt=""><strong>DSH <span>Launcher</span></strong></div>
+  <nav>
+    <button data-page="home"><svg viewBox="0 0 24 24"><path d="M8 15c-2-1-3-1-5-1l3-5 4-1C13 4 17 3 21 3c0 5-2 9-6 12l-1 4-5 2c0-2 0-4-1-6ZM6 18l-3 3"/><circle cx="15" cy="9" r="1.8"/></svg><span data-t="home"></span></button>
+    <button data-page="featured"><svg viewBox="0 0 24 24"><path d="M10 4q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9ZM19 2v6m-3-3h6"/></svg><span data-t="featured"></span></button>
+    <button data-page="plugins"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 17h7m-3.5-3.5v7"/></svg><span data-t="plugins"></span></button>
+    <button data-page="environment"><svg viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg><span data-t="environment"></span></button>
+    <button data-page="network"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4" ry="9.5"/><path d="M3 12h18"/></svg><span data-t="network"></span></button>
+    <button data-page="settings"><svg viewBox="0 0 24 24"><path d="M4 6h7m4 0h5M4 12h3m4 0h9M4 18h9m4 0h3"/><circle cx="13" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="15" cy="18" r="2"/></svg><span data-t="settings"></span></button>
+    <button data-page="migration" id="migrationNav" hidden><svg viewBox="0 0 24 24"><path d="M3 7h17l-4-4m5 14H4l4 4"/></svg><span data-t="migration"></span></button>
+  </nav>
+  <div class="tide" aria-hidden="true"><canvas></canvas></div>
+  <footer><small id="build"></small></footer>
+</aside>
+<main>
+  <header>
+    <h1 id="title">DSH Launcher</h1>
+    <div class="row">
+      <button id="github" aria-label="GitHub" title="GitHub">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M12 .3a12 12 0 0 0-3.79 23.39c.6.11.82-.26.82-.58v-2.24c-3.34.73-4.04-1.42-4.04-1.42-.55-1.39-1.34-1.76-1.34-1.76-1.09-.74.08-.73.08-.73 1.21.09 1.84 1.24 1.84 1.24 1.07 1.83 2.81 1.3 3.5.99.11-.78.42-1.31.76-1.61-2.66-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.52.12-3.17 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.29-1.55 3.29-1.23 3.29-1.23.66 1.65.25 2.87.12 3.17.77.84 1.24 1.91 1.24 3.22 0 4.61-2.81 5.62-5.49 5.92.43.37.81 1.1.81 2.22v3.32c0 .32.22.7.83.58A12 12 0 0 0 12 .3Z"/>
+        </svg>
+      </button>
+      <button id="refresh"><svg class="line" viewBox="0 0 24 24"><path d="M20 5v6h-6M4 19v-6h6M20 11a8 8 0 0 0-14-4M4 13a8 8 0 0 0 14 4"/></svg><span data-t="refreshAction"></span></button>
+    </div>
+  </header>
+  <output hidden id="notice" role="status"></output>
+  <section id="home">
+    <article class="hero">
+      <div class="whale" aria-hidden="true"></div>
+      <canvas class="currents" aria-hidden="true"></canvas>
+      <div class="brief">
+        <div class="row"><b class="badge" id="state"></b><span id="version"></span></div>
+        <h2>DeepSeek <span>Harness</span></h2>
+        <p id="hint" hidden></p>
+        <div class="row actions">
+          <button class="primary" id="start"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M3 2.8q0-1.6 1.5-.8L14 7.2q1.4.8 0 1.6L4.5 14Q3 14.8 3 13.2Z"/></svg><span id="startText"></span></button>
+          <button id="select"><svg class="line" viewBox="0 0 24 24"><path d="M3 18V5h7l3 3h8v3M3 19l3-8h16l-3 8H3z"/></svg><span data-t="select"></span></button>
+          <button id="manageDesktop" aria-expanded="false" aria-controls="clientTools" aria-label="Desktop"><svg class="line" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+        </div>
+      </div>
+    </article>
+    <article id="transfer" hidden aria-live="polite">
+      <div class="row"><strong class="grow" id="transferTitle"></strong><span id="transferSize"></span></div>
+      <progress id="transferBar" max="1" value="0"></progress>
+      <p id="transferInfo"></p>
+      <div class="row" id="transferActions"></div>
+    </article>
+    <article id="clientTools" hidden>
+      <div class="row"><strong class="grow" data-t="manageDesktop"></strong><button class="link" id="official" data-t="site"></button></div>
+      <div class="row">
+        <button data-setup="check" data-t="checkDesktop"></button>
+        <button data-setup="local" data-t="localSetup"></button>
+        <button data-setup="directory" data-t="appDirectory"></button>
+        <button data-setup="data" data-t="dataDirectory"></button>
+        <button data-setup="apps" data-t="windowsApps"></button>
+      </div>
+    </article>
+    <article class="group">
+      <div>
+        <svg class="line" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
+        <span data-t="network"></span><span class="value" id="proxyMode"></span>
+      </div>
+      <div>
+        <svg class="line" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"/></svg>
+        <span data-t="installed"></span><span class="value" id="count"></span>
+      </div>
+      <div><svg class="line" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg><span data-t="location"></span><code id="location"></code><button data-copy="location"></button></div>
+      <div><svg class="line" viewBox="0 0 24 24"><path d="M3 18V5h7l3 3h8v3M3 19l3-8h16l-3 8H3z"/></svg><span data-t="profile"></span><code id="dir"></code><button data-copy="dir"></button></div>
+    </article>
+  </section>
+  <section id="plugins" hidden>
+    <p class="guard"></p>
+    <article class="add">
+      <form id="add" class="row"><input id="spec" placeholder="@scope/plugin@1.0.0" required maxlength="300" aria-label="npm"><button class="primary" data-t="add"></button></form>
+      <div class="row"><button id="archive" data-t="archive"></button><button id="folder" data-t="folder"></button><button id="open" class="link" data-t="open"></button></div>
+    </article>
+    <h3 data-t="installed"></h3><div id="installed"></div>
+  </section>
+  <section id="environment" hidden></section>
+  <dialog id="envDialog"></dialog>
+  <section id="featured" hidden>
+    <div class="row"><span class="grow" id="match"></span><button id="releases" class="link">GitHub ↗</button></div>
+    <p class="guard"></p><div id="catalog"></div>
+  </section>
+  <section id="settings" hidden>
+    <div id="general">
+      <article class="options" id="desktopControls">
+        <h3><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg><span data-t="desktopControls"></span></h3>
+        <label data-tip="accountScope"><span data-t="accountMenu"></span><input type="checkbox" role="switch" id="accountMenu" disabled></label>
+        <label><span data-t="sessionLog"></span><input type="checkbox" role="switch" id="sessionLog" disabled></label>
+        <label data-tip="updateScope"><span data-t="nativeUpdates"></span><input type="checkbox" role="switch" id="nativeUpdates" disabled></label>
+        <p id="desktopHint" hidden></p>
+      </article>
+      <article class="options">
+        <h3><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/></svg><span data-t="appearance"></span></h3>
+        <label><span data-t="language"></span><select name="language">
+          <option value="system" data-t="auto"></option><option value="zh">简体中文</option><option value="en">English</option>
+        </select></label>
+        <label><span data-t="theme"></span><select name="theme">
+          <option value="system" data-t="auto"></option><option value="light" data-t="light"></option><option value="dark" data-t="dark"></option>
+        </select></label>
+        <label><span data-t="showMigration"></span><input type="checkbox" role="switch" id="showMigration"></label>
+      </article>
+      <article class="options">
+        <h3><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v10M6.5 5a9 9 0 1 0 11 0"/></svg><span data-t="startup"></span></h3>
+        <label><span data-t="openAtLogin"></span><input type="checkbox" role="switch" name="openAtLogin"></label>
+        <label><span data-t="startMinimized"></span><input type="checkbox" role="switch" name="startMinimized"></label>
+        <label data-tip="wakeScope"><span data-t="keepAwake"></span><input type="checkbox" role="switch" name="keepAwake"></label>
+      </article>
+      <article class="options">
+        <h3><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13l4-9h10l4 9v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM3 13h5l2 3h4l2-3h5"/></svg><span data-t="tray"></span></h3>
+        <label data-tip="trayScope"><span data-t="trayIcon"></span><input type="checkbox" role="switch" name="trayIcon"></label>
+        <label><span data-t="minimizeToTray"></span><input type="checkbox" role="switch" name="minimizeToTray"></label>
+        <label><span data-t="closeToTray"></span><input type="checkbox" role="switch" name="closeToTray"></label>
+      </article>
+    </div>
+    <article id="updateBox">
+      <div class="row"><h3 data-t="launcherUpdates"></h3><span id="currentVersion" class="grow"></span><button id="check" data-t="check"></button></div>
+      <div class="row" id="updateResult" hidden><span class="grow" id="updateMessage" role="status"></span><button class="primary" id="openUpdate" data-t="openUpdate" hidden></button></div>
+    </article>
+  </section>
+  <section id="migration" hidden></section>
+  <dialog id="migrationConfirm"></dialog>
+  <section id="network" hidden>
+    <form id="proxy">
+      <article>
+        <label><span data-t="mode"></span><select name="mode"><option value="none" data-t="none"></option><option value="system" data-t="system"></option><option value="manual" data-t="manual"></option></select></label>
+        <div id="manual">
+          <label><span data-t="host"></span><input name="host" placeholder="127.0.0.1"></label>
+          <label><span data-t="port"></span><input name="port" type="number" min="1" max="65535" placeholder="7890"></label>
+          <label><span data-t="bypass"></span><input name="bypass" placeholder="*.example.com, 10.*"></label>
+          <label><span data-t="login"></span><input name="login" autocomplete="off"></label>
+          <label data-tip="passwordHint"><span data-t="password"></span><input name="password" type="password" autocomplete="off"></label>
+        </div>
+      </article>
+      <div class="row"><button class="primary" data-t="save"></button><button type="button" id="test" data-t="test"></button></div>
+    </form>
+  </section>
+</main>
+</body>
+</html>

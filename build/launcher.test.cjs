@@ -1,0 +1,305 @@
+'use strict'
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const http = require('node:http')
+const os = require('node:os')
+const path = require('node:path')
+const test = require('node:test')
+const desktop = require('../launcher/desktop.js')
+const { createForwarder } = require('../proxy-forward.js')
+const pkg = require('../package.json')
+const { preferences, chinese } = require('../launcher/preferences.js')
+const { latestVersion, checkUpdate } = require('../launcher/updates.js')
+const { desktopSettings, setDesktopSetting, applyDesktopDefaults } = require('../launcher/desktop-settings.js')
+const yaml = require('yaml')
+const { configureUpdates } = require('../launcher/update-policy.js')
+
+test('内置更新默认停用，版本源与界面恢复不影响其他配置', (t) => {
+  const write = fixture(t)
+  const home = path.dirname(write('anchor'))
+  const client = { exe: write('client/DeepSeek Harness.exe'), version: '0.3.0-rc.2' }
+  const text = 'provider: generic\nurl: https://download.deepseek.com/dsh-desk/feeds/win-x64/\nchannel: stable\n'
+  const source = write('client/resources/app-update.yml', text)
+  const patch = write('profiles/desktop/cordis.patch.yml', '# keep\n- insert:\n    - id: original\n      name: example\n')
+  const saved = source + '.launcher-disabled-' + client.version
+  const read = () => fs.readFileSync(patch, 'utf8')
+  configureUpdates(home, client, false)
+  assert.equal(fs.readFileSync(saved, 'utf8'), text)
+  assert.ok(!fs.existsSync(source))
+  const first = read()
+  assert.match(first, /# keep/)
+  assert.equal(yaml.parse(first)[1].insert[0].id, 'dsh-launcher-update-settings')
+  configureUpdates(home, client, false)
+  assert.equal(read(), first)
+  fs.writeFileSync(source, text)
+  configureUpdates(home, client, false)
+  assert.ok(!fs.existsSync(source))
+  configureUpdates(home, client, true)
+  assert.deepEqual(yaml.parse(read()), [{ insert: [{ id: 'original', name: 'example' }] }])
+  assert.equal(fs.readFileSync(source, 'utf8'), text)
+  assert.ok(!fs.existsSync(saved))
+})
+
+test('更新策略不替换未知来源、冲突备份或用户同名配置', (t) => {
+  const write = fixture(t)
+  const home = path.dirname(write('anchor'))
+  const client = { exe: write('client/DeepSeek Harness.exe'), version: '0.3.0-rc.2' }
+  const source = write('client/resources/app-update.yml', 'url: https://example.org/')
+  const patch = write('profiles/desktop/cordis.patch.yml', '[]')
+  const change = () => configureUpdates(home, client, false)
+  assert.throws(change, /updateConflict/)
+  assert.equal(fs.readFileSync(patch, 'utf8'), '[]')
+  const official = 'provider: generic\nurl: https://download.deepseek.com/dsh-desk/feeds/win-x64/'
+  fs.writeFileSync(source, official)
+  const saved = write('client/resources/app-update.yml.launcher-disabled-0.3.0-rc.2', 'other')
+  assert.throws(change, /updateConflict/)
+  assert.equal(fs.readFileSync(saved, 'utf8'), 'other')
+  fs.unlinkSync(saved)
+  fs.writeFileSync(patch, '- insert: [{ id: dsh-launcher-update-settings, name: user-entry }]')
+  assert.throws(change, /updateConflict/)
+  assert.equal(fs.readFileSync(source, 'utf8'), official)
+})
+
+test('官方客户端菜单与日志独立，保留账号配置、注释和已有通知策略', (t) => {
+  const write = fixture(t)
+  const home = path.dirname(write('anchor'))
+  const file = write('profiles/desktop/cordis.patch.yml', [
+    '# keep settings', '- id: ui-settings-account', '  config: { step: 2, usage: compact }',
+    '- id: ui-account-notifications', '  disabled: true',
+    '- id: session-log-deepseek', '  config: { enabled: false, maxBytes: 50000 }',
+    '- id: unrelated', '  config: { env: !!js env.EXAMPLE }', '',
+  ].join('\n'))
+  const first = desktopSettings(home)
+  assert.equal(first.accountMenu, false)
+  assert.equal(first.pendingDefaults, true)
+  assert.equal(first.sessionLog, false)
+  setDesktopSetting(home, 'accountMenu', false, first.revision)
+  assert.equal(desktopSettings(home).accountMenu, false)
+  assert.throws(() => setDesktopSetting(home, 'sessionLog', true, first.revision), /settingsChanged/)
+  setDesktopSetting(home, 'accountMenu', true, desktopSettings(home).revision)
+  assert.equal(desktopSettings(home).sessionLog, false)
+  setDesktopSetting(home, 'sessionLog', true, desktopSettings(home).revision)
+  const result = fs.readFileSync(file, 'utf8')
+  assert.match(result, /# keep settings/)
+  assert.match(result, /!!js env.EXAMPLE/)
+  const rows = yaml.parse(result, { logLevel: 'silent' })
+  assert.deepEqual(rows[0].config, { step: 2, usage: 'compact' })
+  assert.equal(rows[1].disabled, true)
+  assert.deepEqual(rows[2].config, { enabled: true, maxBytes: 50000 })
+})
+
+test('空配置只写入指定字段，主目录覆盖、重复行和损坏文件不改写', (t) => {
+  const write = fixture(t)
+  const home = path.dirname(write('anchor'))
+  const key = 'profiles/desktop/cordis.patch.yml'
+  const apply = (name, value) => setDesktopSetting(home, name, value, desktopSettings(home).revision)
+  assert.equal(desktopSettings(home).sessionLog, false)
+  apply('sessionLog', false)
+  assert.deepEqual(yaml.parse(fs.readFileSync(path.join(home, key), 'utf8')), [{ id: 'session-log-deepseek', config: { enabled: false } }])
+  apply('accountMenu', false)
+  assert.equal(yaml.parse(fs.readFileSync(path.join(home, key), 'utf8')).filter(r => r.disabled).length, 2)
+  apply('accountMenu', true)
+  assert.ok(!fs.readFileSync(path.join(home, key), 'utf8').includes('ui-account-notifications'))
+  write('cordis.patch.yml', '- id: session-log-deepseek\n  config: { enabled: true }\n')
+  assert.equal(desktopSettings(home).sessionLog, null)
+  assert.throws(() => apply('sessionLog', false), /settingsLocked/)
+  assert.throws(() => apply('other', true), /settingsLocked/)
+  for (const bad of ['- id: ui-settings-account\n- id: ui-settings-account\n', '[broken']) {
+    const file = write(key, bad)
+    assert.throws(() => apply('accountMenu', false), /settingsLocked/)
+    assert.equal(fs.readFileSync(file, 'utf8'), bad)
+  }
+})
+
+test('首次启动前同时关闭账号菜单、通知和上传，保留用户后续选择', (t) => {
+  const write = fixture(t)
+  const home = path.dirname(write('anchor'))
+  const dir = path.join(home, 'profiles/desktop')
+  const file = path.join(dir, 'cordis.patch.yml')
+  const before = desktopSettings(home)
+  assert.equal(before.accountMenu, false)
+  assert.equal(before.sessionLog, false)
+  assert.ok(!fs.existsSync(dir))
+  applyDesktopDefaults(home)
+  assert.deepEqual(fs.readdirSync(dir), ['cordis.patch.yml'])
+  const rows = yaml.parse(fs.readFileSync(file, 'utf8'))
+  assert.equal(rows.find(r => r.id === 'ui-settings-account').disabled, true)
+  assert.equal(rows.find(r => r.id === 'ui-account-notifications').disabled, true)
+  assert.equal(rows.find(r => r.id === 'session-log-deepseek').config.enabled, false)
+  assert.equal(desktopSettings(home).pendingDefaults, false)
+  for (const key of ['accountMenu', 'sessionLog']) setDesktopSetting(home, key, true, desktopSettings(home).revision)
+  const enabled = fs.readFileSync(file, 'utf8')
+  applyDesktopDefaults(home)
+  assert.equal(fs.readFileSync(file, 'utf8'), enabled)
+  assert.equal(desktopSettings(home).accountMenu, true)
+  assert.equal(desktopSettings(home).sessionLog, true)
+})
+
+test('升级只填缺项，保留显式选择、其他配置以及共享层，异常文件不覆盖', (t) => {
+  const write = fixture(t)
+  const home = path.dirname(write('anchor'))
+  const key = 'profiles/desktop/cordis.patch.yml'
+  const file = write(key, '# keep\n- id: ui-settings-account\n  config: { step: 3 }\n- id: session-log-deepseek\n  config: { enabled: true }\n')
+  applyDesktopDefaults(home)
+  const saved = fs.readFileSync(file, 'utf8')
+  assert.match(saved, /# keep/)
+  assert.equal(yaml.parse(saved)[0].config.step, 3)
+  assert.equal(yaml.parse(saved)[0].disabled, true)
+  assert.equal(desktopSettings(home).sessionLog, true)
+  write(key, '- id: ui-settings-account\n  disabled: false\n- id: session-log-deepseek\n  config: { maxBytes: 50000 }\n')
+  applyDesktopDefaults(home)
+  assert.equal(desktopSettings(home).accountMenu, true)
+  assert.deepEqual(yaml.parse(fs.readFileSync(file, 'utf8'))[1].config, { maxBytes: 50000, enabled: false })
+  write(key, '[]')
+  write('cordis.patch.yml', '- id: session-log-deepseek\n  config: { enabled: true }\n')
+  applyDesktopDefaults(home)
+  assert.equal(desktopSettings(home).sessionLog, null)
+  assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /session-log-deepseek/)
+  write(key, '[broken')
+  assert.throws(() => applyDesktopDefaults(home), /defaultsFailed/)
+  assert.equal(fs.readFileSync(file, 'utf8'), '[broken')
+})
+
+test('语言、主题及托盘联动', () => {
+  assert.equal(chinese('system', 'zh-CN'), true)
+  assert.equal(chinese('en', 'zh-CN'), false)
+  assert.equal(chinese('zh', 'en-US'), true)
+  assert.equal(preferences().trayIcon, true)
+  const hidden = { trayIcon: false, minimizeToTray: true, startMinimized: true, closeToTray: true, theme: 'invalid' }
+  assert.deepEqual(preferences(hidden), {
+    trayIcon: false, minimizeToTray: false, startMinimized: false, closeToTray: false, keepAwake: false,
+    openAtLogin: false, language: 'system', theme: 'system',
+  })
+  assert.equal(preferences({ startMinimized: true }).startMinimized, true)
+})
+
+test('更新按版本号选择 Windows Launcher，跳过旧壳、草稿和不含安装包的版本', async () => {
+  const release = version => ({
+    tag_name: 'launcher-v' + version, assets: [{ name: 'DSH-Launcher-Setup-' + version + '-win-x64.exe' }],
+  })
+  const list = [
+    { ...release('8.0.0'), tag_name: 'v8.0.0' }, { ...release('7.0.0'), draft: true }, { ...release('6.0.0'), assets: [] },
+    release('bad'), release('0.4.0-alpha.9'), release('0.4.0-alpha.10'),
+  ]
+  assert.equal(latestVersion(list.slice(0, 4)), null)
+  assert.equal(latestVersion([...list, release('0.4.0')]), '0.4.0')
+  const fetch = async () => ({ ok: true, json: async () => list })
+  assert.deepEqual(await checkUpdate(fetch, '0.4.0-alpha.9'), { latest: '0.4.0-alpha.10', available: true })
+  assert.equal((await checkUpdate(fetch, '0.4.0')).available, false)
+  await assert.rejects(checkUpdate(async () => ({ ok: false, status: 403 }), '0.4.0'), /GitHub API 403/)
+})
+
+function fixture(t) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'DSH launcher & tests-'))
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }))
+  return (file, data = '') => {
+    const dest = path.join(root, file)
+    fs.mkdirSync(path.dirname(dest), { recursive: true })
+    fs.writeFileSync(dest, typeof data === 'string' ? data : JSON.stringify(data))
+    return dest
+  }
+}
+
+test('同名旧壳、缺失 CLI 及错误的包标识均不可启动', (t) => {
+  const write = fixture(t)
+  const exe = write('DeepSeek Harness.exe')
+  write('resources/dsh/package.json', {})
+  assert.equal(desktop.inspectDesktop(exe), null)
+  write('resources/runtime/cli/bin/dsh.cmd')
+  const cli = write('resources/app.asar/dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js')
+  const version = '0.3.0-rc.2'
+  write('resources/app.asar/package.json', { name: 'deepseek-harness-desktop', version })
+  assert.equal(desktop.inspectDesktop(exe), null)
+  write('resources/app.asar/package.json', { name: '@deepseek-ai/dsh-desktop', version })
+  assert.deepEqual(desktop.inspectDesktop(exe), { exe, version, cli })
+})
+
+test('web 独立，desktop 初始化后按声明读取插件', (t) => {
+  const write = fixture(t)
+  const home = path.dirname(write('a'))
+  assert.equal(desktop.desktopHome(home, '~/custom'), path.join(home, 'custom'))
+  const pkg = { name: 'dsh-profile-desktop', dependencies: { '@scope/demo': '1', '../bad': '1' }, dsh: { profile: { bundles: [] } } }
+  write('profiles/web/package.json', pkg)
+  assert.equal(desktop.profileInfo(home).initialized, false)
+  write('profiles/desktop/package.json', '!')
+  assert.equal(desktop.profileInfo(home).invalid, true)
+  write('profiles/desktop/package.json', pkg)
+  write('profiles/desktop/node_modules/@scope/demo/package.json', { version: '1.2.3' })
+  const profile = desktop.profileInfo(home)
+  assert.deepEqual(profile.plugins, [{ name: '@scope/demo', version: '1.2.3' }])
+  assert.deepEqual(desktop.pluginArgs('remove', '@scope/demo', profile), ['remove', '@scope/demo'])
+  assert.throws(() => desktop.pluginArgs('remove', 'other', profile))
+  assert.deepEqual(desktop.pluginArgs('add', '@scope/demo@1.0.0-rc.1', profile), ['add', '@scope/demo@1.0.0-rc.1'])
+  for (const input of ['--help', 'file:abc', 'name & del', '../demo']) assert.throws(() => desktop.pluginArgs('add', input, profile))
+})
+
+test('代理与 CLI 参数独立，密码和继承的代理不进入客户端', () => {
+  const client = { exe: 'DeepSeek Harness.exe', cli: 'app.asar/cli.js' }
+  const source = { Electron_Run_As_Node: '1', Https_Proxy: 'old', ALL_PROXY: 'old' }
+  const direct = desktop.command(client, 'home', { mode: 'none' }, 9, null, source)
+  assert.deepEqual(direct.env, { DSH_HOME: 'home' })
+  assert.deepEqual(direct.args, ['--no-proxy-server'])
+  const manual = { mode: 'manual', password: 'secret' }
+  const proxied = desktop.command(client, 'home', manual, 9999, null, source)
+  assert.equal(proxied.env.HTTPS_PROXY, 'http://127.0.0.1:9999')
+  assert.equal(proxied.args[0], '--proxy-server=' + proxied.env.HTTPS_PROXY)
+  assert.ok(!JSON.stringify(proxied).includes('secret'))
+  assert.throws(() => desktop.command(client, 'home', manual, 0))
+  const spec = 'file:D:/a b & c.tgz'
+  const cli = desktop.command(client, 'home', manual, 9999, ['add', spec], source)
+  assert.equal(cli.env.ELECTRON_RUN_AS_NODE, '1')
+  assert.deepEqual(cli.args, ['--expose-internals', client.cli, 'plugin', '--profile', 'desktop', 'add', spec])
+})
+
+test('回环转发器将外部 HTTP 请求交给指定代理', async (t) => {
+  const upstream = http.createServer((req, res) => res.end(req.url))
+  await new Promise(resolve => upstream.listen(0, '127.0.0.1', resolve))
+  t.after(() => upstream.close())
+  const fwd = await createForwarder({ getConfig: () => ({ mode: 'manual', host: '127.0.0.1', port: upstream.address().port }) })
+  t.after(() => fwd.close())
+  const target = 'http://example.invalid/test'
+  const result = await new Promise((resolve, reject) => {
+    http.get({ host: '127.0.0.1', port: fwd.port, path: target, agent: false }, (res) => {
+      let body = ''
+      res.on('data', (chunk) => { body += chunk })
+      res.on('end', () => resolve(body))
+    }).on('error', reject)
+  })
+  assert.equal(result, target)
+})
+
+test('Windows Launcher 与旧壳使用不同的安装及发布标识', () => {
+  assert.equal(pkg.main, 'launcher/main.js')
+  assert.notEqual(pkg.build.appId, 'ai.deepseek.harness.desktop')
+  assert.equal(pkg.build.win.requestedExecutionLevel, 'asInvoker')
+  assert.equal(pkg.build.afterPack, undefined)
+  assert.deepEqual(pkg.build.extraResources, [{ from: pkg.build.win.icon, to: 'launcher-${version}.ico' }])
+  assert.equal(pkg.author, 'onenightcarnival')
+  const hook = fs.readFileSync(path.join(__dirname, '..', pkg.build.nsis.include), 'utf8')
+  assert.ok(hook.includes('"DisplayIcon" "$INSTDIR\\resources\\launcher-${VERSION}.ico"'))
+  assert.ok(hook.includes('"Publisher" "${COMPANY_NAME}"'))
+  assert.equal(pkg.build.publish, null)
+})
+
+test('Windows 安装器、卸载器、主窗口和托盘共用多尺寸 ICO', () => {
+  const icon = pkg.build.win.icon
+  assert.equal(icon, 'launcher/launcher.ico')
+  assert.equal(pkg.build.nsis.installerIcon, icon)
+  assert.equal(pkg.build.nsis.uninstallerIcon, icon)
+  for (const file of [icon, 'launcher/mark.svg', 'launcher/whale-light.webp', 'launcher/whale-dark.webp']) {
+    assert.ok(pkg.build.files.includes(file) && fs.existsSync(path.join(__dirname, '..', file)))
+  }
+  const bytes = fs.readFileSync(path.join(__dirname, '..', icon))
+  assert.equal(bytes.readUInt16LE(2), 1)
+  const sizes = []
+  for (let i = 0; i < bytes.readUInt16LE(4); i++) {
+    const entry = 6 + i * 16
+    const offset = bytes.readUInt32LE(entry + 12)
+    const size = bytes[entry] || 256
+    assert.equal(bytes.readUInt32BE(offset), 0x89504e47)
+    assert.equal(bytes.readUInt32BE(offset + 16), size)
+    assert.equal(bytes.readUInt32BE(offset + 20), size)
+    sizes.push(size)
+  }
+  assert.deepEqual(sizes, [16, 20, 24, 32, 40, 48, 64, 128, 256])
+})

@@ -56,7 +56,8 @@
 | `index.html`、`style.css`、`ui.js` | 页面布局、窗口按钮、导航、状态和中英文文案 |
 | `tauri.js` | 前端命令白名单、官方客户端安装与启动器更新进度订阅 |
 | `installer-ui.js`、`catalog-icons.js` | 客户端安装交互、精选插件图标 |
-| `mark.svg`、`launcher.ico`、`whale-*.webp`、`currents.js` | 矢量标志、Windows 图标、明暗主题主视觉和粒子动效 |
+| `mark.svg`、`launcher.ico` | Windows 图标源文件和应用图标 |
+| `whalesong.js`、`currents.js` | 鲸歌近景剪影与粒子渲染、侧栏波纹、明暗转场和动画调度 |
 | `profile-worker.js`、`desktop.js` | profile 事务、CLI 参数校验、代理环境和插件操作 |
 | `desktop-settings.js`、`update-policy.js` | 账号与日志设置、共享覆盖检测、常规更新源和设置页扩展 |
 | `profile-environment.js`、`environment-ui.js` | pnpm 工作区、构建授权、依赖重装和备份恢复 |

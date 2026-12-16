@@ -25,6 +25,8 @@ const copy = {
   desktopSaved: ['已保存，下次启动客户端生效', 'Saved for the next Desktop launch'],
   defaultsFailed: ['无法写入隐私默认值，客户端未启动。请检查 desktop 配置和写入权限。', 'Desktop was not started. Check the profile and write permissions to save privacy defaults.'],
   theme: ['主题', 'Theme'], auto: ['跟随系统', 'System'], light: ['浅色', 'Light'], dark: ['深色', 'Dark'],
+  pauseMotion: ['暂停动画', 'Pause animation'], resumeMotion: ['继续动画', 'Resume animation'],
+  useLight: ['切换到浅色', 'Switch to light mode'], useDark: ['切换到深色', 'Switch to dark mode'],
   startup: ['启动与电源', 'Startup and power'], openAtLogin: ['开机自启', 'Start at sign-in'],
   tray: ['系统托盘', 'System tray'], trayIcon: ['显示托盘图标', 'Show tray icon'],
   startMinimized: ['启动时最小化到托盘', 'Start in tray'],
@@ -126,17 +128,41 @@ function hint(el, key) {
 }
 
 const preferences = document.querySelectorAll('#general [name]')
+const systemDark = matchMedia('(prefers-color-scheme: dark)')
+
+function actionLabel(id, key) {
+  const button = $(id)
+  button.title = t(key)
+  button.setAttribute('aria-label', button.title)
+}
+
+function motionLabel() {
+  const paused = window.currents.paused
+  $('motion').classList.toggle('paused', paused)
+  actionLabel('motion', paused ? 'resumeMotion' : 'pauseMotion')
+}
+
+/** 顶栏与设置页共用已保存的主题。 */
+function appearance() {
+  if (!state) return
+  const mode = state.general.theme
+  const dark = mode === 'dark' || (mode === 'system' && systemDark.matches)
+  window.currents.theme(dark ? 'dark' : 'light')
+  document.querySelector('[name=theme]').value = mode
+  actionLabel('flip', dark ? 'useLight' : 'useDark')
+  motionLabel()
+}
 
 function setBusy(busy) {
   for (const area of document.querySelectorAll('nav, #pageActions, main')) area.inert = busy
+  $('flip').disabled = busy || !state || $('general').inert
 }
 
 function windowLabels() {
   for (const id of ['minimize', 'maximize', 'closeWindow', 'refresh']) {
     const button = $(id)
     const key = id === 'refresh' ? 'refreshAction' : button.classList.contains('maximized') ? 'restoreWindow' : id
-    button.title = t(key)
-    button.setAttribute('aria-label', button.title)
+    actionLabel(id, key)
   }
 }
 
@@ -157,6 +183,8 @@ function render() {
   $('showMigration').checked = state.migrationVisible
   document.documentElement.lang = state.zh ? 'zh-CN' : 'en'
   windowLabels()
+  appearance()
+  actionLabel('select', 'select')
   document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = t(el.dataset.t) })
   document.querySelectorAll('[data-tip]').forEach((el) => {
     el.title = t(el.dataset.tip)
@@ -282,6 +310,7 @@ async function runUpdate(action) {
 async function changeGeneral(field) {
   const value = field.type === 'checkbox' ? field.checked : field.value
   $('general').inert = true
+  $('flip').disabled = true
   message('')
   try {
     const result = await call('saveGeneral', { ...state.general, [field.name]: value })
@@ -289,8 +318,10 @@ async function changeGeneral(field) {
   } catch (err) {
     message(t(err.message), true)
   } finally {
-    render()
     $('general').inert = false
+    $('flip').disabled = pending
+    if (field.name === 'theme') appearance()
+    else render()
   }
 }
 
@@ -372,6 +403,7 @@ async function run(key, args = [], next = page) {
   const progress = { migrationApply: 'migrating', migrationRestore: 'restoring', environmentApply: 'envWorking' }
   message(t(progress[key] || 'busy'))
   try {
+    if (key === 'start') window.currents.burst()
     const result = key ? await call(key, ...args) : null
     if (key === 'plugins') $('spec').value = ''
     if (page !== next) document.querySelector('main').scrollTop = 0
@@ -429,6 +461,15 @@ async function run(key, args = [], next = page) {
 
 document.querySelectorAll('nav [data-page]').forEach((el) => { el.onclick = () => run('', [], el.dataset.page) })
 $('refresh').onclick = () => run(null)
+$('motion').onclick = () => {
+  window.currents.pause(!window.currents.paused)
+  motionLabel()
+}
+document.addEventListener('motionchange', motionLabel)
+systemDark.addEventListener('change', appearance)
+$('flip').onclick = () => changeGeneral({
+  name: 'theme', value: document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark',
+})
 for (const button of document.querySelectorAll('[data-copy]')) {
   let reset
   button.onclick = async () => {

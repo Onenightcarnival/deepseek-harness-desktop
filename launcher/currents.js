@@ -1,141 +1,141 @@
 'use strict'
 
-;(() => {
-  const canvas = document.querySelector('.currents')
+window.currents = (() => {
+  const stage = document.querySelector('.currents')
   const tide = document.querySelector('.tide canvas')
-  const whale = document.querySelector('.whale')
-  const hero = canvas.parentElement
-  const ctx = canvas.getContext('2d')
   const rail = tide.getContext('2d')
-  if (!ctx || !rail) return
-  const dark = matchMedia('(prefers-color-scheme: dark)')
+  const { paint, cursor } = window.createWhalesong(stage.getContext('2d'))
+  const { sin, cos } = Math
   const reduce = matchMedia('(prefers-reduced-motion: reduce)')
   const contrast = matchMedia('(forced-colors: active)')
-  const pointer = { x: -200, y: -200 }
-  const { sin, cos, PI } = Math
-  const tau = 2 * PI
-  let visible = false
-  let frame
-  let last = 0
-  let time = 0
-
-  function fit(surface) {
-    const ratio = Math.min(devicePixelRatio, 2)
-    const el = surface.canvas
-    el.width = Math.round(el.clientWidth * ratio)
-    el.height = Math.round(el.clientHeight * ratio)
-    surface.setTransform(ratio, 0, 0, ratio, 0, 0)
-  }
-
-  /** 侧栏静态波面。 */
-  function drawTide() {
-    fit(rail)
-    const { clientWidth: w, clientHeight: h } = tide
-    if (!w || h < 30) return
-    const gradient = rail.createLinearGradient(0, 0, w, 0)
-    gradient.addColorStop(0, dark.matches ? '#2876ff' : '#7087ff')
-    gradient.addColorStop(.54, dark.matches ? '#4cddff' : '#007fef')
-    gradient.addColorStop(1, dark.matches ? '#736aff' : '#9566ff')
-    rail.fillStyle = rail.strokeStyle = gradient
-    rail.lineWidth = .65
-    for (let i = 0; i < 36; i++) {
-      const z = i / 35
-      rail.beginPath()
-      for (let x = 0; x <= w; x += 3) {
-        const u = x / w
-        const y = h * (.48 + .19 * sin(5 * u + z * 2.5 - 2.6) + .32 * (z - .5) + .09 * cos(8 * u - z * 2))
-        rail.lineTo(x, y)
-        rail.globalAlpha = .35 + .25 * sin(z * 9 + u * 7)
-        if (i % 2 === 0) rail.fillRect(x, y, .95, .95)
-      }
-      rail.globalAlpha = i % 9 === 0 ? .46 : .1
-      rail.stroke()
-    }
-  }
-
-  const points = Array.from({ length: 720 }, (_, i) => ({
-    offset: Math.random(), speed: .022 + Math.random() * .05,
-    depth: Math.random(), radius: i % 23 ? .4 + Math.random() * .65 : 1.5,
-    phase: Math.random() * tau,
-  }))
-
-  /** 三层粒子分别沿波面、鲸身和上方星轨流动。 */
-  function draw() {
-    const { clientWidth: w, clientHeight: h } = canvas
+  const root = document.documentElement
+  let paused = reduce.matches
+  let visible = true
+  let clock = 0,
+    last = 0,
+    splash = -10,
+    request = 0
+  let wave
+  function flow(t) {
+    const w = tide.width,
+      h = tide.height
+    rail.clearRect(0, 0, w, h)
     if (!w || !h) return
-    ctx.clearRect(0, 0, w, h)
-    const night = dark.matches
-    const colors = night ? ['#53caff', '#8c99ff', '#c8faff'] : ['#0b79fc', '#7060f8', '#ffffff']
-    const running = document.getElementById('state').dataset.state === 'running'
-    const width = whale.clientWidth
-    const height = whale.clientHeight
-    const top = (h - height) / 2
-    for (const [i, point] of points.entries()) {
-      const { depth, phase, radius } = point
-      const u = (point.offset + time * point.speed) % 1
-      const wave = i < 410
-      let x = w * u
-      let y
-      if (wave) {
-        y = h * (.934 + .045 * sin(11 * u + depth * 1.6 + time * .44) + .085 * (depth - .5) + .006 * cos(phase + time))
-      } else if (i < 575) {
-        x = w - width * (.84 - .74 * u)
-        y = top + height * (.34 + .24 * sin(3.4 * u) - .08 * u + .13 * (depth - .5) + .02 * sin(time + 8 * u))
-      } else {
-        x = w * (.46 + .54 * u)
-        y = h * (.34 * depth - .16 * sin(u * 3) + .04 * cos(time * .6 + phase))
+    const m = Math.min(w * 0.23, h * 0.29)
+    for (let j = 0; j < 13; j++) {
+      rail.globalAlpha = 0.38 + 0.48 * (1 - j / 13)
+      for (let i = 0; i <= 64; i++) {
+        const u = i / 64,
+          f = j / 12
+        const y = h * 0.54 + m * (sin(u * 6.8 - 1.6 + f * 2.7 + t * 0.75) * 0.66 + cos(u * 3 + f * 4 - t * 0.46) * 0.32)
+        const r = w * (0.004 + 0.003 * sin(u * 6 + f * 1.8 + t))
+        rail.fillRect(u * w, y, r, r)
       }
-      const dx = x - pointer.x
-      const dy = y - pointer.y
-      const force = Math.max(0, 1 - (dx * dx + dy * dy) / 8800)
-      x += (dx - dy) * force * .32
-      y += (dy + dx) * force * .32
-      const light = .55 + .38 * sin(time * 1.6 + phase)
-      ctx.globalAlpha = Math.min(1, light * Math.min(1, u * 9, (1 - u) * 12) * (night ? .92 : .68) + force * .45)
-      ctx.fillStyle = colors[i % 3]
-      const size = radius * (1 + force)
-      if (radius > 1.4) {
-        ctx.fillRect(x - size * 2, y, size * 4, .7)
-        ctx.fillRect(x, y - size * 2, .7, size * 4)
-      }
-      ctx.beginPath()
-      ctx.ellipse(x, y, size * (running && wave ? 1.6 : 1), size, 0, 0, tau)
-      ctx.fill()
     }
+  }
+
+  function draw() {
+    if (contrast.matches || document.hidden) return
+    if (visible && stage.width && stage.height) paint(clock, clock - splash, root.dataset.theme === 'dark')
+    flow(clock)
   }
 
   function tick(now) {
     if (now - last >= 32) {
-      time += Math.min(now - last, 66) / 1000
+      if (last) clock += Math.min(0.066, (now - last) / 1000)
       last = now
       draw()
     }
-    frame = requestAnimationFrame(tick)
+    request = requestAnimationFrame(tick)
   }
 
+  /** 隐藏窗口和高对比度模式停帧。侧栏独立于首页滚动。 */
   function sync() {
-    cancelAnimationFrame(frame)
-    pointer.x = pointer.y = -200
-    if (!visible || document.hidden || contrast.matches) return
-    fit(ctx)
+    cancelAnimationFrame(request)
+    last = 0
     draw()
-    if (!reduce.matches) frame = requestAnimationFrame(tick)
+    if (!paused && !contrast.matches && !document.hidden && (visible || tide.height)) {
+      request = requestAnimationFrame(tick)
+    }
   }
 
+  function pause(value) {
+    paused = value
+    if (paused) {
+      splash = -10
+      wave?.cancel()
+      cursor.x = -1000
+    }
+    sync()
+  }
+
+  function burst() {
+    if (!paused && visible && !contrast.matches) splash = clock
+  }
+
+  /** 主题色由 CSS 控制，反色圆只在切换时覆盖画面。 */
+  function theme(next) {
+    const previous = root.dataset.theme
+    if (next === previous) return
+    root.dataset.theme = next
+    wave?.cancel()
+    draw()
+    if (!previous || paused || contrast.matches || !visible || document.hidden) return
+    burst()
+    const rect = stage.getBoundingClientRect()
+    const x = rect.right - rect.height * 0.267
+    const y = rect.top + rect.height * 0.33
+    const r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))
+    const circle = radius => 'circle(' + radius + 'px at ' + x + 'px ' + y + 'px)'
+    wave = document
+      .querySelector('.inversion')
+      .animate([{ clipPath: circle(r) }, { clipPath: circle(0) }], {
+        duration: 720,
+        easing: 'cubic-bezier(.57,.04,.2,1)',
+      })
+  }
+
+  const hero = stage.closest('.hero')
   hero.addEventListener('pointermove', (event) => {
-    if (reduce.matches) return
-    const rect = canvas.getBoundingClientRect()
-    pointer.x = event.clientX - rect.left
-    pointer.y = event.clientY - rect.top
+    if (paused) return
+    const box = stage.getBoundingClientRect()
+    if (!box.height) return
+    cursor.x = 800 + ((event.clientX - box.right) * 560) / box.height
+    cursor.y = ((event.clientY - box.top) * 560) / box.height
   })
-  hero.addEventListener('pointerleave', () => { pointer.x = pointer.y = -200 })
+  hero.addEventListener('pointerleave', () => {
+    cursor.x = -1000
+  })
+  const resize = new ResizeObserver((entries) => {
+    const ratio = Math.min(2, devicePixelRatio)
+    for (const { target, contentRect } of entries) {
+      target.width = Math.round(contentRect.width * ratio)
+      target.height = Math.round(contentRect.height * ratio)
+    }
+    sync()
+  })
+  resize.observe(stage)
+  resize.observe(tide)
   new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting
+    if (!visible) {
+      splash = -10
+      cursor.x = -1000
+    }
     sync()
-  }).observe(canvas)
-  new ResizeObserver(sync).observe(canvas)
-  new ResizeObserver(drawTide).observe(tide)
+  }).observe(stage)
   document.addEventListener('visibilitychange', sync)
-  dark.addEventListener('change', drawTide)
-  for (const media of [dark, contrast, reduce]) media.addEventListener('change', sync)
+  contrast.addEventListener('change', sync)
+  reduce.addEventListener('change', () => {
+    pause(reduce.matches)
+    document.dispatchEvent(new Event('motionchange'))
+  })
+  return {
+    get paused() {
+      return paused
+    },
+    pause,
+    theme,
+    burst,
+  }
 })()

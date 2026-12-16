@@ -9,11 +9,15 @@ const input = path.join(root, 'launcher')
 const output = path.join(root, 'staging', 'tauri-web')
 const files = [
   'index.html', 'tauri.js', 'ui.js', 'installer-ui.js', 'environment-ui.js', 'migration-ui.js',
-  'currents.js', 'catalog-icons.js', 'style.css', 'migration.css', 'mark.svg', 'whale-dark.webp', 'whale-light.webp',
+  'currents.js', 'whalesong.js', 'catalog-icons.js', 'style.css', 'migration.css',
 ]
 
 fs.mkdirSync(output, { recursive: true })
 for (const file of fs.readdirSync(output)) {
+  if (['whale-dark.webp', 'whale-light.webp', 'mark.svg'].includes(file)) {
+    fs.unlinkSync(path.join(output, file))
+    continue
+  }
   if (!files.includes(file)) throw new Error('Unexpected frontend asset: ' + file)
 }
 for (const file of files) {

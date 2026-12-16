@@ -1,4 +1,4 @@
-#migrationNav.attention::after {content:"";width:7px;height:7px;background:var(--accent);border-radius:50%;margin-left:auto}
+#migrationNav.attention::after {content:"";width:7px;height:7px;background:currentColor;border-radius:50%;margin-left:auto}
 main:has(#migration:not([hidden])) {display:flex;flex-direction:column;overflow:hidden}
 main:has(#migration:not([hidden]))>output {flex:none;width:100%}
 #migration {display:flex;flex-direction:column;min-height:0;width:100%;flex:1;gap:14px;font-size:13px}
@@ -25,7 +25,7 @@ main:has(#migration:not([hidden]))>output {flex:none;width:100%}
 .migrationRow input,.riskCheck input {flex:none;width:16px;height:16px;margin:0;padding:0;accent-color:var(--accent)}
 .migrationRow:has(input:enabled),.riskCheck,.riskCheck input,.migrationRow input:enabled {cursor:pointer}
 .migrationRow:has(input:enabled):hover strong {color:var(--accent)}
-.migrationActions {flex:none;flex-wrap:wrap;border:1px solid var(--line);border-radius:13px;padding:10px 14px;background:var(--panel);box-shadow:var(--depth)}
+.migrationActions {flex:none;flex-wrap:wrap;border:1px solid var(--line);border-radius:13px;padding:10px 14px;background:var(--panel)}
 .migrationActions .grow {flex:1 0 auto}
 #migrationConfirm {width:min(560px,90vw);max-height:85vh;padding:22px;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink)}
 #migrationConfirm::backdrop {background:#040a1bb0}

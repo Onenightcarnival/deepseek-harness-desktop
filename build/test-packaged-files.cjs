@@ -13,6 +13,9 @@ const dir = path.resolve(root, 'src-tauri', conf.build.frontendDist)
 const assets = new Set(fs.readdirSync(dir))
 const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8')
 const styles = fs.readFileSync(path.join(dir, 'style.css'), 'utf8')
+assert.ok(assets.has('whalesong.js'))
+assert.ok(!assets.has('whale-dark.webp') && !assets.has('whale-light.webp'))
+assert.doesNotMatch(html, /id="(?:grain|fit)"/)
 for (const [, name] of (html + styles).matchAll(/(?:src="|href="|url\()([a-z0-9.-]+)/gi)) {
   assert.ok(assets.has(name), name)
 }

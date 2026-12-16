@@ -110,7 +110,7 @@ header .row svg {height:18px;width:18px}
   min-height:46cqw;padding:2.8cqw 4.4cqw;border-radius:18px;
 }
 .currents {position:absolute;right:0;bottom:0;width:66%;height:46cqw;z-index:-1;pointer-events:none}
-:root[data-theme="dark"] canvas {filter:invert(1)}
+:root[data-theme="dark"] :is(canvas,.brand img) {filter:invert(1)}
 .inversion {position:fixed;inset:0;background:white;pointer-events:none;mix-blend-mode:difference;clip-path:circle(0);z-index:1000}
 .brief {max-width:45%}
 .badge {display:inline-flex;align-items:center;gap:8px;font-size:clamp(11px,1.45cqw,16px);font-weight:550}

@@ -22,10 +22,21 @@ function iconFile(images) {
 }
 
 const dir = path.resolve(__dirname, '../launcher')
-const svg = fs.readFileSync(path.join(dir, 'mark.svg'), 'utf8')
-const images = [16, 20, 24, 32, 40, 48, 64, 128, 256].map((size) => {
-  const source = svg.replace(/@media \(max-width: 24px\) \{([\s\S]+?)\n    \}/, size <= 24 ? '$1' : '')
-  const image = new Resvg(source, { fitTo: { mode: 'width', value: size } })
-  return { size, data: image.render().asPng() }
-})
-fs.writeFileSync(path.join(dir, 'launcher.ico'), iconFile(images))
+
+/** 侧栏鲸鱼标志配深底亮边，托盘小尺寸减少留白。 */
+function launcherIcon() {
+  const mark = fs.readFileSync(path.join(dir, 'mark.svg'), 'utf8')
+  const images = [16, 20, 24, 32, 40, 48, 64, 128, 256].map((size) => {
+    const small = size <= 24
+    const source = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+      <rect x="1" y="1" width="62" height="62" rx="15" fill="#090909" stroke="#888" stroke-width="${small ? 2 : 1}"/>
+      <g transform="translate(32 33) scale(${small ? 1 : 0.91}) translate(-28 -25)" fill="white">${mark}</g>
+    </svg>`
+    const image = new Resvg(source, { fitTo: { mode: 'width', value: size } })
+    return { size, data: image.render().asPng() }
+  })
+  return iconFile(images)
+}
+
+if (require.main === module) fs.writeFileSync(path.join(dir, 'launcher.ico'), launcherIcon())
+module.exports = { launcherIcon }

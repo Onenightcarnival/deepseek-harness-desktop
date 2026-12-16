@@ -56,7 +56,7 @@
 | `index.html`、`style.css`、`ui.js` | 页面布局、窗口按钮、导航、状态和中英文文案 |
 | `tauri.js` | 前端命令白名单、官方客户端安装与启动器更新进度订阅 |
 | `installer-ui.js`、`catalog-icons.js` | 客户端安装交互、精选插件图标 |
-| `mark.svg`、`launcher.ico` | Windows 图标源文件和应用图标 |
+| `mark.svg`、`launcher.ico` | 侧栏鲸鱼标志与同源 Windows 多尺寸图标 |
 | `whalesong.js`、`currents.js` | 鲸歌近景剪影与粒子渲染、侧栏波纹、明暗转场和动画调度 |
 | `profile-worker.js`、`desktop.js` | profile 事务、CLI 参数校验、代理环境和插件操作 |
 | `desktop-settings.js`、`update-policy.js` | 账号与日志设置、共享覆盖检测、常规更新源和设置页扩展 |
@@ -73,8 +73,8 @@
 | [package.json](package.json)、[Cargo.toml](src-tauri/Cargo.toml) | npm 命令、应用版本、依赖和 Rust 构建特性 |
 | [tauri.conf.json](src-tauri/tauri.conf.json)、[hooks.nsh](src-tauri/hooks.nsh) | 窗口能力、NSIS、旧启动器识别、快捷方式和自启项归属检查 |
 | [tauri-web.cjs](build/tauri-web.cjs) | 复制前端白名单至 `staging/tauri-web`，将 profile 事务打包为 `staging/profile-worker.cjs` |
-| [launcher-art.cjs](build/launcher-art.cjs) | 按尺寸生成 ICO，24 px 及以下使用简化图形 |
-| [tauri-package.cjs](build/tauri-package.cjs) | 命名本地安装包和免安装版，分别计算 SHA-256 |
+| [launcher-art.cjs](build/launcher-art.cjs) | 从侧栏标志生成 ICO，24 px 及以下减少留白 |
+| [tauri-package.cjs](build/tauri-package.cjs) | 核验主程序和安装器的多尺寸图标，命名本地产物并计算 SHA-256 |
 | [release.yml](.github/workflows/release.yml)、[release-version.cjs](build/release-version.cjs) | 标签构建在 CI 工作目录内同步 npm、Cargo 及锁文件中的应用版本，手动构建沿用源码版本。发布单个安装包 |
 | [build/reference](build/reference) | JavaScript 测试使用的客户端检测、下载与更新行为基准。生产入口在 Rust 模块中 |
 

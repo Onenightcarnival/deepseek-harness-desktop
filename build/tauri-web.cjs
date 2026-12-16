@@ -9,12 +9,12 @@ const input = path.join(root, 'launcher')
 const output = path.join(root, 'staging', 'tauri-web')
 const files = [
   'index.html', 'tauri.js', 'ui.js', 'installer-ui.js', 'environment-ui.js', 'migration-ui.js',
-  'currents.js', 'whalesong.js', 'catalog-icons.js', 'style.css', 'migration.css',
+  'currents.js', 'whalesong.js', 'catalog-icons.js', 'style.css', 'migration.css', 'mark.svg',
 ]
 
 fs.mkdirSync(output, { recursive: true })
 for (const file of fs.readdirSync(output)) {
-  if (['whale-dark.webp', 'whale-light.webp', 'mark.svg'].includes(file)) {
+  if (['whale-dark.webp', 'whale-light.webp'].includes(file)) {
     fs.unlinkSync(path.join(output, file))
     continue
   }

@@ -314,6 +314,8 @@ test('Windows 安装器、卸载器、主窗口和托盘共用多尺寸 ICO', ()
   assert.equal(tauri.bundle.windows.nsis.installerIcon, '../' + icon)
   assert.equal(tauri.bundle.windows.nsis.uninstallerIcon, '../' + icon)
   const bytes = fs.readFileSync(path.join(__dirname, '..', icon))
+  const { launcherIcon } = require('./launcher-art.cjs')
+  assert.ok(bytes.equals(launcherIcon()), '侧栏标志与 Windows 图标不同步，请运行 npm run art')
   assert.equal(bytes.readUInt16LE(2), 1)
   const sizes = []
   for (let i = 0; i < bytes.readUInt16LE(4); i++) {

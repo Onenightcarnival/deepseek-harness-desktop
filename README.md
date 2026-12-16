@@ -190,7 +190,7 @@ $file = Read-Host '安装包文件名'
 |---|---|
 | 安装依赖 | `npm ci` |
 | 启动开发窗口 | `npm start` |
-| 图标源文件变更后生成 ICO | `npm run art` |
+| 从侧栏标志 `launcher/mark.svg` 生成窗口、托盘、安装和卸载图标 | `npm run art` |
 | 检查与测试 | [验证命令和输入](AGENTS.md#验证) |
 | 生成安装版和免安装版 | `npm run dist` |
 | 验证安装升级判断 | `npm run test:upgrade`，在打包后执行 |

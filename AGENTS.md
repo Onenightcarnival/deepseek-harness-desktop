@@ -43,7 +43,8 @@
 | `platform.rs` | Windows 安装位置、进程、登录项、系统唤醒、DPAPI、签名验证和系统代理解析 |
 | `desktop.rs` | 官方安装结构与 ASAR 校验、客户端启动、运行时调用、匿名管道 |
 | `installer.rs` | 官方稳定版清单、断点续传、安装包校验、进度和安装状态 |
-| `catalog.rs` | 精选目录、版本匹配、缓存、摘要校验、插件互斥和启动器更新检查 |
+| `catalog.rs` | 精选目录、版本匹配、缓存、摘要校验和插件互斥 |
+| `updater.rs` | 启动器发布筛选、下载与校验、退出时安装和 NSIS 原地更新 |
 | `config.rs` | 数据目录、设置归一化、原子写入、旧版加密记录兼容 |
 | `proxy.rs` | HTTP 与 CONNECT 回环转发、直连规则、请求客户端 |
 | `smoke.rs` | 隔离测试目录、窗口状态检查和 WebView2 测试入口 |
@@ -53,7 +54,7 @@
 | 文件 | 职责 |
 |---|---|
 | `index.html`、`style.css`、`ui.js` | 页面布局、窗口按钮、导航、状态和中英文文案 |
-| `tauri.js` | 前端命令白名单和安装进度订阅 |
+| `tauri.js` | 前端命令白名单、官方客户端安装与启动器更新进度订阅 |
 | `installer-ui.js`、`catalog-icons.js` | 客户端安装交互、精选插件图标 |
 | `mark.svg`、`launcher.ico`、`whale-*.webp`、`currents.js` | 矢量标志、Windows 图标、明暗主题主视觉和粒子动效 |
 | `profile-worker.js`、`desktop.js` | profile 事务、CLI 参数校验、代理环境和插件操作 |
@@ -101,7 +102,8 @@ resources/runtime/primary-runtime/dependencies/node/bin/node.exe
 | 公开版桌面壳 | [v0.3.2 直接迁移到首个 Tauri 启动器](docs/migration.md)。安装器不卸载旧桌面壳 |
 | 内部测试版启动器 | Electron 兼容钩子核对 GUID、默认路径、版本、文件和卸载命令。用户确认后调用固定卸载文件。静默安装保留测试版 |
 | 官方内置更新 | 仅对识别出的官方更新源做同目录改名，按版本保留备份。设置页扩展通过独立文件 URL 挂载。保留强制更新策略 |
-| 启动器更新 | 遵循[发布约定](README.md#发布)，同时匹配语义版本与安装包，排除草稿、旧壳产物及单独的免安装版 |
+| 启动器更新 | 遵循[发布约定](README.md#发布)。主进程限定仓库、资产地址、版本、大小和 SHA-256。执行前复核文件，前端仅提交动作 |
+| 原地安装 | 当前程序与 NSIS 卸载记录匹配时使用 `/UPDATE /P`，立即重启附加 `/R`。退出时安装须明确选择，隐藏到托盘不触发安装 |
 
 ### 账号与日志
 
@@ -134,7 +136,7 @@ resources/runtime/primary-runtime/dependencies/node/bin/node.exe
 | `cargo fmt --manifest-path src-tauri/Cargo.toml --check` | Rust 格式，依赖 rustfmt |
 | `npm test` | 前端打包边界、版本一致性、发布契约、配置、插件环境、迁移与回退 |
 | `npm run test:native` | Rust 安装器、更新筛选、精选目录、代理、加密与托盘约束 |
-| `npm run test:ui` | 短暂显示隔离的 WebView2 窗口，验证无边框控件、主题、语言、代理与精选页面。默认模拟未安装客户端 |
+| `npm run test:ui` | 隔离 WebView2 窗口，验证无边框控件、主题、语言、代理、精选页面和模拟更新。测试版禁止执行更新安装器 |
 | `npm run dist` | 重新构建生产程序和 NSIS 安装包。`smoke` 特性仅供测试 |
 | `npm run test:upgrade` | 在打包后运行，使用 Tauri 缓存中的 NSIS 编译模拟输入，验证升级与自启路径判断。测试不改写真实注册表 |
 
@@ -149,7 +151,7 @@ resources/runtime/primary-runtime/dependencies/node/bin/node.exe
 
 ### 原生集成测试
 
-使用测试副本和临时配置。设置 `DSH_INSTALLER_FIXTURE` 和 `DSH_ELECTRON_FIXTURE` 后执行。
+使用测试副本和临时配置。设置 `DSH_INSTALLER_FIXTURE` 和 `DSH_ELECTRON_FIXTURE` 后执行。`public_asset` 需联网获取高于 `0.5.0` 的公开启动器安装包，仅验证下载和安装前校验。
 
 ```powershell
 node build/tauri-web.cjs

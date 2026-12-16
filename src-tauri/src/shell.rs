@@ -88,15 +88,29 @@ pub fn preferences(app: &AppHandle, g: &Value) -> Result<()> {
     Ok(())
 }
 
-fn exit(app: &AppHandle, host: &Host) {
-    if host.busy.load(SeqCst) || host.installer.active() {
+fn exit(app: &AppHandle, host: &Arc<Host>) {
+    if host.busy.load(SeqCst) || host.installer.active() || host.update.active() {
         show(app);
         return;
     }
     if host.managed.load(SeqCst) && !confirm("quit", config::zh(&host.general())) {
         return;
     }
-    app.exit(0)
+    if !host.update.deferred() {
+        app.exit(0);
+        return;
+    }
+    if host.busy.swap(true, SeqCst) {
+        return;
+    }
+    let app = app.clone();
+    let host = host.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        if host.update.install(&app, false).is_err() {
+            host.busy.store(false, SeqCst);
+            show(&app);
+        }
+    });
 }
 
 pub fn menu_event(app: &AppHandle, event: MenuEvent) {
@@ -120,6 +134,7 @@ pub fn window_event(window: &tauri::Window, event: &WindowEvent) {
                     || host.managed.load(SeqCst)
                     || host.busy.load(SeqCst)
                     || host.installer.active()
+                    || host.update.active()
                     || (host.launched.load(SeqCst) && g["keepAwake"] == true))
             {
                 let _ = window.hide();

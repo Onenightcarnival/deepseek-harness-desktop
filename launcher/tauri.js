@@ -4,14 +4,16 @@
   const { core, event } = window.__TAURI__
   const methods = [
     'status', 'select', 'start', 'official', 'saveProxy', 'testProxy', 'plugins', 'local', 'catalog', 'install',
-    'profile', 'releases', 'saveGeneral', 'saveDesktopSetting', 'updates', 'openUpdate', 'github',
+    'profile', 'releases', 'saveGeneral', 'saveDesktopSetting', 'updates', 'downloadUpdate', 'updateAction', 'github',
     'showMigration', 'migrationScan', 'migrationApply', 'migrationRestore', 'environmentStatus',
     'environmentApply', 'environmentFolder', 'setupAction', 'setupCompatibility',
   ]
   const progress = new Set()
-  const listening = event.listen('setup-progress', ({ payload }) => {
-    for (const handler of progress) handler(payload)
-  })
+  const updates = new Set()
+  const listening = Promise.all([
+    event.listen('setup-progress', ({ payload }) => progress.forEach(handler => handler(payload))),
+    event.listen('launcher-update', ({ payload }) => updates.forEach(handler => handler(payload))),
+  ])
   const api = Object.fromEntries(methods.map(name => [name, async (...args) => {
     try {
       await listening
@@ -22,5 +24,6 @@
     }
   }]))
   api.onSetupProgress = callback => progress.add(callback)
+  api.onLauncherUpdate = callback => updates.add(callback)
   window.launcher = Object.freeze(api)
 })()

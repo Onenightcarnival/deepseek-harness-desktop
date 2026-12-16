@@ -1,7 +1,7 @@
 {
   "name": "deepseek-harness-desktop-launcher",
   "productName": "DSH Launcher",
-  "version": "0.5.0",
+  "version": "0.5.2",
   "description": "Windows launcher and plugin manager for DeepSeek Harness Desktop",
   "license": "MIT",
   "author": "onenightcarnival",

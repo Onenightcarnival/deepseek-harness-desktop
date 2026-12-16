@@ -29,6 +29,30 @@ use winreg::{enums::HKEY_CURRENT_USER, RegKey};
 const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const APP: &str = "DSH Launcher";
 
+/// NSIS 的 /UPDATE 根据当前用户的卸载记录确定覆盖目录。
+pub fn installed_launcher() -> bool {
+    let Ok(key) = RegKey::predef(HKEY_CURRENT_USER)
+        .open_subkey(r"Software\Microsoft\Windows\CurrentVersion\Uninstall\DSH Launcher")
+    else {
+        return false;
+    };
+    let Ok(exe) = env::current_exe() else {
+        return false;
+    };
+    let Some(dir) = exe.parent() else {
+        return false;
+    };
+    let get = |name: &str| key.get_value::<String, _>(name).unwrap_or_default();
+    let matches =
+        |key: &str, path: &Path| get(key).eq_ignore_ascii_case(&format!("\"{}\"", path.display()));
+    exe.file_name()
+        .is_some_and(|name| name.eq_ignore_ascii_case("dsh-launcher.exe"))
+        && get("MainBinaryName").eq_ignore_ascii_case("dsh-launcher.exe")
+        && matches("InstallLocation", dir)
+        && matches("UninstallString", &dir.join("uninstall.exe"))
+        && dir.join("uninstall.exe").is_file()
+}
+
 pub fn hidden(file: &Path) -> Command {
     let mut child = Command::new(file);
     child.creation_flags(CREATE_NO_WINDOW);
@@ -205,7 +229,7 @@ $file=$env:DSH_LAUNCHER_SETUP
 $sig=Get-AuthenticodeSignature -LiteralPath $file
 $info=(Get-Item -LiteralPath $file).VersionInfo
 $name=if ($sig.SignerCertificate) { $sig.SignerCertificate.GetNameInfo("SimpleName",$false) } else { "" }
-@{valid=($sig.Status -eq "Valid");signer=$name;product=$info.ProductName;version=$info.ProductVersion} | ConvertTo-Json -Compress"#;
+@{valid=($sig.Status -eq "Valid");status=$sig.Status.ToString();signer=$name;product=$info.ProductName;version=$info.ProductVersion} | ConvertTo-Json -Compress"#;
     let out = hidden(&shell)
         .args(["-NoProfile", "-NonInteractive", "-Command", script])
         .env("DSH_LAUNCHER_SETUP", file)

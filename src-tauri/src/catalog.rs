@@ -43,23 +43,6 @@ pub fn package(s: &str) -> bool {
     }
 }
 
-pub fn updates(proxy: &Proxy) -> Result<Option<Version>> {
-    let releases:Value=proxy.client(15,true)?.get("https://api.github.com/repos/Onenightcarnival/deepseek-harness-desktop/releases?per_page=100").send()?.error_for_status()?.json()?;
-    Ok(latest(&releases))
-}
-
-fn latest(releases: &Value) -> Option<Version> {
-    array(releases)
-        .iter()
-        .filter_map(|r| {
-            let version = Version::parse(txt(&r["tag_name"]).strip_prefix('v')?).ok()?;
-            let asset = format!("DSH-Launcher-Setup-{version}-win-x64.exe");
-            (r["draft"] != true && array(&r["assets"]).iter().any(|a| a["name"] == asset))
-                .then_some(version)
-        })
-        .max()
-}
-
 fn releases(client: &Client, cache: &mut Value, force: bool) -> Result<()> {
     let now = SystemTime::now()
         .duration_since(SystemTime::UNIX_EPOCH)?
@@ -365,26 +348,7 @@ pub fn download(
 mod tests {
     use super::*;
     #[test]
-    fn launcher_release_filter() {
-        let mut list = json!([
-            {"tag_name":"v3.0.0","assets":[{"name":"DeepSeek-Harness-Setup-3.0.0.exe"}]},
-            {"tag_name":"v2.0.0","assets":[{"name":"DSH-Launcher-2.0.0-win-x64.exe"}]},
-            {"tag_name":"v1.0.0","draft":true,"assets":[{"name":"DSH-Launcher-Setup-1.0.0-win-x64.exe"}]},
-            {"tag_name":"v0.9.0","assets":[{"name":"DSH-Launcher-Setup-0.8.0-win-x64.exe"}]},
-            {"tag_name":"v0.5.0-beta.9","assets":[{"name":"DSH-Launcher-Setup-0.5.0-beta.9-win-x64.exe"}]},
-            {"tag_name":"v0.5.0-beta.10","assets":[{"name":"DSH-Launcher-Setup-0.5.0-beta.10-win-x64.exe"}]}
-        ]);
-        assert_eq!(latest(&list).unwrap().to_string(), "0.5.0-beta.10");
-        list.as_array_mut().unwrap().push(json!({
-            "tag_name":"v0.5.0","assets":[{"name":"DSH-Launcher-Setup-0.5.0-win-x64.exe"}]
-        }));
-        assert_eq!(latest(&list).unwrap().to_string(), "0.5.0");
-        list.as_array_mut().unwrap().push(json!({
-            "tag_name":"v0.5.1","assets":[{"name":"DSH-Launcher-Setup-0.5.1-win-x64.exe"}]
-        }));
-        let update = latest(&list).unwrap();
-        assert!(update > Version::new(0, 5, 0));
-        assert_eq!(update, Version::new(0, 5, 1));
+    fn package_names() {
         assert!(!package("@scope/../x"));
         assert!(package("@scope/dsh-name"));
     }

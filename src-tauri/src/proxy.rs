@@ -115,6 +115,13 @@ impl Proxy {
         *self.config.write().unwrap() = v
     }
     pub fn client(&self, seconds: u64, redirects: bool) -> Result<Client> {
+        let mut builder = self.client_builder(seconds)?;
+        if !redirects {
+            builder = builder.redirect(reqwest::redirect::Policy::none())
+        }
+        Ok(builder.build()?)
+    }
+    pub fn client_builder(&self, seconds: u64) -> Result<reqwest::blocking::ClientBuilder> {
         let mut builder = Client::builder()
             .no_proxy()
             .connect_timeout(Duration::from_secs(15))
@@ -126,10 +133,7 @@ impl Proxy {
                 self.port
             ))?);
         }
-        if !redirects {
-            builder = builder.redirect(reqwest::redirect::Policy::none())
-        }
-        Ok(builder.build()?)
+        Ok(builder)
     }
 }
 

@@ -9,6 +9,7 @@ mod proxy;
 mod shell;
 #[cfg(feature = "smoke")]
 mod smoke;
+mod updater;
 
 use anyhow::{anyhow, bail, ensure, Result};
 use config::Paths;
@@ -30,7 +31,7 @@ struct Host {
     client: Mutex<Option<Client>>,
     proxy: proxy::Proxy,
     installer: Arc<installer::Installer>,
-    update: Mutex<Option<semver::Version>>,
+    update: updater::Updater,
     busy: AtomicBool,
     launched: AtomicBool,
     managed: AtomicBool,
@@ -49,6 +50,7 @@ impl Host {
         let settings = paths.load()?;
         let proxy = proxy::Proxy::start(paths.proxy(&settings["proxy"])?)?;
         let installer = Arc::new(installer::Installer::new(&paths.data));
+        let update = updater::Updater::new(&paths.data);
         let (wake, rx) = mpsc::channel();
         std::thread::spawn(move || platform::wake_thread(rx));
         Ok(Self {
@@ -57,7 +59,7 @@ impl Host {
             client: Mutex::new(None),
             proxy,
             installer,
-            update: Mutex::new(None),
+            update,
             busy: AtomicBool::new(false),
             launched: AtomicBool::new(false),
             managed: AtomicBool::new(false),
@@ -252,6 +254,7 @@ impl Host {
         Ok(json!({
             "state":state,"exe":selected.as_ref().map(|c|&c.exe),"version":selected.as_ref().map(|c|&c.version),
             "controls":controls,"profile":profile,"setup":self.installer.snapshot(),
+            "launcherUpdate":self.update.snapshot(),
             "launcher":env!("CARGO_PKG_VERSION"),"zh":config::zh(&settings["general"]),"general":settings["general"],
             "managed":self.managed.load(SeqCst),"proxy":proxy,
             "migrationVisible":settings["migrationVisible"].as_bool().unwrap_or(detected),
@@ -411,20 +414,21 @@ impl Host {
             "github" => platform::open(catalog::PROJECT)?,
             "releases" => platform::open(catalog::RELEASES)?,
             "official" => platform::open("https://www.deepseek.com/harness/")?,
-            "updates" => {
-                *self.update.lock().unwrap() = None;
-                let latest = catalog::updates(&self.proxy)?;
-                let current = semver::Version::parse(env!("CARGO_PKG_VERSION"))?;
-                let available = latest.as_ref().is_some_and(|v| v > &current);
-                if available {
-                    *self.update.lock().unwrap() = latest.clone()
+            "updates" | "downloadUpdate" | "updateAction" => {
+                match name {
+                    "updates" => self.update.check(app, &self.proxy)?,
+                    "downloadUpdate" => self.update.download(app, &self.proxy)?,
+                    _ if arg == "restart" => {
+                        ensure!(!self.installer.active(), "launcherBusy");
+                        if !self.managed.load(SeqCst)
+                            || shell::confirm("quit", config::zh(&self.general()))
+                        {
+                            self.update.install(app, true)?;
+                        }
+                    }
+                    _ => self.update.choice(app, string(arg)?)?,
                 }
-                return Ok(json!({"latest":latest.map(|v|v.to_string()),"available":available}));
-            }
-            "openUpdate" => {
-                if let Some(v) = self.update.lock().unwrap().as_ref() {
-                    platform::open(&format!("{}/releases/tag/v{v}", catalog::PROJECT))?;
-                }
+                return Ok(self.update.snapshot());
             }
             "catalog" | "setupCompatibility" => {
                 let version = if name == "catalog" {
@@ -533,7 +537,10 @@ async fn launcher(
     }
     let host = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let read = matches!(name.as_str(), "updates" | "catalog" | "setupCompatibility");
+        let read = matches!(
+            name.as_str(),
+            "updates" | "downloadUpdate" | "catalog" | "setupCompatibility"
+        );
         if read && host.busy.load(SeqCst) || !read && host.busy.swap(true, SeqCst) {
             return Err("busy".into());
         }

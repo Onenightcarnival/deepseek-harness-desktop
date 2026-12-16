@@ -145,7 +145,14 @@
     </div>
     <article id="updateBox">
       <div class="row"><h3 data-t="launcherUpdates"></h3><span id="currentVersion" class="grow"></span><button id="check" data-t="check"></button></div>
-      <div class="row" id="updateResult" hidden><span class="grow" id="updateMessage" role="status"></span><button class="primary" id="openUpdate" data-t="openUpdate" hidden></button></div>
+      <div id="updateResult" hidden>
+        <div class="row">
+          <span class="grow" id="updateMessage" role="status"></span>
+          <div class="row" id="updateActions"></div>
+        </div>
+        <progress id="launcherProgress" max="1" value="0" hidden></progress>
+        <small id="updateNote" hidden></small>
+      </div>
     </article>
   </section>
   <section id="migration" hidden></section>

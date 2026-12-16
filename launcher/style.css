@@ -183,9 +183,9 @@ header button {height:37px;border-radius:10px;font-size:13px;box-shadow:var(--de
 #transferSize {color:var(--muted);font:12px var(--mono)}
 #transferInfo {margin:7px 0 0}
 #transferActions:not(:empty) {margin-top:14px}
-#transferBar {display:block;width:100%;height:6px;border:none;margin:13px 0 10px;appearance:none}
-#transferBar::-webkit-progress-bar {border-radius:5px;background:var(--subtle);overflow:hidden}
-#transferBar::-webkit-progress-value {background:var(--action)}
+progress {display:block;width:100%;height:6px;border:none;margin:13px 0 10px;appearance:none}
+progress::-webkit-progress-bar {border-radius:5px;background:var(--subtle);overflow:hidden}
+progress::-webkit-progress-value {background:var(--action)}
 #transfer[data-phase=failed] strong {color:light-dark(#a2450b,#ffbe79)}
 #transfer[data-phase=ready] strong {color:var(--good)}
 .group {padding:0 19px;margin-top:20px}
@@ -253,6 +253,11 @@ form+div,#proxy .row {margin-top:15px}
 #currentVersion {font:13px var(--mono);color:var(--muted)}
 #updateBox .row {flex-wrap:wrap}
 #updateResult {border-top:1px solid var(--line);padding-top:12px;margin-top:12px;color:var(--muted);overflow-wrap:anywhere}
+#updateMessage {flex-basis:185px;font-variant-numeric:tabular-nums}
+#updateActions {margin-left:auto}
+#updateNote {display:block;margin-top:8px}
+#updateNote.error {color:light-dark(#993318,#ffc6ac)}
+#updateResult:is([data-phase=ready],[data-phase=deferred]) #updateMessage {color:var(--good)}
 @media (forced-colors:active) {
   .options input {appearance:auto}
   .options input::before,.whale,canvas {display:none}

@@ -34,8 +34,19 @@ const copy = {
   trayScope: ['关闭后同时停用所有托盘选项', 'Turning this off disables all tray options'],
   loginFailed: ['登录启动项设置失败，请检查 Windows 启动应用设置。', 'Unable to change sign-in startup. Check Windows Startup apps.'],
   launcherUpdates: ['启动器更新', 'Launcher updates'], check: ['检查更新', 'Check for updates'], checking: ['正在检查…', 'Checking…'],
-  openUpdate: ['查看发布页 ↗', 'View release ↗'], updateFound: ['发现新版本', 'New version available'],
-  upToDate: ['当前已是最新版本', 'Launcher is up to date'], notReleased: ['尚无已发布的 Windows 启动器版本', 'No Windows Launcher release is available yet'],
+  updateFound: ['发现新版本', 'New version available'], upToDate: ['当前已是最新版本', 'Launcher is up to date'],
+  launcherDownload: ['下载更新', 'Download update'], launcherDownloading: ['正在下载', 'Downloading'],
+  launcherCanceling: ['正在取消…', 'Canceling…'], launcherVerifying: ['正在校验更新…', 'Verifying update…'],
+  launcherReady: ['更新已就绪', 'Update ready'], launcherRestart: ['立即重启', 'Restart now'],
+  launcherLater: ['退出时安装', 'Install on quit'], launcherDeferred: ['将在退出时安装', 'Will install on quit'],
+  launcherUndo: ['取消计划', 'Cancel schedule'], launcherInstalling: ['正在启动安装器…', 'Starting installer…'],
+  launcherUnsigned: ['安装包未签名，下载后校验 SHA-256。', 'Unsigned installer. SHA-256 checked after download.'],
+  launcherPortable: ['免安装版将打开安装向导，保留当前 EXE。', 'Setup will open. The portable EXE will be kept.'],
+  launcherWizard: ['打开安装器', 'Run installer'],
+  launcherBusy: ['请等待客户端安装或下载完成。', 'Wait for the Desktop download or installation to finish.'],
+  launcherDownloadFailed: ['更新下载失败，请检查网络或代理。', 'Download failed. Check your network or proxy.'],
+  launcherInvalid: ['安装包校验失败，已阻止更新。', 'Installer verification failed. Update blocked.'],
+  launcherInstallFailed: ['无法启动更新，请重试。', 'Could not start the update. Try again.'],
   updateError: ['检查失败，请检查网络或代理后重试。', 'Check failed. Verify the network or proxy and try again.'],
   included: ['已包含在全家桶', 'Included in bundle'], blocked: ['与已装子包互斥', 'Standalone modules installed'],
   location: ['客户端位置', 'Application'], profile: ['插件目录', 'Desktop profile'],
@@ -176,7 +187,7 @@ function render() {
     else field.value = state.general[field.name]
     field.disabled = !state.general.trayIcon && ['startMinimized', 'minimizeToTray', 'closeToTray'].includes(field.name)
   }
-  showUpdate()
+  showUpdate(update || state.launcherUpdate)
   $('title').textContent = t(page)
   $('state').textContent = t(state.state)
   $('state').dataset.state = state.state
@@ -207,22 +218,64 @@ function render() {
 }
 
 let update
-function showUpdate() {
-  $('updateResult').hidden = !update
-  $('openUpdate').hidden = !update?.available
-  if (!update) return
-  $('updateMessage').textContent = update.error ? t('updateError') + ' ' + update.error
-    : update.available ? t('updateFound') + ' v' + update.latest : t(update.latest ? 'upToDate' : 'notReleased')
+function showUpdate(status) {
+  update = status
+  const { phase, latest, received, size, installed, error } = status
+  const panel = $('updateResult')
+  const percent = size ? Math.floor(received * 100 / size) : 0
+  const checking = phase === 'checking'
+  const downloading = phase === 'downloading'
+  const ready = phase === 'ready' || phase === 'deferred'
+  const messages = {
+    current: 'upToDate', available: 'updateFound', downloading: 'launcherDownloading',
+    verifying: 'launcherVerifying', canceling: 'launcherCanceling', ready: 'launcherReady',
+    deferred: 'launcherDeferred', installing: 'launcherInstalling', failed: 'updateError',
+  }
+  const refreshActions = !downloading || panel.dataset.phase !== phase || panel.lang !== document.documentElement.lang
+  panel.dataset.phase = phase
+  panel.lang = document.documentElement.lang
+  panel.hidden = phase === 'idle' || checking
+  $('check').disabled = !['idle', 'current', 'available', 'failed'].includes(phase)
+  $('check').textContent = t(checking ? 'checking' : 'check')
+  $('launcherProgress').hidden = !downloading
+  $('launcherProgress').value = size ? received / size : 0
+  $('launcherProgress').setAttribute('aria-label', t('launcherUpdates'))
+  if (panel.hidden) return
+  const title = phase === 'failed' ? error : messages[phase]
+  $('updateMessage').textContent = t(title) + (latest ? ' v' + latest : '') + (downloading ? ' · ' + percent + '%' : '')
+  if (!refreshActions) return
+  const actions = $('updateActions')
+  actions.replaceChildren()
+  const add = (label, action, primary = false) => {
+    const button = document.createElement('button')
+    button.dataset.update = action
+    button.textContent = t(label)
+    button.classList.toggle('primary', primary)
+    button.onclick = () => runUpdate(action)
+    actions.append(button)
+  }
+  if (phase === 'available') add(error ? 'retryDownload' : 'launcherDownload', 'download', true)
+  if (downloading) add('cancel', 'cancel')
+  if (ready) {
+    if (installed) {
+      if (phase === 'deferred') add('launcherUndo', 'undo')
+      else add('launcherLater', 'later')
+    }
+    add(installed ? 'launcherRestart' : 'launcherWizard', 'restart', true)
+  }
+  const note = error || (phase === 'available' && 'launcherUnsigned') || (ready && !installed && 'launcherPortable')
+  $('updateNote').classList.toggle('error', !!error)
+  hint($('updateNote'), phase !== 'failed' && note)
 }
 
-async function checkUpdates() {
-  $('check').disabled = true
-  $('check').textContent = t('checking')
-  $('updateResult').hidden = true
-  try { update = await call('updates') } catch (err) { update = { error: err.message } } finally {
-    $('check').disabled = false
-    $('check').textContent = t('check')
-    showUpdate()
+async function runUpdate(action) {
+  try {
+    const result = action === 'check' ? await call('updates') : action === 'download'
+      ? await call('downloadUpdate') : await call('updateAction', action)
+    showUpdate(result)
+  } catch (err) {
+    $('updateNote').classList.add('error')
+    hint($('updateNote'), Object.hasOwn(copy, err.message) ? err.message : 'updateError')
   }
 }
 
@@ -399,8 +452,8 @@ for (const key of ['accountMenu', 'sessionLog', 'nativeUpdates']) {
   $(key).onchange = event => run('saveDesktopSetting', [key, event.target.checked, state.controls.revision])
 }
 $('showMigration').onchange = event => run('showMigration', [event.target.checked])
-$('check').onclick = checkUpdates
-$('openUpdate').onclick = () => run('openUpdate')
+window.launcher.onLauncherUpdate(showUpdate)
+$('check').onclick = () => runUpdate('check')
 $('open').onclick = () => run('profile')
 $('archive').onclick = () => run('local', ['archive'])
 $('folder').onclick = () => run('local', ['directory'])

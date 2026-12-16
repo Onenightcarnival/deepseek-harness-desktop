@@ -78,7 +78,14 @@ jobs:
           fail_on_unmatched_files: true
           prerelease: ${{ needs.windows.outputs.prerelease == 'true' }}
           body: |
-            Windows x64 第三方启动器，使用系统 WebView2。可在启动页下载或选择 [DeepSeek Harness 官方桌面端](https://www.deepseek.com/harness/)。
+            DSH Launcher 是基于 Tauri 的 Windows x64 启动器，可下载和启动 [DeepSeek Harness 官方客户端](https://www.deepseek.com/harness/)。
+
+            **[从 v0.3.2 桌面壳直接迁移](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/docs/migration.md)**
+
+            1. 备份用户数据，仅卸载旧桌面壳，保留已安装的官方客户端。
+            2. 安装 DSH Launcher，通过启动器下载或选择官方客户端，启动一次完成初始化。
+            3. 从托盘退出官方客户端，在启动器中打开「旧版迁移」。
+
             安装包未签名。安装前请核对 SHA-256。
 
             ```text

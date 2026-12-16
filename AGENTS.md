@@ -89,7 +89,7 @@ DSH Launcher 是 DeepSeek Harness 官方桌面客户端的第三方 Windows x64 
 ### 安装与更新
 
 - 官方安装包来源限固定 Windows x64 清单或本地对话框。下载、缓存、验签及安装由主进程处理。运行前复核签名和版本，结束后重新检测实际安装。
-- Electron 启动器升级核对 GUID、默认路径、版本、文件和卸载命令。经用户确认后仅调用固定卸载文件。静默安装不移除旧版。
+- 公开迁移路径为 `v0.3.2` 桌面壳直接迁移到首个 Tauri 启动器。安装器不接管旧桌面壳的卸载。Electron 启动器仅用于内部测试，兼容钩子按 GUID、默认路径、版本、文件和卸载命令识别，经用户确认后调用固定卸载文件。静默安装不移除测试版。
 - 官方账号和日志配置只修改 `ui-settings-account.disabled`、`ui-account-notifications.disabled` 和 `session-log-deepseek.config.enabled`。保留显式选择与共享覆盖，重新开启上传由主进程确认。
 - 常规更新源只对识别出的官方地址做同目录改名，按客户端版本保留备份。设置页扩展通过独立文件 URL 挂载。保留官方强制更新策略。
 - 启动器更新检查和发布工作流共用 [标签与文件名约定](README.md#发布)。同时匹配语义版本和同版本安装包，排除草稿、旧壳产物和单独的免安装版。
@@ -123,7 +123,7 @@ DSH Launcher 是 DeepSeek Harness 官方桌面客户端的第三方 Windows x64 
 | `DSH_TEST_PNPM` | `pnpm.cjs` 入口的完整路径，另需 `tar` | `npm test` 增加本地 tgz 离线重装和锁文件校验 |
 | `LAUNCHER_TEST_EXE` | 保留完整资源目录的官方 `DeepSeek Harness.exe` 副本 | `npm run test:ui` 增加已安装场景、工作区修改及迁移恢复 |
 | `DSH_INSTALLER_FIXTURE` | 与官方稳定版清单一致的签名 EXE，需联网 | `signed_resume` 续传最后 256 KiB 并验证签名，不运行安装器 |
-| `DSH_ELECTRON_FIXTURE` | 同一 Windows 账户创建的 beta.11 隔离测试目录 `launcher-test-*`，含测试代理凭据和备份 | `electron_fixture` 验证旧版加密记录 |
+| `DSH_ELECTRON_FIXTURE` | 同一 Windows 账户创建的内部测试版 beta.11 隔离目录 `launcher-test-*`，含测试代理凭据和备份 | `electron_fixture` 验证测试版加密记录 |
 
 最后两项均已准备时，先运行 `npm run test:native` 生成前端和事务模块，再执行以下命令。仅使用测试副本和临时配置。
 

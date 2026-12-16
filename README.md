@@ -2,22 +2,24 @@
 
 [DeepSeek Harness Desktop](https://www.deepseek.com/harness/) 的第三方 Windows x64 启动器。支持下载和启动官方客户端、管理插件、配置代理、迁移旧桌面壳数据。启动器免登录，模型服务按各自要求配置凭据。
 
-[下载启动器](https://github.com/Onenightcarnival/deepseek-harness-desktop/releases) · [更新与卸载](#更新与卸载) · [插件管理](#插件管理) · [网络代理](#网络代理) · [构建与发布](#构建与发布) · [协作规范](AGENTS.md)
+**从 v0.3.2 桌面壳升级**　DSH Launcher 首发采用 Tauri 2。请先备份旧数据，再按[迁移指南](docs/migration.md)直接安装启动器和官方客户端，无需安装中间版本。
+
+[查看发布页](https://github.com/Onenightcarnival/deepseek-harness-desktop/releases) · [更新与卸载](#更新与卸载) · [插件管理](#插件管理) · [网络代理](#网络代理) · [构建与发布](#构建与发布) · [协作规范](AGENTS.md)
 
 | 当前环境 | 从这里开始 |
 |---|---|
-| 首次使用，或已有官方客户端 | [安装与启动](#安装与启动) |
-| 已装 Electron 版 DSH Launcher 0.4 | [升级启动器](#升级启动器)，保留设置、代理凭据和迁移备份 |
-| 使用过内置内核的旧桌面壳 | 先启动一次官方客户端，再用[旧版迁移](docs/migration.md)导入 `web` 配置 |
+| 首次使用 | [安装启动器](#安装启动器)，在启动页下载官方客户端 |
+| 已有官方客户端 | [启动官方客户端](#启动官方客户端)，核对现有程序路径 |
+| 已保留旧桌面壳数据，官方客户端已初始化 | 从托盘退出官方客户端，打开[旧版迁移](docs/migration.md#导入旧版配置) |
 | 能查看旧会话，但输入框显示「会话不可用」 | [检查会话文件和 Auto Review](docs/migration.md#会话不可用) |
 
 ## 安装与启动
 
-**运行环境**　Windows x64、WebView2。适配基线为官方客户端 `0.3.0-rc.2`。启动器和官方客户端分别安装。插件管理和迁移使用官方客户端随附的运行时与 CLI，无需另装 Node.js。
+**运行环境**　Windows x64、WebView2。启动器和官方客户端分别安装。官方客户端适配基线为 `0.3.0-rc.2`。插件管理和迁移使用官方客户端随附的运行时与 CLI，无需另装 Node.js。
 
 ### 安装启动器
 
-在 [Releases](https://github.com/Onenightcarnival/deepseek-harness-desktop/releases) 中选择 **DSH Launcher**，下载 `DSH-Launcher-Setup-<版本>-win-x64.exe`。预发布版本的标签带有 `-alpha`、`-beta` 或 `-rc` 等后缀。
+启动器首发前可[从源码构建](#构建与发布)。首发后，在 [Releases](https://github.com/Onenightcarnival/deepseek-harness-desktop/releases) 中选择 **DSH Launcher**，下载 `DSH-Launcher-Setup-<版本>-win-x64.exe`。
 
 **启动器安装包未签名。** 在下载目录打开 PowerShell，输入实际下载的文件名。将输出的 SHA-256 与该版本发布说明中的摘要核对，一致后运行安装包。
 
@@ -52,17 +54,6 @@ $file = Read-Host '安装包文件名'
 | 启动器卸载 | Windows → 已安装的应用 → DSH Launcher | 如需恢复官方内置更新，先按[官方客户端设置](#官方客户端设置)开启对应开关 |
 
 官方客户端在线下载支持暂停、跨启动续传和取消。服务器忽略续传请求时从头下载，取消会移除部分文件。在线包核对大小和 SHA-512。本地包保留原件。两种来源在缓存后和安装前均检查 Windows 签名、发布者、产品和版本。验签可能需要联网。校验失败或版本低于已安装版本时停止安装。
-
-### 升级启动器
-
-从 Electron 版 DSH Launcher 0.4 升级到 Tauri 版时，保留已安装的官方客户端。
-
-1. 完全退出旧启动器，备份 `%APPDATA%\DSH Launcher`，包括 `Local State`、`launcher.json` 和 `migrations`。
-2. 运行新版安装器。默认目录中的旧版通过识别后，确认卸载旧版。安装器保留用户数据，核实旧程序和卸载记录已移除后继续安装。
-3. 旧版位于自定义目录、安装记录不匹配或静默安装被阻止时，在 Windows「已安装的应用」中卸载旧版 **DSH Launcher**，保留数据，再运行新版安装器。
-4. 在「设置 → 启动与电源」核对「开机自启」。安装器只清理目标已不存在且路径与旧版默认程序匹配的旧自启项。免安装版跳过安装迁移。
-
-**回退限制**　新版可在原 Windows 账户下读取旧版加密记录。旧版无法读取新版写入的 DPAPI 记录。回退前另存新版数据，再按需恢复升级前的启动器备份。
 
 ## 官方客户端设置
 

@@ -49,7 +49,7 @@
       <div class="brief">
         <div class="row"><b class="badge" id="state"></b><span id="version"></span></div>
         <h2>DeepSeek <span>Harness</span></h2>
-        <p id="hint"></p>
+        <p id="hint" hidden></p>
         <div class="row actions">
           <button class="primary" id="start"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M3 2.8q0-1.6 1.5-.8L14 7.2q1.4.8 0 1.6L4.5 14Q3 14.8 3 13.2Z"/></svg><span id="startText"></span></button>
           <button id="select"><svg class="line" viewBox="0 0 24 24"><path d="M3 18V5h7l3 3h8v3M3 19l3-8h16l-3 8H3z"/></svg><span data-t="select"></span></button>
@@ -98,49 +98,48 @@
   <dialog id="envDialog"></dialog>
   <section id="featured" hidden>
     <div class="row"><span class="grow" id="match"></span><button id="releases" class="link">GitHub ↗</button></div>
-    <p class="guard"></p><p id="exclusive" hidden></p><div id="catalog"></div>
+    <p class="guard"></p><div id="catalog"></div>
   </section>
   <section id="settings" hidden>
-    <h3 data-t="desktopControls"></h3>
-    <article class="options" id="desktopControls">
-      <label><span data-t="accountMenu"></span><input type="checkbox" role="switch" id="accountMenu" disabled></label>
-      <label><span data-t="sessionLog"></span><input type="checkbox" role="switch" id="sessionLog" disabled></label>
-      <label><span data-t="nativeUpdates"></span><input type="checkbox" role="switch" id="nativeUpdates" disabled></label>
-    </article>
-    <p id="nativeUpdateHint" data-t="nativeUpdateHint"></p>
-    <p id="desktopHint"></p>
-    <form id="general">
-      <h3 data-t="appearance"></h3>
+    <div id="general">
+      <article class="options" id="desktopControls">
+        <h3><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg><span data-t="desktopControls"></span></h3>
+        <label data-tip="accountScope"><span data-t="accountMenu"></span><input type="checkbox" role="switch" id="accountMenu" disabled></label>
+        <label><span data-t="sessionLog"></span><input type="checkbox" role="switch" id="sessionLog" disabled></label>
+        <label data-tip="updateScope"><span data-t="nativeUpdates"></span><input type="checkbox" role="switch" id="nativeUpdates" disabled></label>
+        <p id="desktopHint" hidden></p>
+      </article>
       <article class="options">
+        <h3><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/></svg><span data-t="appearance"></span></h3>
         <label><span data-t="language"></span><select name="language">
           <option value="system" data-t="auto"></option><option value="zh">简体中文</option><option value="en">English</option>
         </select></label>
         <label><span data-t="theme"></span><select name="theme">
           <option value="system" data-t="auto"></option><option value="light" data-t="light"></option><option value="dark" data-t="dark"></option>
         </select></label>
+        <label><span data-t="showMigration"></span><input type="checkbox" role="switch" id="showMigration"></label>
       </article>
-      <h3 data-t="startup"></h3>
       <article class="options">
+        <h3><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v10M6.5 5a9 9 0 1 0 11 0"/></svg><span data-t="startup"></span></h3>
         <label><span data-t="openAtLogin"></span><input type="checkbox" role="switch" name="openAtLogin"></label>
-        <label><span data-t="trayIcon"></span><input type="checkbox" role="switch" name="trayIcon"></label>
         <label><span data-t="startMinimized"></span><input type="checkbox" role="switch" name="startMinimized"></label>
+        <label data-tip="wakeScope"><span data-t="keepAwake"></span><input type="checkbox" role="switch" name="keepAwake"></label>
+      </article>
+      <article class="options">
+        <h3><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13l4-9h10l4 9v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM3 13h5l2 3h4l2-3h5"/></svg><span data-t="tray"></span></h3>
+        <label data-tip="trayScope"><span data-t="trayIcon"></span><input type="checkbox" role="switch" name="trayIcon"></label>
         <label><span data-t="minimizeToTray"></span><input type="checkbox" role="switch" name="minimizeToTray"></label>
         <label><span data-t="closeToTray"></span><input type="checkbox" role="switch" name="closeToTray"></label>
-        <label><span data-t="keepAwake"></span><input type="checkbox" role="switch" name="keepAwake"></label>
       </article>
-      <p data-t="trayHelp"></p>
-    </form>
-    <article class="options"><label><span data-t="showMigration"></span><input type="checkbox" role="switch" id="showMigration"></label></article>
-    <h3 data-t="launcherUpdates"></h3>
+    </div>
     <article id="updateBox">
-      <div class="row"><strong id="currentVersion" class="grow"></strong><button id="check" data-t="check"></button></div>
+      <div class="row"><h3 data-t="launcherUpdates"></h3><span id="currentVersion" class="grow"></span><button id="check" data-t="check"></button></div>
       <div class="row" id="updateResult" hidden><span class="grow" id="updateMessage" role="status"></span><button class="primary" id="openUpdate" data-t="openUpdate" hidden></button></div>
     </article>
   </section>
   <section id="migration" hidden></section>
   <dialog id="migrationConfirm"></dialog>
   <section id="network" hidden>
-    <p data-t="networkHint"></p>
     <form id="proxy">
       <article>
         <label><span data-t="mode"></span><select name="mode"><option value="none" data-t="none"></option><option value="system" data-t="system"></option><option value="manual" data-t="manual"></option></select></label>
@@ -149,12 +148,11 @@
           <label><span data-t="port"></span><input name="port" type="number" min="1" max="65535" placeholder="7890"></label>
           <label><span data-t="bypass"></span><input name="bypass" placeholder="*.example.com, 10.*"></label>
           <label><span data-t="login"></span><input name="login" autocomplete="off"></label>
-          <label><span data-t="password"></span><input name="password" type="password" autocomplete="off"></label>
+          <label data-tip="passwordHint"><span data-t="password"></span><input name="password" type="password" autocomplete="off"></label>
         </div>
       </article>
       <div class="row"><button class="primary" data-t="save"></button><button type="button" id="test" data-t="test"></button></div>
     </form>
-    <p data-t="passwordHint"></p>
   </section>
 </main>
 </body>

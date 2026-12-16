@@ -15,11 +15,8 @@ window.setupView = (() => {
     downloading: ['正在下载官方客户端', 'Downloading Desktop'], paused: ['下载已暂停', 'Download paused'],
     verifying: ['正在校验安装包和发布者…', 'Verifying installer and publisher…'],
     installing: ['正在安装客户端', 'Installing Desktop'], verified: ['官方安装包已验证', 'Official installer verified'],
-    cached: ['已有本地安装包', 'Installer cached'], cachedHelp: ['运行前将重新校验文件和签名。', 'The file and signature will be checked before launch.'],
-    installHelp: ['在官方安装器中完成安装。需要使用启动器代理时，请取消勾选安装完成后自动运行。', 'Finish setup in the official installer. To use the Launcher proxy, uncheck automatic launch after installation.'],
-    setupComplete: ['已检测到官方客户端。', 'Desktop detected.'], stopped: ['安装未完成', 'Installation incomplete'],
-    setupReady: ['安装包已就绪。点击「安装客户端」打开官方安装器。', 'The installer is ready. Select Install Desktop to continue.'],
-    waitDownload: ['下载完成后将自动核对文件和发布者。', 'The file and publisher will be verified when the download finishes.'],
+    cached: ['安装包已缓存', 'Installer cached'], stopped: ['安装未完成', 'Installation incomplete'],
+    installHelp: ['请取消勾选安装完成后自动运行', 'Uncheck automatic launch after installation'],
     fetching: ['下载中', 'Downloading'], remaining: ['剩余约', 'About'], seconds: ['秒', 's'], minutes: ['分钟', 'min'],
     pause: ['暂停', 'Pause'], resume: ['继续下载', 'Resume'], stopDownload: ['取消下载', 'Cancel download'],
     retryDownload: ['重新下载', 'Retry download'], dismissSetup: ['收起', 'Dismiss'], removeSetup: ['清除安装包', 'Clear installer'],
@@ -84,7 +81,6 @@ window.setupView = (() => {
         $('clientTools').hidden = true
         $('manageDesktop').setAttribute('aria-expanded', 'false')
         await run('', [], 'home')
-        if (state.exe) message(t('setupComplete'))
       }
       if (action === 'cancel') compatibility = null
     } catch (err) {
@@ -113,8 +109,6 @@ window.setupView = (() => {
       : phase === 'failed' ? 'retryDownload' : 'downloadInstall' : running ? 'focusDesktop' : 'launch'
     const start = $('start')
     if (missing) {
-      const cue = canInstall ? 'setupReady' : downloading ? 'waitDownload' : phase === 'installing' ? 'installHelp' : 'missingHint'
-      text('hint', t(cue))
       text('state', t(phase === 'ready' ? 'verified' : phase === 'cached' ? 'cached' : phase === 'paused' ? 'paused'
         : downloading ? 'fetching' : 'missing'))
       $('state').dataset.state = canInstall ? 'ready' : 'missing'
@@ -158,7 +152,7 @@ window.setupView = (() => {
       info = (speed < 1048576 ? Math.ceil(speed / 1024) + ' KiB' : mb(speed)) + '/s  ·  ' + t('remaining') + ' ' +
         (time < 60 ? time + ' ' + t('seconds') : Math.ceil(time / 60) + ' ' + t('minutes'))
     }
-    if (canInstall || phase === 'installing') info = t(phase === 'cached' ? 'cachedHelp' : 'installHelp')
+    if (canInstall || phase === 'installing') info = t('installHelp')
     if (canInstall && running) info = t('quitBeforeInstall')
     if (progressOnly) {
       text('transferInfo', info)

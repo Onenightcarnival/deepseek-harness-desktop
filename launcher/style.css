@@ -189,7 +189,7 @@ code {
 [data-copy].copied::after {border-width:0 2px 2px 0;transform:rotate(45deg);background:none;color:var(--good);border-radius:0;width:6px}
 [data-copy].copied::before {display:none}
 label {display:grid;grid-template-columns:155px 1fr;padding:6px;align-items:center;gap:12px}
-form+div,#proxy .row,#proxy+p {margin-top:15px}
+form+div,#proxy .row {margin-top:15px}
 .item {margin-bottom:10px;padding:15px 18px;overflow-wrap:anywhere}
 .item p {margin:3px 0}
 .item small {font:12px var(--mono)}
@@ -198,19 +198,31 @@ form+div,#proxy .row,#proxy+p {margin-top:15px}
 .card {display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere;padding:18px;transition:border-color .2s}
 .card:hover {border-color:color-mix(in srgb,var(--accent) 42%,var(--line))}
 .card.bundle {grid-column:1/-1;background:linear-gradient(112deg,var(--soft),var(--panel) 68%,var(--tint))}
-.card h3 {margin:0 0 8px;display:flex;align-items:center;gap:10px}
-.card h3 .line {color:var(--accent);width:32px;height:32px;padding:6px;border-radius:10px;background:var(--soft)}
+.card summary {display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:650;font-size:15px}
+.card summary::after {content:"";margin:0 4px 3px auto;width:7px;height:7px;flex:none;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.card details[open] summary::after {transform:rotate(225deg);margin-block:3px 0}
+.card summary:hover {color:var(--accent)}
+.card summary .line {color:var(--accent);width:32px;height:32px;padding:6px;border-radius:10px;background:var(--soft)}
 .card:nth-child(3n) .line {color:var(--purple);background:color-mix(in srgb,currentColor 12%,transparent)}
 .card:nth-child(3n + 1) .line {color:var(--good);background:color-mix(in srgb,currentColor 10%,transparent)}
-.card.bundle h3 .line {background:var(--action);color:var(--on-action)}
-.card small {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:12px var(--mono)}
-.card p {margin:12px 0 16px;flex:1;line-height:1.65}
-.card .row {flex-wrap:wrap;gap:7px;font-size:12px;border-top:1px solid var(--subtle);padding-top:13px}
+.card.bundle summary .line {background:var(--action);color:var(--on-action)}
+.card small {display:block;margin:10px 0 14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:12px var(--mono)}
+.card p {margin:12px 0 0;line-height:1.65}
+.card .row {margin-top:auto;flex-wrap:wrap;gap:7px;font-size:12px;border-top:1px solid var(--subtle);padding-top:13px}
 .card button {padding:5px 10px;font-size:13px}
 .card .tag {color:var(--good);font-size:12px;font-weight:550}
-#exclusive {color:var(--accent);margin-top:-6px}
-#settings>h3:first-child {margin-top:0}
-#desktopHint,#nativeUpdateHint {margin:9px 3px}
+#featured>.row {margin-bottom:14px}
+#settings {container-type:inline-size}
+#general {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+#settings h3 {margin:0;display:flex;align-items:center;gap:9px}
+#general h3 {padding:16px 0 8px}
+#general h3 svg {color:var(--accent)}
+#general .options {padding-bottom:6px}
+#general .options label {min-height:47px;padding-block:6px}
+#desktopHint {margin:0;padding:10px 0 6px;border-top:1px solid var(--subtle)}
+@container (width < 640px) {
+  #general {grid-template-columns:1fr}
+}
 .options {padding:0 19px}
 .options label {justify-content:space-between;min-height:46px;gap:15px;padding:8px 0}
 .options label+label {border-top:1px solid var(--subtle)}
@@ -222,8 +234,9 @@ form+div,#proxy .row,#proxy+p {margin-top:15px}
 .options input:checked::before {background:var(--on-action);transform:translateX(16px)}
 .options input:indeterminate::before {height:2px;margin:7px auto;width:12px}
 .options input:disabled {cursor:default}
-#general p {margin:10px 3px}
-#updateBox {padding:14px 19px}
+#updateBox {margin-top:16px;padding:14px 19px}
+#currentVersion {font:13px var(--mono);color:var(--muted)}
+#updateBox .row {flex-wrap:wrap}
 #updateResult {border-top:1px solid var(--line);padding-top:12px;margin-top:12px;color:var(--muted);overflow-wrap:anywhere}
 @media (forced-colors:active) {
   .options input {appearance:auto}

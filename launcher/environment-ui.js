@@ -9,20 +9,19 @@ window.environmentView = (() => {
     envMismatch: ['布局不一致', 'Layout mismatch'], envLegacy: ['建议迁移到 hoisted', 'Consider hoisted layout'],
     envIncomplete: ['依赖不完整', 'Incomplete install'], envInvalid: ['配置异常', 'Invalid workspace'],
     envPolicy: ['允许所有依赖执行构建脚本', 'Allow all dependency build scripts'],
-    envRisk: ['高风险。开启后，当前和未来的直接及间接依赖可在安装时执行本机代码。仅信任个别依赖时，请在 YAML 中使用 allowBuilds。', 'High risk. Current and future dependencies can run local code during installation. Use allowBuilds in YAML to trust individual packages.'],
-    envScope: ['仅影响官方 desktop 工作区。切换开关会备份并保存配置，不会立即运行脚本。', 'Only affects the desktop workspace. Toggling backs up and saves the file without running scripts.'],
+    envRisk: ['高风险 · 所有依赖均可执行本机代码', 'High risk · All dependencies can run local code'],
     envEdit: ['编辑配置', 'Edit YAML'], envReset: ['恢复默认', 'Reset to defaults'], envMigrate: ['切换到 hoisted', 'Use hoisted'],
     envReinstall: ['重装依赖', 'Reinstall'], envBackups: ['环境备份', 'Environment backups'],
     envFolder: ['备份目录', 'Backup folder'], envRestore: ['恢复备份', 'Restore backup'],
     envConfig: ['仅配置', 'Config only'], envFull: ['配置与依赖', 'Config and dependencies'],
-    envIncompatible: ['清单或布局不兼容', 'Incompatible manifest or layout'], envNoBackup: ['首次维护前自动备份。', 'A backup is created before each change.'],
+    envIncompatible: ['清单或布局不兼容', 'Incompatible manifest or layout'], envNoBackup: ['暂无备份', 'No backups'],
     envConfirm: ['确认应用', 'Apply changes'], envRecover: ['恢复中断的维护', 'Recover interrupted operation'],
     envPending: ['插件环境维护未完成，请在「插件环境」中恢复备份。', 'Maintenance was interrupted. Recover the backup in Plugin environment.'],
     envWorking: ['正在维护插件环境，请保持官方客户端关闭…', 'Updating the workspace. Keep Desktop closed…'],
     envOnline: ['允许联网补齐依赖', 'Allow downloads of missing dependencies'],
-    envEditNote: ['保存前自动备份。更换布局时会重装依赖。仅输入可信配置。', 'The current settings will be backed up. Layout changes reinstall dependencies. Only enter trusted configuration.'],
-    envInstallNote: ['使用官方 CLI 重装，保留已有锁文件，跳过安装脚本。', 'Reinstall through the Desktop CLI with existing lockfile frozen and scripts skipped.'],
-    envRestoreNote: ['当前配置会先备份。恢复完整环境时将同时切换依赖目录。', 'Current settings will be backed up. Full restoration also swaps the dependencies directory.'],
+    envEditNote: ['保存前自动备份 · 更改布局将重装依赖', 'Backup before saving · Layout changes reinstall dependencies'],
+    envInstallNote: ['保留锁文件 · 跳过安装脚本', 'Keep lockfile · Skip install scripts'],
+    envRestoreNote: ['恢复前自动备份 · 完整恢复将替换依赖目录', 'Backup before restoring · Full restore replaces dependencies'],
     envUpdated: ['工作区已更新。', 'Workspace updated.'], envRestored: ['已恢复原环境。', 'Previous environment restored.'],
     envFailed: ['维护失败，已恢复原环境。', 'Maintenance failed. Previous environment restored.'],
     envFailure: ['维护失败，请检查文件占用和写入权限。', 'Maintenance failed. Check file locks and write permissions.'],
@@ -141,7 +140,8 @@ window.environmentView = (() => {
     toggle.disabled = blocked || !!data.error
     toggle.onchange = () => apply({ action: 'policy', enabled: toggle.checked })
     label.append(description, toggle)
-    policy.append(label, node('p', t('envRisk'), 'envWarn'), node('p', t('envScope')))
+    policy.append(label)
+    if (data.allowAll) policy.append(node('p', t('envRisk'), 'envWarn'))
     root.append(policy)
     const panel = node('article')
     panel.append(row(node('strong', t('envBackups'), 'grow'),

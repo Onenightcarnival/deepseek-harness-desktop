@@ -46,8 +46,8 @@
 
 从托盘完全退出官方客户端，刷新启动器，进入「设置 → 官方客户端」调整选项。下次打开官方客户端时生效。主目录存在同项覆盖或条目冲突时，对应选项只读。默认值写入失败时，启动器提示检查配置和写入权限。
 
-- **显示「登录」和「意见反馈」菜单**控制左下角「更多」中的[账号菜单](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.2/packages/client/ui-settings-account/src/client/AccountMenu.tsx)。关闭后保留「设置」，同时隐藏账号设置、账号通知和退出登录入口。已有登录状态和凭据保留。独立的消息反馈、首次启动欢迎页与服务端认证不受此开关控制。
-- **使用官方模型 API 时上传 Session Log**与官方客户端「设置 → 数据管理」使用相同的[会话日志配置](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.2/packages/session/session-log-deepseek/README.md)。关闭后，后续官方模型请求不再附带 `dsh_session_log`。模型请求正文与子智能体归属请求头仍按官方逻辑发送。重新开启需要确认，可能补传关闭期间产生的记录。
+- **登录与意见反馈**控制左下角「更多」中的[账号菜单](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.2/packages/client/ui-settings-account/src/client/AccountMenu.tsx)。关闭后保留「设置」，同时隐藏账号设置、账号通知和退出登录入口。已有登录状态和凭据保留。独立的消息反馈、首次启动欢迎页与服务端认证不受此开关控制。
+- **上传会话日志（官方模型 API）** 与官方客户端「设置 → 数据管理」使用相同的[会话日志配置](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.2/packages/session/session-log-deepseek/README.md)。关闭后，后续官方模型请求不再附带 `dsh_session_log`。模型请求正文与子智能体归属请求头仍按官方逻辑发送。重新开启需要确认，可能补传关闭期间产生的记录。
 
 #### 官方客户端内置更新与渠道选择
 
@@ -69,7 +69,7 @@
 
 ### 旧版迁移
 
-检测到 web 配置或旧壳数据时，左侧「设置」下方显示「旧版迁移」。首次迁移完成后提示点消失。可在「设置」中手动显示或隐藏页签。
+检测到 web 配置或旧壳数据时，左侧「设置」下方显示「旧版迁移」。首次迁移完成后提示点消失。「设置 → 外观 → 显示旧版迁移」控制页签可见性。
 
 1. 打开「旧版迁移」查看只读扫描结果。首次使用官方客户端时，先启动一次以初始化 desktop 环境。
 2. 保存工作，从系统托盘完全退出官方客户端。点击「重新扫描」，勾选需要的项目。
@@ -127,7 +127,7 @@ Auto Review 使用完整主机访问权限。确认需要恢复该模式后，�
 
 - [官方 CLI](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.2/apps/desktop/README.md#bundled-command-runtime) 管理 `$DSH_HOME/profiles/desktop`。默认主目录为 `%USERPROFILE%\.dsh`。
 - 旧桌面壳的 `profiles/web` 保持原状。所需插件在新环境中单独安装，旧版插件清单、依赖与代理设置不会自动迁移。
-- 精选卡片按页面宽度排列，全家桶独占一行。每小时更新 Release 列表，手动刷新可提前检查。版本不匹配或缺少摘要时，安装入口不可用。全家桶和独立模块互斥，切换前需手动移除冲突项。扩展下载独立可用。
+- 精选卡片按页面宽度排列，全家桶独占一行。点击卡片标题展开插件说明。每小时更新 Release 列表，手动刷新可提前检查。版本不匹配或缺少摘要时，安装入口不可用。全家桶和独立模块互斥，切换前需手动移除冲突项。扩展下载独立可用。
 - 本地包、链接目录和精选下载缓存供后续依赖安装使用，保留对应源文件。仅安装可信插件。
 - 插件目录和 pnpm 存储目录所在的文件系统需要支持目录链接。出现 `EISDIR` 且日志包含 `symlink` 时，检查这两个目录的链接支持。
 

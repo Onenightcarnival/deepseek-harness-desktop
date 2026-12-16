@@ -11,11 +11,10 @@ main:has(#migration:not([hidden]))>header,main:has(#migration:not([hidden]))>out
 .migrationNote,.migrationBackup {padding:11px 15px;border-radius:11px;background:var(--soft);margin-top:12px}
 .migrationBackup {font-size:12px;color:var(--muted)}
 .migrationBackup button {font-size:13px;padding:5px 11px}
-.sessionCheck {margin:14px 0;padding:14px 18px}
-.sessionCheck p {margin:4px 0}
+.sessionCheck {display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:14px 0;padding:14px 18px}
+.sessionCheck .grow {color:var(--muted);flex-basis:auto}
 .sessionCheck .ok,.migrationTag.new {color:var(--good)}
 .sessionCheck .warning,.migrationNote.warn,.migrationTag.conflict,.migrationTag.manual,.migrationTag.different {color:light-dark(#98510b,#ffc27c)}
-.migrationHelp {margin:4px 0 10px}
 .migrationGroup {padding:0 15px}
 .migrationRow {display:flex;align-items:center;gap:12px;padding:11px 0}
 .migrationRow+.migrationRow {border-top:1px solid var(--subtle)}

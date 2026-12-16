@@ -22,7 +22,8 @@
 * {box-sizing:border-box}
 [hidden] {display:none!important}
 body {
-  margin:0;display:grid;grid-template-columns:210px minmax(0,1fr);height:100vh;overflow:hidden;
+  --gutter:clamp(24px,3.4vw,58px);
+  margin:0;display:grid;grid-template-columns:210px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:100vh;overflow:hidden;
   background:radial-gradient(ellipse at 82% 4%,var(--tint),transparent 57%),radial-gradient(ellipse at 20% 120%,var(--tint),transparent 53%),var(--bg);color:var(--ink);
   font:14px/1.55 "Segoe UI Variable","Microsoft YaHei UI",sans-serif;
 }
@@ -59,6 +60,7 @@ output {
 }
 output.error {color:light-dark(#993318,#ffc6ac);background:light-dark(#fff0e9,#41251d)}
 aside {
+  grid-row:1/-1;
   min-height:0;overflow-y:auto;scrollbar-width:thin;
   display:flex;flex-direction:column;padding:26px 15px 22px;border-right:1px solid var(--line);
   background:radial-gradient(ellipse at 0 0,var(--tint),transparent 46%),radial-gradient(ellipse 120% 22% at 40% 94%,var(--tint),transparent),var(--rail);
@@ -87,16 +89,31 @@ nav [data-page="settings"]::after {content:"";position:absolute;top:-12px;left:8
 .tide canvas {position:absolute;inset:auto 0 0;width:100%;height:min(100%,175px);mask-image:linear-gradient(transparent,#000 34%,#000 74%,transparent)}
 footer {margin-top:auto;padding:16px 0 0 14px}
 footer small {font:12px var(--mono);letter-spacing:.3px;white-space:nowrap}
-main {min-height:0;overflow:auto;padding:26px clamp(24px,3.4vw,58px) 32px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+main {min-height:0;overflow:auto;padding:0 var(--gutter) 32px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 main>* {max-width:1020px;margin-inline:auto}
 main:has(#featured:not([hidden]))>* {max-width:none}
-header,.item {justify-content:space-between}
-header {margin-bottom:22px}
-header h1 {display:flex;align-items:center;gap:12px}
+.item {justify-content:space-between}
+.brand,header {user-select:none}
+header {padding:26px 16px 22px max(var(--gutter),50% - 510px)}
+body:has(#featured:not([hidden])) header {padding-left:var(--gutter)}
+header h1 {display:flex;align-items:center;gap:12px;flex:1}
 header h1::after {content:"";width:25px;height:11px;transform:skew(-27deg);background:repeating-linear-gradient(90deg,var(--accent) 0 3px,transparent 3px 7px);mask-image:linear-gradient(90deg,#0009,transparent)}
 header button {height:37px;border-radius:10px;font-size:13px;box-shadow:var(--depth)}
 #github {width:37px;padding:0}
 #refresh .line {width:16px;height:16px}
+#windowControls {display:flex;align-items:center;gap:2px}
+#windowControls::before {content:"";height:19px;width:1px;background:var(--line);margin:0 9px}
+#windowControls button {width:39px;height:34px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--muted);box-shadow:none}
+#windowControls button:hover {background:var(--soft);color:var(--ink)}
+#windowControls #closeWindow:hover {background:#ca3147;color:white}
+#windowControls svg {width:15px;height:15px;stroke:currentColor;stroke-width:1.35;fill:none;stroke-linejoin:round;stroke-linecap:round}
+#maximize:not(.maximized) path,#maximize.maximized rect {display:none}
+@media (max-width:910px) {
+  header {padding-right:9px;gap:6px}
+  header h1::after,#refresh span {display:none}
+  #refresh {width:37px;padding:0}
+  #windowControls::before {margin-inline:6px}
+}
 #home {container-type:inline-size}
 .hero {
   position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;
@@ -263,8 +280,8 @@ form+div,#proxy .row {margin-top:15px}
 #envDialog .row {margin-top:16px;justify-content:end}
 #envDialog textarea {width:100%;height:32vh;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:13px/1.6 var(--mono);padding:12px;resize:vertical;white-space:pre}
 @media (max-height:720px) {
-  main {padding-block:20px}
-  header {margin-bottom:16px}
+  main {padding-bottom:20px}
+  header {padding-block:20px 16px}
   h3 {margin:16px 0 9px}
   .options label {min-height:40px;padding-block:6px}
 }
@@ -273,8 +290,8 @@ form+div,#proxy .row {margin-top:15px}
   .brand {padding-bottom:15px}
   nav {padding-top:12px}
   nav button {padding-block:8px}
-  main {padding-block:14px}
-  header {margin-bottom:12px}
+  main {padding-bottom:14px}
+  header {padding-block:14px 12px}
   .hero {min-height:clamp(222px,35cqw,360px);padding-block:18px}
   .actions {margin-top:16px}
   .group {margin-top:14px}

@@ -6,10 +6,12 @@ const copy = {
   ...window.setupView.copy,
   home: ['启动', 'Launch'], featured: ['精选插件', 'Featured'], plugins: ['插件管理', 'Plugins'], network: ['网络代理', 'Network'],
   refreshAction: ['刷新', 'Refresh'], select: ['选择程序', 'Locate app'],
+  minimize: ['最小化', 'Minimize'], maximize: ['最大化', 'Maximize'], restoreWindow: ['还原', 'Restore'], closeWindow: ['关闭', 'Close'],
   github: ['在 GitHub 上查看启动器项目', 'View Launcher on GitHub'],
   copyPath: ['复制路径', 'Copy path'], copied: ['已复制', 'Copied'], copyFailed: ['无法复制路径', 'Could not copy path'],
   settings: ['设置', 'Settings'], appearance: ['外观', 'Appearance'], language: ['语言', 'Language'],
   desktopControls: ['官方客户端', 'Official Desktop'],
+  runtimeFailed: ['无法读取官方客户端运行环境，请检查安装目录。', 'Desktop runtime unavailable. Check the installation folder.'],
   accountMenu: ['登录与意见反馈', 'Sign in and feedback'],
   accountScope: ['同时控制账号通知和退出登录入口', 'Also controls account notifications and sign-out'],
   sessionLog: ['上传会话日志（官方模型 API）', 'Upload session logs (official model API)'],
@@ -114,11 +116,36 @@ function hint(el, key) {
 
 const preferences = document.querySelectorAll('#general [name]')
 
+function setBusy(busy) {
+  for (const area of document.querySelectorAll('nav, #pageActions, main')) area.inert = busy
+}
+
+function windowLabels() {
+  for (const id of ['minimize', 'maximize', 'closeWindow', 'refresh']) {
+    const button = $(id)
+    const key = id === 'refresh' ? 'refreshAction' : button.classList.contains('maximized') ? 'restoreWindow' : id
+    button.title = t(key)
+    button.setAttribute('aria-label', button.title)
+  }
+}
+
+const appWindow = window.__TAURI__.window.getCurrentWindow()
+async function syncWindow() {
+  $('maximize').classList.toggle('maximized', await appWindow.isMaximized())
+  windowLabels()
+}
+$('minimize').onclick = () => appWindow.minimize()
+$('maximize').onclick = () => appWindow.toggleMaximize().then(syncWindow)
+$('closeWindow').onclick = () => appWindow.close()
+window.addEventListener('resize', syncWindow)
+syncWindow()
+
 function render() {
   $('migrationNav').hidden = !state.migrationVisible
   $('migrationNav').classList.toggle('attention', state.migrationAlert)
   $('showMigration').checked = state.migrationVisible
   document.documentElement.lang = state.zh ? 'zh-CN' : 'en'
+  windowLabels()
   document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = t(el.dataset.t) })
   document.querySelectorAll('[data-tip]').forEach((el) => {
     el.title = t(el.dataset.tip)
@@ -287,7 +314,7 @@ async function run(key, args = [], next = page) {
   if (pending) return
   const request = ++revision
   pending = true
-  document.body.inert = true
+  setBusy(true)
   if (next === 'migration' || next === 'environment') document.querySelector('main').scrollTop = 0
   const progress = { migrationApply: 'migrating', migrationRestore: 'restoring', environmentApply: 'envWorking' }
   message(t(progress[key] || 'busy'))
@@ -302,7 +329,10 @@ async function run(key, args = [], next = page) {
       start: state.state === 'running' ? null : 'started', saveProxy: 'proxySaved', install: 'done', plugins: 'done',
       saveDesktopSetting: 'desktopSaved',
     }[key]
-    if (page === 'environment') {
+    if (!state.exe && (page === 'environment' || page === 'migration')) {
+      $(page).replaceChildren()
+      message(t('missingHint'))
+    } else if (page === 'environment') {
       const data = await call('environmentStatus')
       window.environmentView.render({ data, state, guard: guard(), t, run })
       window.environmentView.report({ key, result, t, message })
@@ -339,7 +369,7 @@ async function run(key, args = [], next = page) {
       message(Object.hasOwn(copy, err.message) ? t(err.message) : t('migrationFailed'), true)
     } else message(t(err.message), true)
   } finally {
-    document.body.inert = false
+    setBusy(false)
     pending = false
   }
 }
@@ -362,7 +392,7 @@ for (const button of document.querySelectorAll('[data-copy]')) {
   }
 }
 $('github').onclick = () => call('github').catch(err => message(err.message, true))
-window.setupView.bind({ $, t, run, call, message })
+window.setupView.bind({ $, t, run, call, message, setBusy })
 for (const name of ['select', 'releases']) $(name).onclick = () => run(name)
 for (const field of preferences) field.onchange = () => changeGeneral(field)
 for (const key of ['accountMenu', 'sessionLog', 'nativeUpdates']) {

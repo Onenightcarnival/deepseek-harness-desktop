@@ -37,12 +37,12 @@ window.setupView = (() => {
     incompatibleToolkit: ['暂未找到匹配的 Toolkit 版本。', 'No matching Toolkit release found.'],
     catalogUnavailable: ['暂时无法获取 Toolkit 版本。', 'Toolkit releases are unavailable.'],
   }
-  let $, t, run, call, message, state, compatibility
+  let $, t, run, call, message, state, compatibility, setBusy
   const mb = bytes => (bytes / 1048576).toFixed(1) + ' MiB'
   const text = (id, value) => { $(id).textContent = value }
 
   function bind(api) {
-    ;({ $, t, run, call, message } = api)
+    ;({ $, t, run, call, message, setBusy } = api)
     window.launcher.onSetupProgress((snapshot) => {
       if (!state) return
       state.setup = snapshot
@@ -74,7 +74,7 @@ window.setupView = (() => {
       } catch (err) { text('transferInfo', t(err.message)) }
       return
     }
-    if (action === 'install') document.body.inert = true
+    if (action === 'install') setBusy(true)
     try {
       await call('setupAction', action)
       if (action === 'install') {
@@ -89,7 +89,7 @@ window.setupView = (() => {
       message(t(Object.hasOwn(copy, err.message) || known.includes(err.message)
         ? err.message : 'installerFailed'), true)
     } finally {
-      if (action === 'install') document.body.inert = false
+      if (action === 'install') setBusy(false)
     }
   }
 

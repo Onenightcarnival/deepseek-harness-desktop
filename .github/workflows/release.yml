@@ -17,6 +17,9 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
       - run: npm ci --no-audit --no-fund
       - name: Verify release version
         if: startsWith(github.ref, 'refs/tags/launcher-v')
@@ -26,8 +29,11 @@ jobs:
           if ($env:GITHUB_REF_NAME -ne "launcher-v$version") { throw "Expected launcher-v$version" }
       - run: npm run lint
       - run: npm test
+      - run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
+      - run: npm run test:native
       - run: npm run test:ui
       - run: npm run dist
+      - run: npm run test:upgrade
       - name: SHA-256
         shell: bash
         working-directory: dist/launcher
@@ -58,5 +64,5 @@ jobs:
           prerelease: ${{ contains(github.ref_name, '-alpha') || contains(github.ref_name, 'beta') || contains(github.ref_name, '-rc') }}
           make_latest: false
           body: |
-            Windows x64 第三方启动器。请单独安装 [DeepSeek Harness 官方桌面端](https://www.deepseek.com/harness/)。
+            Windows x64 第三方启动器，使用系统 WebView2。可在启动页下载或选择 [DeepSeek Harness 官方桌面端](https://www.deepseek.com/harness/)。
             安装包未签名。请在安装前核对 SHA256SUMS.txt。

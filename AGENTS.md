@@ -32,46 +32,49 @@ DSH Launcher 是 DeepSeek Harness 官方桌面客户端的第三方 Windows x64 
 
 | 文件 | 职责 |
 |---|---|
-| `launcher/main.js` | 主窗口、托盘、单实例、配置存储、启动与插件操作互斥、IPC 来源校验 |
-| `launcher/desktop.js` | Windows 安装位置、官方版本与进程检测、desktop profile、启动参数和官方 CLI |
-| `launcher/installer.js`、`launcher/installer-ui.js` | 官方稳定版清单、下载与续传、签名及摘要校验、交互式安装器和启动页管理 |
+| `src-tauri/src/main.rs`、`shell.rs` | Tauri 命令、窗口与托盘、单实例、启动与插件操作互斥、IPC 来源校验 |
+| `src-tauri/src/platform.rs`、`desktop.rs` | Windows 进程、安装检测、官方运行时、启动参数、签名和系统接口 |
+| `src-tauri/src/installer.rs`、`launcher/installer-ui.js` | 官方稳定版清单、下载与续传、签名及摘要校验、交互式安装器和启动页管理 |
+| `src-tauri/src/config.rs`、`proxy.rs` | 设置、DPAPI、旧版加密记录兼容、系统代理与 HTTP/CONNECT 回环转发 |
+| `launcher/profile-worker.js`、`launcher/desktop.js` | 独立 profile 事务、匿名管道、官方 CLI 和插件参数验证 |
 | `launcher/desktop-settings.js` | 官方账号界面、通知和会话日志上传选项，检测共享覆盖与配置版本 |
 | `launcher/update-policy.js` | 普通更新源的停用与恢复、desktop 本地设置分组扩展 |
-| `build/launcher-installer.nsh` | Windows 卸载注册项的发布者和按版本分隔的图标路径 |
+| `src-tauri/tauri.conf.json`、`src-tauri/hooks.nsh` | 无边框窗口能力、Windows NSIS、旧启动器升级、快捷方式与自启项归属检查 |
 | `profile-environment.js`、`launcher/environment-ui.js` | 工作区校验、构建策略、配置及依赖备份、恢复与插件环境页面 |
-| `launcher/catalog.js` | GitHub 目录、版本匹配、缓存、下载与校验 |
-| `launcher/proxy.js` | 系统代理、凭据加密、转发器和 Chromium 会话 |
-| `launcher/preferences.js` | 语言、主题与启动设置归一化，托盘依赖约束 |
-| `launcher/updates.js` | 启动器 Release 过滤、Windows 安装包匹配和语义版本比较 |
+| `src-tauri/src/catalog.rs` | GitHub 目录与缓存、插件互斥、下载校验、启动器更新 |
+| `launcher/preferences.js` | 旧版迁移时启动设置归一化及托盘依赖约束 |
+| `launcher/installer.js`、`launcher/updates.js`、`proxy-forward.js` | 原版 JS 行为基准，仅供回归测试 |
 | `launcher/migration.js` | 旧版检测、脱敏候选项、扫描快照校验与迁移选择 |
 | `launcher/migration-local.js` | 本地包及目录来源解析、清单与摘要校验、离线包独立缓存 |
 | `launcher/migration-patch.js`、`launcher/migration-sessions.js` | YAML 结构合并、工作区会话完整性与 Auto Review 检查 |
 | `launcher/migration-store.js` | Windows 用户加密备份、写入、回退与恢复前差异检查 |
 | `launcher/migration-ui.js`、`launcher/migration.css` | 旧版迁移页签、逐项选择、确认与恢复 |
-| `launcher/preload.js` | 配置窗口 IPC 白名单 |
+| `launcher/tauri.js` | 本地窗口命令白名单与安装进度订阅 |
 | `launcher/index.html`、`launcher/ui.js`、`launcher/style.css` | 启动、精选、插件与代理界面，中英文文案 |
 | `launcher/catalog-icons.js` | 精选插件线性图标与包类型回退 |
 | `launcher/mark.svg`、`build/launcher-art.cjs` | 矢量标志与多尺寸 `launcher/launcher.ico` 生成 |
 | `launcher/whale-light.webp`、`launcher/whale-dark.webp`、`launcher/currents.js` | 明暗主题主视觉、侧栏波面和启动页粒子，按可见性和系统动效偏好调度 |
-| `runtime.js`、`proxy-forward.js`、`featured.js` | 版本比较、代理环境、HTTP / CONNECT 转发、目录校验与互斥计划 |
+| `runtime.js`、`featured.js` | CLI 代理环境、版本比较、目录校验与互斥行为基准 |
 | `package.json`、`.github/workflows/release.yml` | Windows x64 NSIS、独立安装标识和 launcher-v 标签 |
 
-- 主进程使用 CommonJS。打包入口和静态文件由 `package.json` 的 `main` 和 `build.files` 声明。
+- Rust 主进程使用 Tauri 2。`build/tauri-web.cjs` 将前端白名单复制到 `staging/tauri-web`，将 profile 模块打包为独立 CJS 并嵌入主程序。profile 模块仅在官方运行时中执行，参数通过匿名管道传递。前端无文件系统、Shell 或通用命令权限。
 - 窗口、托盘、安装器和卸载器使用同一多尺寸 ICO。SVG 按目标尺寸独立渲染，24 px 及以下使用简化图形。图形资源更新后执行 `npm run art`、`npm test` 和 `npm run test:ui`。
-- 客户端安装结构以官方 Desktop 的 `resources/runtime/cli/bin/dsh.cmd` 和 `resources/app.asar` 为准。CLI 使用等价的进程参数，插件来源作为独立参数传入。
+- 顶部窗口控制区独立于滚动内容和业务操作锁。关闭窗口统一走 Tauri CloseRequested 和托盘逻辑。界面测试使用独立实例及临时目录。
+- Electron 升级仅匹配预期 GUID、固定目录、版本和卸载命令，用户确认后调用固定文件。静默安装不移除旧版。`npm run test:upgrade` 使用 Tauri 构建缓存中的 NSIS，验证模拟安装和自启记录，测试不读写真实注册表。
+- 官方客户端检测包含 `resources/runtime/cli/bin/dsh.cmd`、`resources/runtime/primary-runtime/dependencies/node/bin/node.exe` 和 `resources/app.asar`。CLI 使用等价的进程参数，插件来源作为独立参数传入。
 - 外部 ASAR 通过原生文件系统短时读取，释放文件句柄后再运行官方安装器。安装器来源限 Windows x64 官方清单或本地对话框选择的 EXE。主进程处理缓存、校验和安装，渲染进程只提交动作名。安装前应用隐私缺省值，退出后核对实际版本。
 - 客户端内置更新默认关闭。仅对已识别的官方 Windows 常规更新源做同目录改名，保留不同版本的备份和原有强制策略。界面扩展使用 desktop 覆盖层的独立文件 URL 条目。测试仅写临时客户端目录。
-- `build/installer.test.cjs` 由 `npm test` 执行，覆盖清单、签名策略、断点、取消、降级保护、缓存篡改和安装目录原位替换。界面测试模拟下载与安装，不修改真实安装。
+- `npm run test:native` 验证 Rust 运行时。`DSH_INSTALLER_FIXTURE` 指向匹配官方稳定版清单的签名安装包，`DSH_ELECTRON_FIXTURE` 指向 beta.11 隔离测试目录。两项均就绪时可向 Cargo 测试传入 `-- --include-ignored` 验证真实断点续传、签名及旧版解密。
 - 插件及激活清单仅通过官方 CLI 变更。迁移助手可写入已选的 `cordis.patch.yml` 和 `dsh-toolkit.json` 配置。写入前复核运行状态、安装版本和初始化状态。旧壳 `profiles/web` 和会话文件保持只读。
 - 账号和日志设置只写入 desktop 配置的 `ui-settings-account.disabled`、`ui-account-notifications.disabled` 和 `session-log-deepseek.config.enabled`。启动前一次性补齐缺省值，默认关闭账号菜单及日志上传，保留显式选择。配置文件只在主进程解析，上传重新开启前由主进程确认。
 - 插件环境页维护 desktop 的 `pnpm-workspace.yaml`。开关、编辑和恢复启用全部构建前须经主进程确认。重装走官方 CLI，跳过脚本。desktop 的维护目录、事务标记与旧 web 环境独立。
 - `build/test-profile-environment.cjs` 由 `npm test` 运行，覆盖工作区变更、备份兼容和中断恢复。设置 `DSHDESKTOP_TEST_RUNTIME` 指向含 `tools/node_modules/pnpm/bin/pnpm.cjs` 的旧版运行时后增加离线安装测试。
 - 迁移 IPC 只接收扫描标识、候选编号、备份编号和确认状态。主进程复算候选项，备份后写入。Auto Review 需独立确认。迁移测试使用隔离的 home、appData 和 userData。
-- 本地来源路径和摘要留在主进程，离线包在扫描和安装时核对内容，目录链接核对清单。迁移列表和底部操作栏分别布局，界面测试校验中英文状态文案及末行可见性。
-- `build/migration.test.cjs` 由 `npm test` 运行，覆盖扫描、脱敏、权限、互斥、失败回退、中断恢复与后续编辑保护。界面测试覆盖中英文迁移预览、加密备份与恢复。
+- 本地来源路径和摘要留在 profile 模块，离线包在扫描和安装时核对内容，目录链接核对清单。迁移列表和底部操作栏分别布局。
+- `build/migration.test.cjs` 由 `npm test` 运行，覆盖扫描、脱敏、权限、互斥、失败回退、中断恢复与后续编辑保护。
 - 精选下载需命中精确版本和 SHA-256。全家桶与独立包切换保留手动移除步骤。
 - 代理密码仅由主进程加密落盘。子进程使用回环端口。配置页只加载本地文件，IPC 限于窗口主 frame。
-- `npm test` 运行设置、更新、目录、打包文件、命令参数和转发器测试。`npm run test:ui` 使用隔离目录检查语言、主题、窗口、精选卡片、互斥、代理与托盘，登录项和更新响应使用模拟。构建命令见 [README](README.md)。
+- `npm test` 覆盖 JS 事务、打包边界及旧版行为基准。`npm run test:ui` 用 `smoke` 特性验证隔离的 WebView2 页面、主题、代理、精选卡片、工作区与迁移恢复。`npm run dist` 仅构建生产特性，版本号须与 Cargo 清单一致。
 - 校验规则来自 `.oxlintrc.json` 和 `.oxlintrc.format.json`。JavaScript 使用两空格缩进、单引号、无分号和多行尾逗号。
 
 ## 旧版桌面壳

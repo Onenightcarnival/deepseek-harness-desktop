@@ -1,0 +1,27 @@
+'use strict'
+
+const fs = require('node:fs')
+const path = require('node:path')
+const esbuild = require('esbuild')
+
+const root = path.resolve(__dirname, '..')
+const input = path.join(root, 'launcher')
+const output = path.join(root, 'staging', 'tauri-web')
+const files = [
+  'index.html', 'tauri.js', 'ui.js', 'installer-ui.js', 'environment-ui.js', 'migration-ui.js',
+  'currents.js', 'catalog-icons.js', 'style.css', 'migration.css', 'mark.svg', 'whale-dark.webp', 'whale-light.webp',
+]
+
+fs.mkdirSync(output, { recursive: true })
+for (const file of fs.readdirSync(output)) {
+  if (!files.includes(file)) throw new Error('Unexpected frontend asset: ' + file)
+}
+for (const file of files) {
+  fs.copyFileSync(path.join(input, file), path.join(output, file))
+}
+esbuild.buildSync({
+  entryPoints: [path.join(input, 'profile-worker.js')],
+  outfile: path.join(root, 'staging', 'profile-worker.cjs'),
+  bundle: true, platform: 'node', target: 'node24', format: 'cjs',
+  legalComments: 'inline',
+})

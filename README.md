@@ -11,7 +11,16 @@
 3. 首次安装点击「下载并安装」。下载完成且验证通过后点击「安装客户端」，在官方安装器中选择安装目录。旧桌面壳与官方程序同名，两者使用不同的安装目录。
 4. 取消勾选官方安装器完成页的自动运行选项。安装器退出后，启动器重新检测安装位置与版本。点击「启动客户端」应用更新策略和代理，运行中点击「返回客户端」恢复窗口。
 
-适配基线为官方 Desktop `0.3.0-rc.2`。启动器独立安装和升级。启动器不包含官方客户端、Node 独立发行版、pnpm 或预置插件。
+适配基线为官方 Desktop `0.3.0-rc.2`。启动器使用 Tauri 2 和系统 WebView2。缺少 WebView2 时，安装器会联网补装。启动器不包含官方客户端、Electron、Node 独立发行版、pnpm 或预置插件。
+
+### 从 Electron 启动器升级
+
+- 完全退出旧启动器，备份 `%APPDATA%\DSH Launcher`，包括 `Local State`、`launcher.json` 和 `migrations`。保留已安装的官方客户端。
+- Tauri 使用独立安装目录，两个版本共用数据目录。安装器识别当前用户默认目录中的 Electron 0.4.0 预发布版。确认升级后，安装器调用旧版卸载程序，保留用户数据，核实旧程序和卸载记录已移除，再安装新版。
+- 自定义目录、旧版记录不匹配或静默安装检测到旧版时，安装器停止升级。请先在 Windows「已安装的应用」中移除旧版 DSH Launcher 并保留数据。官方 DeepSeek Harness 无需卸载。
+- 安装成功后，安装器只清理指向已消失的默认旧程序的 `electron.app.DSH Launcher` 自启项，保留新版自启设置。需要开机启动时，在「设置 → 启动与电源」开启。免安装版不执行安装迁移。
+- 新版在原 Windows 账户下读取旧版代理凭据和加密备份。旧版无法读取新版写入的 DPAPI 记录。回退时保留新版数据副本，按需恢复升级前的启动器备份。
+- 下载、验签、代理和启动器设置可独立使用。插件环境、迁移及官方客户端设置使用 Desktop 随附的 Node 运行时，插件变更使用官方 CLI。无需另装 Node。
 
 ### 客户端管理
 
@@ -24,7 +33,7 @@
 
 ## 启动器页面
 
-右上角 GitHub 图标在系统浏览器中打开[启动器仓库](https://github.com/Onenightcarnival/deepseek-harness-desktop)。左下角显示当前启动器版本。
+拖动顶部空白区、页面标题或左上角品牌区移动窗口，双击可最大化或还原。顶部窗口按钮支持最小化、最大化、还原和关闭，托盘行为由「设置」控制。右上角 GitHub 图标在系统浏览器中打开[启动器仓库](https://github.com/Onenightcarnival/deepseek-harness-desktop)。左下角显示当前启动器版本。
 
 启动页显示客户端版本和运行状态，下方列表展示代理模式、已安装插件数、客户端位置和插件目录。通过左侧导航管理插件和网络代理。悬停在截断的路径上查看完整内容，点击右侧复制按钮复制完整路径。系统启用减少动态效果时，启动页光效保持静止。
 
@@ -97,7 +106,7 @@
 
 #### 备份与恢复
 
-备份位于 `%APPDATA%\DSH Launcher\migrations`，按 `DSH_HOME` 分区，使用当前 Windows 用户的 safeStorage 加密。每次写入前保存涉及的配置原文、启动器设置和变更记录。只读扫描不创建备份。
+备份位于 `%APPDATA%\DSH Launcher\migrations`，按 `DSH_HOME` 分区，由当前 Windows 用户的 DPAPI 加密。每次写入前保存涉及的配置原文、启动器设置和变更记录。只读扫描不创建备份。
 
 迁移失败会尝试自动回退。中断后，从「旧版迁移」选择「恢复备份」继续恢复。恢复按最近一次操作逆序执行，撤销新增的插件和停用技能，恢复所选配置。插件撤销走官方 CLI，包管理器缓存与锁文件可能保留变动。检测到后续配置修改时停止恢复，避免覆盖新数据。
 
@@ -137,23 +146,25 @@ Auto Review 使用完整主机访问权限。确认需要恢复该模式后，�
 
 托盘图标开启时，代理转发或保持唤醒期间关闭窗口会保留托盘进程。托盘图标关闭时，退出启动器前会提示正在使用的代理将断开。更改模式后请完全退出客户端，再经启动器启动。直接打开官方快捷方式或客户端自行重启时，启动参数可能不同。
 
-启动器配置和精选缓存位于 `%APPDATA%\DSH Launcher`。代理密码使用 Electron safeStorage 按 Windows 用户加密。
+启动器配置和精选缓存位于 `%APPDATA%\DSH Launcher`。代理密码使用 DPAPI 按 Windows 用户加密。
 
 ## 开发与发布
 
-Windows x64、Node.js 24、npm 10。仓库根目录执行。
+Windows x64、Visual Studio C++ Build Tools、Windows SDK、WebView2、Rust stable MSVC、Node.js 24、npm 10。仓库根目录执行。工具链和构建缓存目录需支持硬链接，可通过 `CARGO_HOME`、`RUSTUP_HOME` 和 `CARGO_TARGET_DIR` 指定。
 
-图标与两张鲸鱼 WebP 随仓库分发。调整 `launcher/mark.svg` 或 `build/launcher-art.cjs` 后，执行 `npm run art` 生成多尺寸 ICO。脚本使用本地 Electron 隐藏窗口。
+图标与两张鲸鱼 WebP 随仓库分发。调整 `launcher/mark.svg` 或 `build/launcher-art.cjs` 后，执行 `npm run art` 生成多尺寸 ICO。
 
 ```powershell
 npm ci
 npm start
 npm test
+npm run test:native
 npm run test:ui
 npm run lint
 npm run dist
+npm run test:upgrade
 ```
 
-界面测试使用 `staging/` 下的临时目录，短暂显示窗口。下载响应、签名结果和安装调用使用模拟。`LAUNCHER_TEST_EXE` 可指定官方程序验证真实安装结构，测试仍模拟启动操作。
+界面测试使用临时数据目录和 WebView2，默认验证未安装客户端的启动流程。`LAUNCHER_TEST_EXE` 可指向官方程序副本，增加已安装场景、插件环境、加密备份及恢复验证。测试仅调用副本内的 Node，不启动或安装官方客户端。测试版程序仅限测试使用，发布前必须执行 `npm run dist`。
 
-构建输出位于 `dist/launcher/`。手动运行 Windows Launcher 工作流生成安装包与 SHA256SUMS.txt。推送与 package.json 版本一致的 `launcher-v<版本>` 标签发布 GitHub Release。旧版 `latest.yml` 和 `full.yml` 更新渠道保持独立。
+安装包位于 `dist/launcher/`，免安装 EXE 位于 `dist/launcher/portable/`，两个目录各自提供 SHA256SUMS.txt。免安装版需要系统已安装 WebView2，与安装版共用数据目录。手动运行 Windows Launcher 工作流生成安装包与 SHA256SUMS.txt。推送与 package.json 版本一致的 `launcher-v<版本>` 标签发布 GitHub Release。旧版 `latest.yml` 和 `full.yml` 更新渠道保持独立。

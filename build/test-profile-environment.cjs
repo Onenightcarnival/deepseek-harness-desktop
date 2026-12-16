@@ -6,7 +6,7 @@ const path = require('node:path')
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { execFileSync } = require('node:child_process')
-const { environment, workspace, recommended } = require('../profile-environment')
+const { environment, workspace, recommended } = require('../launcher/profile-environment.js')
 
 const config = 'pnpm-workspace.yaml'
 const legacy = '# keep\n# user settings\nautoInstallPeers: false\nallowBuilds:\n  local: false\n'
@@ -14,10 +14,10 @@ const modules = 'node_modules'
 const manifest = 'package.json'
 const metadata = path.join(modules, '.modules.yaml')
 
-/** A disposable web profile with a normal dependency and a compatibility stub. */
+/** 独立的 desktop 插件环境。 */
 function fixture(t) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'desktop-environment-'))
-  const dir = path.join(home, 'profiles/web')
+  const dir = path.join(home, 'profiles/desktop')
   const file = rel => path.join(dir, rel)
   const put = (rel, value) => {
     fs.mkdirSync(path.dirname(file(rel)), { recursive: true })
@@ -34,8 +34,6 @@ function fixture(t) {
   const dep = JSON.stringify({ name: 'example', version: '1.0.0' })
   put('node_modules/example/package.json', dep)
   put('node_modules/example/index.js', 'before')
-  put('node_modules/local-stub/package.json', '{}')
-  put('node_modules/local-stub/.dsh-desktop-stub', '')
   const manager = environment(dir)
   const request = (action = 'migrate') => ({ action, revision: manager.status().revision })
   const install = () => {
@@ -51,13 +49,12 @@ const intact = (base, name) => fs.existsSync(path.join(base, name, 'index.js'))
 
 test('desktop workspace policy preserves YAML, skips rebuild and restores separately from web', async (t) => {
   const f = fixture(t)
-  const dir = path.join(f.home, 'profiles/desktop')
-  fs.mkdirSync(dir)
-  fs.writeFileSync(path.join(dir, manifest), f.read(manifest))
-  fs.writeFileSync(path.join(dir, config), legacy)
-  const manager = environment(dir)
+  const { dir, manager } = f
+  const web = path.join(f.home, 'profiles/web')
+  assert.throws(() => environment(web), /无效的插件目录/)
+  assert.equal(manager.root, path.join(f.home, 'backups/desktop-plugin-environment'))
+  fs.unlinkSync(f.file(metadata))
   const state = manager.status()
-  assert.notEqual(manager.root, f.manager.root)
   assert.equal(state.allowAll, false)
   const enable = { action: 'policy', enabled: true, revision: state.revision }
   const fail = () => assert.fail('policy must not reinstall packages')
@@ -67,7 +64,7 @@ test('desktop workspace policy preserves YAML, skips rebuild and restores separa
   assert.equal(workspace(manager.status().text).getIn(['allowBuilds', 'local']), false)
   commit()
   assert.throws(() => manager.plan(enable), /重新检测/)
-  assert.equal(f.manager.status().backups.length, 0)
+  assert.equal(fs.existsSync(path.join(f.home, 'backups/plugin-environment')), false)
   const after = manager.status()
   const metadataPath = path.join(dir, metadata)
   fs.mkdirSync(path.dirname(metadataPath), { recursive: true })
@@ -86,8 +83,8 @@ test('desktop workspace policy preserves YAML, skips rebuild and restores separa
   assert.throws(() => workspace('dangerouslyAllowAllBuilds: true\ndangerouslyAllowAllBuilds: false'))
 })
 
-test('migration, manual restore, stale editor and unmanaged packages', async (t) => {
-  const { manager, request, read, install, file, put } = fixture(t)
+test('migration, manual restore, stale editor and user configuration', async (t) => {
+  const { manager, request, read, install, put } = fixture(t)
   const before = request()
   assert.equal(manager.status().state, 'legacy')
   const commit = await manager.replace(before, install, intact)
@@ -98,7 +95,6 @@ test('migration, manual restore, stale editor and unmanaged packages', async (t)
   assert.match(read(config), /# user settings/)
   assert.match(read(config), /local: false/)
   assert.equal(read('node_modules/example/index.js'), 'after')
-  assert(fs.existsSync(file('node_modules/local-stub/.dsh-desktop-stub')))
   assert.throws(() => manager.plan(before), /重新检测/)
   const restore = request('restore')
   assert.throws(() => manager.plan({ ...restore, id: '../web' }), /备份/)
@@ -146,9 +142,9 @@ test('interrupted rebuild and failed verification restore the old modules, lockf
   assert.equal(read('node_modules/example/index.js'), 'before')
 })
 
-test('real pnpm migrates a local tgz without network or lockfile changes', { skip: !process.env.DSHDESKTOP_TEST_RUNTIME }, async (t) => {
+test('real pnpm migrates a local tgz without network or lockfile changes', { skip: !process.env.DSH_TEST_PNPM }, async (t) => {
   const { manager, request, dir, put, read, home } = fixture(t)
-  const pnpm = path.join(process.env.DSHDESKTOP_TEST_RUNTIME, 'tools/node_modules/pnpm/bin/pnpm.cjs')
+  const pnpm = process.env.DSH_TEST_PNPM
   const pkg = path.join(home, 'package')
   fs.mkdirSync(pkg)
   fs.writeFileSync(path.join(pkg, manifest), read('node_modules/example/package.json'))

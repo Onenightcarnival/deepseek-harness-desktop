@@ -6,8 +6,8 @@ const os = require('node:os')
 const { createHash } = require('node:crypto')
 const assert = require('node:assert/strict')
 const test = require('node:test')
-const { createInstaller, releaseInfo, verify, transfer } = require('../launcher/installer.js')
-const { inspectDesktop } = require('../launcher/desktop.js')
+const { createInstaller, releaseInfo, verify, transfer } = require('./reference/installer.js')
+const { inspectDesktop } = require('./reference/desktop.js')
 
 const bytes = Buffer.from('MZ-NullsoftInst-Desktop-test-fixture')
 const version = '0.3.0-rc.2'

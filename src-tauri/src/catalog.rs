@@ -52,7 +52,7 @@ fn latest(releases: &Value) -> Option<Version> {
     array(releases)
         .iter()
         .filter_map(|r| {
-            let version = Version::parse(txt(&r["tag_name"]).strip_prefix("launcher-v")?).ok()?;
+            let version = Version::parse(txt(&r["tag_name"]).strip_prefix('v')?).ok()?;
             let asset = format!("DSH-Launcher-Setup-{version}-win-x64.exe");
             (r["draft"] != true && array(&r["assets"]).iter().any(|a| a["name"] == asset))
                 .then_some(version)
@@ -366,11 +366,95 @@ mod tests {
     use super::*;
     #[test]
     fn launcher_release_filter() {
-        let list = json!([{"tag_name":"launcher-v1.0.0","assets":[]},{"tag_name":"launcher-v0.5.0-beta.1","assets":[{"name":"DSH-Launcher-Setup-0.5.0-beta.1-win-x64.exe"}]}]);
-        assert_eq!(latest(&list).unwrap().to_string(), "0.5.0-beta.1");
+        let mut list = json!([
+            {"tag_name":"v3.0.0","assets":[{"name":"DeepSeek-Harness-Setup-3.0.0.exe"}]},
+            {"tag_name":"v2.0.0","assets":[{"name":"DSH-Launcher-2.0.0-win-x64.exe"}]},
+            {"tag_name":"v1.0.0","draft":true,"assets":[{"name":"DSH-Launcher-Setup-1.0.0-win-x64.exe"}]},
+            {"tag_name":"v0.9.0","assets":[{"name":"DSH-Launcher-Setup-0.8.0-win-x64.exe"}]},
+            {"tag_name":"v0.5.0-beta.9","assets":[{"name":"DSH-Launcher-Setup-0.5.0-beta.9-win-x64.exe"}]},
+            {"tag_name":"v0.5.0-beta.10","assets":[{"name":"DSH-Launcher-Setup-0.5.0-beta.10-win-x64.exe"}]}
+        ]);
+        assert_eq!(latest(&list).unwrap().to_string(), "0.5.0-beta.10");
+        list.as_array_mut().unwrap().push(json!({
+            "tag_name":"v0.5.0","assets":[{"name":"DSH-Launcher-Setup-0.5.0-win-x64.exe"}]
+        }));
+        assert_eq!(latest(&list).unwrap().to_string(), "0.5.0");
         assert!(!package("@scope/../x"));
         assert!(package("@scope/dsh-name"));
     }
+    #[test]
+    fn exact_toolkit_version_from_cache() {
+        let mut cache = json!({
+            "releases": [
+                {"tag":"v1.1.0", "version":"1.1.0"},
+                {"tag":"v1.0.0", "version":"1.0.0"}
+            ],
+            "kernels":{"v1.1.0":"^0.3.0", "v1.0.0":"0.3.0-rc.2"},
+            "catalogs":{"v1.1.0":[], "v1.0.0":[]},
+            "sums":{"v1.0.0":{}}
+        });
+        let client = Client::new();
+        let matched = resolve(&client, &mut cache, "0.3.0-rc.2").unwrap().unwrap();
+        assert_eq!(matched["version"], "1.0.0");
+        for version in ["", "0.3.0", "0.3.0-rc.1"] {
+            assert!(resolve(&client, &mut cache, version).unwrap().is_none());
+        }
+    }
+
+    #[test]
+    fn catalog_filters_and_install_states() {
+        let checksum = "a".repeat(64);
+        let entry = |id: &str, kind: &str, ext: &str| {
+            json!({
+                "id":id, "asset":id, "name":id, "kind":kind, "ext":ext, "title":{"en":id}
+            })
+        };
+        let release = json!({"tag":"v1.0.0","version":"1.0.0","assets":[
+            {"name":"bundle-1.0.0.tgz"}, {"name":"rdb-1.0.0.tgz"},
+            {"name":"s3-1.0.0.tgz"}, {"name":"browser-1.0.0.zip"}
+        ]});
+        let cache = json!({
+            "releases":[release],
+            "catalogs":{"v1.0.0":[
+                entry("bundle","bundle","tgz"), entry("other","bundle","tgz"),
+                entry("rdb","module","tgz"), entry("rdb","module","tgz"),
+                entry("s3","module","tgz"), entry("browser","file","zip"),
+                entry("missing","module","tgz"), entry("../bad","file","zip"),
+                entry("wrong","module","zip"), entry("unknown","unknown","tgz")
+            ]},
+            "sums":{"v1.0.0":{"bundle-1.0.0.tgz":checksum}}
+        });
+        let profile =
+            json!({"plugins":[{"name":"rdb","version":"0.9.0"},{"name":"s3","version":"1.0.0"}]});
+        let entries = rows(&cache, &release, &profile);
+        let states: Vec<_> = entries.iter().map(|item| txt(&item["state"])).collect();
+        assert_eq!(
+            states,
+            ["install", "update", "installed", "download", "unavailable"]
+        );
+        assert_eq!(entries[0]["asset"]["sha256"], checksum);
+        assert_eq!(entries[0]["title"]["zh"], "bundle");
+        assert!(entries[1]["asset"]["sha256"].is_null());
+        let unmatched = rows(&cache, &Value::Null, &profile);
+        assert_eq!(unmatched[0]["state"], "unavailable");
+        assert_eq!(unmatched[1]["state"], "installed");
+        assert!(unmatched.iter().all(|r| r["asset"].is_null()));
+    }
+
+    #[test]
+    fn toolkit_checkout_when_present() {
+        let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dsh-toolkit/featured.json");
+        if !file.exists() {
+            return;
+        }
+        let data: Value = serde_json::from_slice(&fs::read(file).unwrap()).unwrap();
+        let cache = json!({"releases":[{"tag":"sample"}],"catalogs":{"sample":data["packages"]}});
+        assert_eq!(
+            rows(&cache, &Value::Null, &Value::Null).len(),
+            data["packages"].as_array().unwrap().len()
+        );
+    }
+
     #[test]
     fn bundle_conflict() {
         let home = tempfile::tempdir().unwrap();

@@ -1,15 +1,14 @@
 'use strict'
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
-const http = require('node:http')
 const os = require('node:os')
 const path = require('node:path')
 const test = require('node:test')
 const desktop = require('../launcher/desktop.js')
-const { createForwarder } = require('../proxy-forward.js')
+const { inspectDesktop, desktopHome } = require('./reference/desktop.js')
 const pkg = require('../package.json')
 const { preferences, chinese } = require('../launcher/preferences.js')
-const { latestVersion, checkUpdate } = require('../launcher/updates.js')
+const { latestVersion, checkUpdate } = require('./reference/updates.js')
 const { desktopSettings, setDesktopSetting, applyDesktopDefaults } = require('../launcher/desktop-settings.js')
 const yaml = require('yaml')
 const { configureUpdates } = require('../launcher/update-policy.js')
@@ -175,10 +174,11 @@ test('语言、主题及托盘联动', () => {
 
 test('更新按版本号选择 Windows Launcher，跳过旧壳、草稿和不含安装包的版本', async () => {
   const release = version => ({
-    tag_name: 'launcher-v' + version, assets: [{ name: 'DSH-Launcher-Setup-' + version + '-win-x64.exe' }],
+    tag_name: 'v' + version, assets: [{ name: 'DSH-Launcher-Setup-' + version + '-win-x64.exe' }],
   })
   const list = [
-    { ...release('8.0.0'), tag_name: 'v8.0.0' }, { ...release('7.0.0'), draft: true }, { ...release('6.0.0'), assets: [] },
+    { ...release('8.0.0'), assets: [{ name: 'DeepSeek-Harness-Setup-8.0.0.exe' }] },
+    { ...release('7.0.0'), draft: true }, { ...release('6.0.0'), assets: [] },
     release('bad'), release('0.4.0-alpha.9'), release('0.4.0-alpha.10'),
   ]
   assert.equal(latestVersion(list.slice(0, 4)), null)
@@ -204,20 +204,20 @@ test('同名旧壳、缺失 CLI 及错误的包标识均不可启动', (t) => {
   const write = fixture(t)
   const exe = write('DeepSeek Harness.exe')
   write('resources/dsh/package.json', {})
-  assert.equal(desktop.inspectDesktop(exe), null)
+  assert.equal(inspectDesktop(exe), null)
   write('resources/runtime/cli/bin/dsh.cmd')
   const cli = write('resources/app.asar/dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js')
   const version = '0.3.0-rc.2'
   write('resources/app.asar/package.json', { name: 'deepseek-harness-desktop', version })
-  assert.equal(desktop.inspectDesktop(exe), null)
+  assert.equal(inspectDesktop(exe), null)
   write('resources/app.asar/package.json', { name: '@deepseek-ai/dsh-desktop', version })
-  assert.deepEqual(desktop.inspectDesktop(exe), { exe, version, cli })
+  assert.deepEqual(inspectDesktop(exe), { exe, version, cli })
 })
 
 test('web 独立，desktop 初始化后按声明读取插件', (t) => {
   const write = fixture(t)
   const home = path.dirname(write('a'))
-  assert.equal(desktop.desktopHome(home, '~/custom'), path.join(home, 'custom'))
+  assert.equal(desktopHome(home, '~/custom'), path.join(home, 'custom'))
   const pkg = { name: 'dsh-profile-desktop', dependencies: { '@scope/demo': '1', '../bad': '1' }, dsh: { profile: { bundles: [] } } }
   write('profiles/web/package.json', pkg)
   assert.equal(desktop.profileInfo(home).initialized, false)
@@ -251,24 +251,20 @@ test('代理与 CLI 参数独立，密码和继承的代理不进入客户端', 
   assert.deepEqual(cli.args, ['--expose-internals', client.cli, 'plugin', '--profile', 'desktop', 'add', spec])
 })
 
-test('回环转发器将外部 HTTP 请求交给指定代理', async (t) => {
-  const upstream = http.createServer((req, res) => res.end(req.url))
-  await new Promise(resolve => upstream.listen(0, '127.0.0.1', resolve))
-  t.after(() => upstream.close())
-  const fwd = await createForwarder({ getConfig: () => ({ mode: 'manual', host: '127.0.0.1', port: upstream.address().port }) })
-  t.after(() => fwd.close())
-  const target = 'http://example.invalid/test'
-  const result = await new Promise((resolve, reject) => {
-    http.get({ host: '127.0.0.1', port: fwd.port, path: target, agent: false }, (res) => {
-      let body = ''
-      res.on('data', (chunk) => { body += chunk })
-      res.on('end', () => resolve(body))
-    }).on('error', reject)
-  })
-  assert.equal(result, target)
+const tauri = require('../src-tauri/tauri.conf.json')
+test('v 标签只发布当前 Windows 启动器安装包，摘要写入正文', () => {
+  const workflow = yaml.parse(fs.readFileSync(path.join(__dirname, '../.github/workflows/release.yml'), 'utf8'))
+  const { windows, release } = workflow.jobs
+  assert.deepEqual(workflow.on.push.tags, ['v*'])
+  assert.match(release.if, /github.event_name == 'push'/)
+  const artifact = windows.steps.find(s => s.uses?.startsWith('actions/upload-artifact@')).with
+  const publish = release.steps.find(s => s.uses?.startsWith('softprops/action-gh-release@')).with
+  assert.equal(artifact.path, 'dist/launcher/${{ steps.version.outputs.installer }}')
+  assert.equal(publish.files, 'dist/${{ needs.windows.outputs.installer }}')
+  assert.equal(publish.fail_on_unmatched_files, true)
+  assert.match(publish.body, /needs\.windows\.outputs\.sha256/)
 })
 
-const tauri = require('../src-tauri/tauri.conf.json')
 test('Windows Launcher 应用标识与打包入口', () => {
   assert.equal(tauri.identifier, 'io.github.onenightcarnival.dshlauncher')
   assert.equal(tauri.bundle.windows.nsis.installMode, 'currentUser')

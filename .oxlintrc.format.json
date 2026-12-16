@@ -9,7 +9,7 @@
     "staging/**",
     "dist/**",
     ".claude/**",
-    "vendor/**" // Vendored source and its generated CommonJS keep upstream output.
+    "src-tauri/target/**"
   ],
   "overrides": [
     {

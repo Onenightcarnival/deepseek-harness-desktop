@@ -21,5 +21,6 @@ for (const file of assets) {
 }
 const worker = fs.readFileSync(path.resolve(root, 'staging/profile-worker.cjs'), 'utf8')
 assert.doesNotMatch(worker, /require\(["']electron["']\)/)
+assert.doesNotMatch(worker, /build[\\/]reference[\\/]|\.dsh-desktop-stub|DSHDESKTOP_/)
 assert.match(worker, /migrationApply/)
 console.log('PASS: Tauri frontend, runtime module and versions')

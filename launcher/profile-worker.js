@@ -3,7 +3,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const desktop = require('./desktop.js')
-const { environment, workspace } = require('../profile-environment.js')
+const { environment, workspace } = require('./profile-environment.js')
 const { applyDesktopDefaults, desktopSettings, setDesktopSetting } = require('./desktop-settings.js')
 const { configureUpdates } = require('./update-policy.js')
 const { migration } = require('./migration.js')

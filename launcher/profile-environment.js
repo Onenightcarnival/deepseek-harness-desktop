@@ -111,27 +111,11 @@ function inspect(dir) {
   return { dir, text, configured, actual, allowAll, count: names.length, missing, state, proposed, error, revision: revision(dir) }
 }
 
-/** Unmanaged desktop stubs and manually installed packages have no lockfile entry. */
-function preserveExtras(old, target, names) {
-  if (!fs.existsSync(old)) return
-  const locals = fs.readdirSync(old).filter(name => !name.startsWith('.')).flatMap((name) => {
-    if (!name.startsWith('@') || !fs.lstatSync(path.join(old, name)).isDirectory()) return [name]
-    return fs.readdirSync(path.join(old, name)).map(sub => name + '/' + sub)
-  })
-  for (const name of locals) {
-    const from = path.join(old, name), to = path.join(target, name)
-    if (names.includes(name) || fs.existsSync(to) || !fs.existsSync(path.join(from, MANIFEST))) continue
-    if (!fs.existsSync(path.join(from, '.dsh-desktop-stub')) && !JSON.parse(read(path.join(from, MANIFEST))).dsh) continue
-    fs.mkdirSync(path.dirname(to), { recursive: true })
-    fs.cpSync(from, to, { recursive: true, verbatimSymlinks: true, force: false, errorOnExist: true })
-  }
-}
-
 /** One transaction per profile. Its journal also covers interrupted starts and manual restores. */
 function environment(dir) {
-  const desktop = path.basename(dir) === 'desktop'
-  const root = path.resolve(dir, '../../backups', desktop ? 'desktop-plugin-environment' : 'plugin-environment')
-  const managed = desktop ? [MANIFEST, WORKSPACE, LOCK] : FILES
+  if (path.basename(dir) !== 'desktop') throw new Error('无效的插件目录')
+  const root = path.resolve(dir, '../../backups', 'desktop-plugin-environment')
+  const managed = [MANIFEST, WORKSPACE, LOCK]
   const modules = path.join(dir, MODULES)
   const marker = path.join(root, 'pending.json')
   const location = (id) => {
@@ -223,11 +207,11 @@ function environment(dir) {
     if (request.action === 'reset') text = DEFAULTS
     if (request.action === 'reinstall') text = state.text ?? DEFAULTS
     const layout = workspace(text).get('nodeLinker') ?? 'isolated'
-    const configOnly = desktop && (request.action === 'policy' ||
-      (['edit', 'reset'].includes(request.action) && layout === (state.actual || state.configured || 'isolated')))
+    const configOnly = request.action === 'policy' ||
+      (['edit', 'reset'].includes(request.action) && layout === (state.actual || state.configured || 'isolated'))
     return { text, layout, configOnly }
   }
-  /** Caller holds the desktop operation lock and the server is stopped until activation. */
+  /** 调用方持有操作锁，变更期间官方客户端保持关闭。 */
   async function replace(request, install, intact) {
     const { restore, text, layout, configOnly } = plan(request)
     const id = Date.now() + '-' + randomUUID().slice(0, 8)
@@ -267,7 +251,6 @@ function environment(dir) {
           throw new Error('插件校验失败' + ' ' + name)
         }
       }
-      if (!desktop) preserveExtras(previous, modules, names)
     }
     return () => {
       if (restore) fs.unlinkSync(path.join(location(restore), 'complete'))

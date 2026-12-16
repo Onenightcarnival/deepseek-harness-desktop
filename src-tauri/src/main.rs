@@ -423,7 +423,7 @@ impl Host {
             }
             "openUpdate" => {
                 if let Some(v) = self.update.lock().unwrap().as_ref() {
-                    platform::open(&format!("{}/releases/tag/launcher-v{v}", catalog::PROJECT))?;
+                    platform::open(&format!("{}/releases/tag/v{v}", catalog::PROJECT))?;
                 }
             }
             "catalog" | "setupCompatibility" => {

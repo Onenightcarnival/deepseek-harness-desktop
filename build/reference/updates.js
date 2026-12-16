@@ -3,15 +3,15 @@
 const semver = require('semver')
 const repo = 'Onenightcarnival/deepseek-harness-desktop'
 const projectUrl = 'https://github.com/' + repo
-const releaseRoot = projectUrl + '/releases/tag/launcher-v'
+const releaseRoot = projectUrl + '/releases/tag/v'
 
 /** 仅匹配已发布且提供 Windows x64 安装包的 Launcher 版本。 */
 function latestVersion(releases) {
   const versions = []
   for (const release of releases) {
     const tag = release?.tag_name
-    if (release?.draft || typeof tag !== 'string' || !tag.startsWith('launcher-v')) continue
-    const version = tag.slice('launcher-v'.length)
+    if (release?.draft || typeof tag !== 'string' || !tag.startsWith('v')) continue
+    const version = tag.slice(1)
     if (!version || semver.valid(version) !== version) continue
     const file = 'DSH-Launcher-Setup-' + version + '-win-x64.exe'
     if (release.assets?.some(asset => asset.name === file)) versions.push(version)

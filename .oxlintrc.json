@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  // Syntax rules of deepseek-ai/deepseek-harness (.oxlintrc.json) for the shell's JavaScript sources.
+  // Syntax rules of deepseek-ai/deepseek-harness (.oxlintrc.json) for the launcher's JavaScript sources.
   // Layout rules with an automatic fix live in .oxlintrc.format.json.
   "extends": [
     "./.oxlintrc.format.json"
@@ -20,7 +20,7 @@
     "staging/**",
     "dist/**",
     ".claude/**",
-    "vendor/**" // Vendored source and its generated CommonJS keep upstream output.
+    "src-tauri/target/**"
   ],
   "overrides": [
     {

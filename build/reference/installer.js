@@ -9,7 +9,7 @@ const { execFile, spawn } = require('node:child_process')
 const { promisify } = require('node:util')
 const yaml = require('yaml')
 const semver = require('semver')
-const { fenced, write } = require('./migration-store.js')
+const { fenced, write } = require('../../launcher/migration-store.js')
 
 const publisher = 'Hangzhou DeepSeek Artificial Intelligence Co., Ltd.'
 const origin = 'https://download.deepseek.com'

@@ -3,7 +3,7 @@ name: Windows Launcher
 on:
   workflow_dispatch:
   push:
-    tags: ['launcher-v*']
+    tags: ['v*']
 
 permissions:
   contents: read
@@ -11,8 +11,22 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
+    outputs:
+      installer: ${{ steps.version.outputs.installer }}
+      sha256: ${{ steps.digest.outputs.sha256 }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
     steps:
       - uses: actions/checkout@v4
+      - name: Check tag and select Windows installer
+        id: version
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($env:GITHUB_EVENT_NAME -eq 'push' -and $env:GITHUB_REF_NAME -cne "v$version") {
+            throw "Expected v$version"
+          }
+          "installer=DSH-Launcher-Setup-$version-win-x64.exe" >> $env:GITHUB_OUTPUT
+          "prerelease=$($version.Split('+')[0].Contains('-').ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -21,12 +35,6 @@ jobs:
         with:
           components: rustfmt
       - run: npm ci --no-audit --no-fund
-      - name: Verify release version
-        if: startsWith(github.ref, 'refs/tags/launcher-v')
-        shell: pwsh
-        run: |
-          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          if ($env:GITHUB_REF_NAME -ne "launcher-v$version") { throw "Expected launcher-v$version" }
       - run: npm run lint
       - run: npm test
       - run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
@@ -34,21 +42,27 @@ jobs:
       - run: npm run test:ui
       - run: npm run dist
       - run: npm run test:upgrade
-      - name: SHA-256
-        shell: bash
+      - name: Verify installer checksum
+        id: digest
+        shell: pwsh
+        env:
+          INSTALLER: ${{ steps.version.outputs.installer }}
         working-directory: dist/launcher
-        run: sha256sum DSH-Launcher-Setup-*.exe > SHA256SUMS.txt
+        run: |
+          $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $env:INSTALLER).Hash.ToLowerInvariant()
+          if ((Get-Content -Raw SHA256SUMS.txt).Trim() -cne "$hash  $env:INSTALLER") {
+            throw 'Installer checksum mismatch'
+          }
+          "sha256=$hash" >> $env:GITHUB_OUTPUT
       - uses: actions/upload-artifact@v4
         with:
           name: dsh-launcher-win-x64
           if-no-files-found: error
-          path: |
-            dist/launcher/DSH-Launcher-Setup-*.exe
-            dist/launcher/SHA256SUMS.txt
+          path: dist/launcher/${{ steps.version.outputs.installer }}
 
   release:
     needs: windows
-    if: startsWith(github.ref, 'refs/tags/launcher-v')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -60,9 +74,13 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           name: DSH Launcher ${{ github.ref_name }}
-          files: dist/*
-          prerelease: ${{ contains(github.ref_name, '-alpha') || contains(github.ref_name, 'beta') || contains(github.ref_name, '-rc') }}
-          make_latest: false
+          files: dist/${{ needs.windows.outputs.installer }}
+          fail_on_unmatched_files: true
+          prerelease: ${{ needs.windows.outputs.prerelease == 'true' }}
           body: |
             Windows x64 第三方启动器，使用系统 WebView2。可在启动页下载或选择 [DeepSeek Harness 官方桌面端](https://www.deepseek.com/harness/)。
-            安装包未签名。请在安装前核对 SHA256SUMS.txt。
+            安装包未签名。安装前请核对 SHA-256。
+
+            ```text
+            ${{ needs.windows.outputs.sha256 }}  ${{ needs.windows.outputs.installer }}
+            ```

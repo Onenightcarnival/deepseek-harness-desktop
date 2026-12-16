@@ -1,113 +1,13 @@
 'use strict'
 
 const fs = require('node:fs')
-const disk = fs
 const path = require('node:path')
-const { execFile, spawn } = require('node:child_process')
+const { execFile } = require('node:child_process')
 const { promisify } = require('node:util')
-const { applyProxyEnv } = require('../runtime.js')
-const { releaseVersion } = require('../featured.js')
-const { workspace } = require('../profile-environment.js')
+const { workspace } = require('./profile-environment.js')
 
-const exeName = 'DeepSeek Harness.exe'
 const pkgName = /^(?:@[a-z0-9][\w.-]*\/)?[a-z0-9][\w.-]*$/i
 const run = promisify(execFile)
-const cliPath = 'dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js'
-let cachedArchive
-
-/** 临时读取外部 ASAR 的文件表与应用清单。关闭句柄后，Windows 安装器可替换整个目录。 */
-function desktopManifest(archive) {
-  const stat = disk.statSync(archive, { bigint: true })
-  if (stat.isDirectory() && !process.versions.electron) {
-    if (!disk.statSync(path.join(archive, cliPath)).isFile()) return null
-    return JSON.parse(disk.readFileSync(path.join(archive, 'package.json'), 'utf8'))
-  }
-  if (!stat.isFile()) return null
-  const key = [archive, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join('|')
-  if (key === cachedArchive?.key) return cachedArchive.pkg
-  const fd = disk.openSync(archive, 'r')
-  const read = (position, length) => {
-    const buffer = Buffer.alloc(length)
-    if (disk.readSync(fd, buffer, 0, length, position) !== length) throw new Error('invalidClient')
-    return buffer
-  }
-  try {
-    const header = read(0, 16)
-    const dataStart = 8 + header.readUInt32LE(4)
-    const jsonLength = header.readUInt32LE(12)
-    if (header.readUInt32LE(0) !== 4 || jsonLength > 32 * 1024 * 1024 || 16 + jsonLength > dataStart) return null
-    const directory = JSON.parse(read(16, jsonLength).toString('utf8'))
-    const manifest = directory.files['package.json']
-    const cli = cliPath.split('/').reduce((parent, name) => parent?.files?.[name], directory)
-    for (const entry of [manifest, cli]) {
-      if (!Number.isSafeInteger(entry?.size) || entry.size <= 0 || !/^\d+$/.test(entry.offset) ||
-        dataStart + Number(entry.offset) + entry.size > stat.size) return null
-    }
-    if (manifest.size > 1024 * 1024) return null
-    const pkg = JSON.parse(read(dataStart + Number(manifest.offset), manifest.size).toString('utf8'))
-    cachedArchive = { key, pkg }
-    return pkg
-  } finally { disk.closeSync(fd) }
-}
-
-/** Windows Desktop 与旧桌面壳使用相同的程序名。 */
-function inspectDesktop(exe) {
-  if (!exe || !path.isAbsolute(exe) || path.basename(exe).toLowerCase() !== exeName.toLowerCase()) return null
-  const resources = path.join(path.dirname(exe), 'resources')
-  const archive = path.join(resources, 'app.asar')
-  const cli = path.join(archive, cliPath)
-  try {
-    if (![exe, path.join(resources, 'runtime/cli/bin/dsh.cmd')].every(file => disk.statSync(file).isFile())) return null
-    const pkg = desktopManifest(archive)
-    if (!pkg) return null
-    const version = releaseVersion(pkg.version)
-    if (!version || pkg.name !== '@deepseek-ai/dsh-desktop') return null
-    return { exe, version, cli }
-  } catch { return null }
-}
-
-/** Windows 系统命令使用 UTF-8 输出。 */
-async function windows(script) {
-  const shell = path.join(process.env.SystemRoot, 'System32/WindowsPowerShell/v1.0/powershell.exe')
-  const prefix = '[Console]::OutputEncoding=[Text.UTF8Encoding]::new(); $ErrorActionPreference="Stop"; '
-  const { stdout } = await run(shell, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', prefix + script],
-    { windowsHide: true, timeout: 12000 })
-  return stdout.trim().split(/\r?\n/).filter(Boolean)
-}
-
-/** 手动指定的有效程序优先。 */
-async function detectDesktop(saved) {
-  const selected = inspectDesktop(saved)
-  if (selected) return selected
-  const roots = await windows(
-    'Get-ItemProperty "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*" -ErrorAction SilentlyContinue | ' +
-    'Where-Object { $_.DisplayName -like "*DeepSeek*Harness*" } | ForEach-Object { $_.InstallLocation }',
-  ).catch(() => [])
-  for (const base of [process.env.LOCALAPPDATA, process.env.ProgramFiles]) {
-    if (base) roots.push(path.join(base, 'Programs/DeepSeek Harness'), path.join(base, 'DeepSeek Harness'))
-  }
-  for (const root of roots) {
-    const desktop = inspectDesktop(path.join(root, exeName))
-    if (desktop) return desktop
-  }
-  return null
-}
-
-/** 进程路径不可读时禁止插件写入。 */
-async function running(desktop) {
-  const paths = await windows(
-    'Get-Process -Name "DeepSeek Harness" -ErrorAction SilentlyContinue | ForEach-Object { if ($_.Path) { $_.Path } else { "?" } }; exit 0',
-  )
-  if (paths.some(file => file.toLowerCase() === desktop.exe.toLowerCase() || inspectDesktop(file))) return true
-  if (paths.includes('?')) throw new Error('unknownProcess')
-  return false
-}
-
-/** 官方配置目录与 CLI 使用同一个绝对 DSH_HOME。 */
-function desktopHome(home, raw = process.env.DSH_HOME) {
-  const value = raw?.trim() || path.join(home, '.dsh')
-  return path.resolve(value.replace(/^~(?=[\\/]|$)/, () => home))
-}
 
 /** 只展示 desktop profile 声明的外部依赖。 */
 function profileInfo(home) {
@@ -142,32 +42,38 @@ function sshWithoutBuild(home, spec) {
   } catch { return true }
 }
 
+const proxyKeys = new Set([
+  'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'FTP_PROXY', 'NO_PROXY', 'NODE_USE_ENV_PROXY',
+  'NPM_CONFIG_PROXY', 'NPM_CONFIG_HTTPS_PROXY', 'NPM_CONFIG_NOPROXY',
+  'GLOBAL_AGENT_HTTP_PROXY', 'GLOBAL_AGENT_HTTPS_PROXY', 'GLOBAL_AGENT_NO_PROXY', 'ELECTRON_RUN_AS_NODE',
+])
+
+/** 官方 CLI 仅接收启动器的回环代理地址。 */
+function commandEnv(source, home, port) {
+  const env = { ...source, DSH_HOME: home }
+  for (const key of Object.keys(env)) {
+    if (proxyKeys.has(key.toUpperCase())) delete env[key]
+  }
+  if (!port) return env
+  const url = 'http://127.0.0.1:' + port
+  const direct = '127.0.0.1,localhost,::1'
+  return {
+    ...env, HTTP_PROXY: url, http_proxy: url, HTTPS_PROXY: url, https_proxy: url,
+    NO_PROXY: direct, no_proxy: direct, npm_config_proxy: url, npm_config_https_proxy: url,
+    npm_config_noproxy: direct, NODE_USE_ENV_PROXY: '1', NODE_USE_SYSTEM_CA: '1',
+  }
+}
+
 /** Windows 官方 dsh.cmd 的 argv 调用形式，插件参数不经过 cmd.exe。 */
 function command(desktop, home, proxy, port, args, source = process.env) {
   const enabled = proxy.mode !== 'none'
   if (enabled && !port) throw new Error('proxyUnavailable')
-  const env = applyProxyEnv({ ...source, DSH_HOME: home }, enabled ? port : 0, proxy)
-  for (const key of Object.keys(env)) {
-    if (/^ELECTRON_RUN_AS_NODE$/i.test(key)) delete env[key]
-  }
+  const env = commandEnv(source, home, enabled ? port : 0)
   const flags = enabled ? ['--proxy-server=http://127.0.0.1:' + port] : ['--no-proxy-server']
   if (!args) return { file: desktop.exe, args: flags, env }
   env.ELECTRON_RUN_AS_NODE = '1'
   const options = args.length === 2 && args[0] === 'add' && sshWithoutBuild(home, args[1]) ? ['--ignore-scripts'] : []
   return { file: desktop.exe, args: ['--expose-internals', desktop.cli, 'plugin', '--profile', 'desktop', ...args, ...options], env }
-}
-
-/** 启动独立桌面进程。 */
-function launch({ file, args, env }, onExit) {
-  return new Promise((resolve, reject) => {
-    const child = spawn(file, args, { cwd: path.dirname(file), env, stdio: 'ignore', detached: true })
-    child.once('error', reject)
-    if (onExit) child.once('exit', onExit)
-    child.once('spawn', () => {
-      child.unref()
-      resolve(child.pid)
-    })
-  })
 }
 
 /** 迁移诊断仅包含错误类别、包名、pnpm 错误码及日志编号。 */
@@ -206,6 +112,6 @@ function pluginArgs(action, spec, profile) {
 }
 
 module.exports = {
-  inspectDesktop, detectDesktop, running, desktopHome, profileInfo, command, launch,
+  profileInfo, command,
   pluginCommand, pluginArgs, pluginFailure, sshWithoutBuild,
 }

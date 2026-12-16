@@ -14,7 +14,7 @@
 ## 安装与启动
 
 - **运行环境**　Windows x64、WebView2。安装器可联网补装 WebView2。
-- **官方客户端**　单独安装，适配基线为 `0.3.0-rc.2`。插件和迁移功能使用客户端自带的 Node.js 与 CLI。
+- **官方客户端**　单独安装，适配基线为 `0.3.0-rc.3`。插件和迁移功能使用客户端自带的 Node.js 与 CLI。
 - **登录**　启动器免登录。模型服务按各自要求配置凭据。
 
 ### 外观与动画
@@ -76,14 +76,14 @@ $file = Read-Host '安装包文件名'
 |---|---|---|
 | 登录与意见反馈 | 隐藏登录、意见反馈、账号设置、通知和退出登录入口 | 已有登录状态、常规设置、独立消息反馈、欢迎页和服务端认证 |
 | 上传会话日志（官方模型 API） | 后续请求不附带 `dsh_session_log` | 模型请求正文和子智能体归属请求头 |
-| 内置更新与渠道选择 | 停用常规自动和手动更新检查，隐藏「版本与更新」 | 启动器手动检查、[官方强制更新策略](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.2/apps/desktop/README.md#mandatory-update-policy) |
+| 内置更新与渠道选择 | 停用常规自动和手动更新检查，隐藏「版本与更新」 | 启动器手动检查、[官方强制更新策略](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.3/apps/desktop/README.md#mandatory-update-policy) |
 
 **重新开启日志上传可能补传关闭期间的会话记录，需单独确认。**
 
 <details>
 <summary>配置文件与更新源</summary>
 
-- [账号菜单](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.2/packages/client/ui-settings-account/src/client/AccountMenu.tsx)与[会话日志](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.2/packages/session/session-log-deepseek/README.md)的覆盖项位于 `profiles/desktop/cordis.patch.yml`。
+- [账号菜单](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.3/packages/client/ui-settings-account/src/client/AccountMenu.tsx)与[会话日志](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.3/packages/session/session-log-deepseek/README.md)的覆盖项位于 `profiles/desktop/cordis.patch.yml`。
 - 关闭内置更新后，`resources/app-update.yml` 在原目录改名为 `app-update.yml.launcher-disabled-<客户端版本>`。客户端仍调度检查，常规检查在请求更新源前停止。
 - `profiles/desktop/.launcher/update-settings/` 中的扩展隐藏更新渠道和当前版本。启动页显示客户端版本。官方 EXE、`app.asar` 和系统网络规则保持原样。
 - 开启内置更新后，启动器恢复当前版本的更新源并撤销扩展挂载。设置对直接打开的客户端也生效。
@@ -101,7 +101,7 @@ $file = Read-Host '安装包文件名'
 | 插件管理 | 安装 npm 包、指定版本（如 `@scope/plugin@1.0.0`）、导入 `.tgz`、链接目录、移除插件 |
 | 插件环境 | 核对运行时、依赖布局和缺失包，维护 pnpm 工作区 |
 
-- 精选安装和下载要求客户端版本匹配、SHA-256 校验通过。
+- 精选页按内核主、次版本（`x.y`）选择最新的 Toolkit。根清单 `engines.dsh` 指定的上下限包含预发布版本的比较。旧版未声明范围时，使用 `@deepseek-ai/dsh` 依赖的主、次版本。安装和下载均校验 SHA-256。
 - **全家桶与独立子包互斥。** 切换前先移除冲突包。
 - 仅安装可信插件。保留本地包、源目录和下载缓存，供重装依赖使用。源目录变更会影响链接的插件。
 

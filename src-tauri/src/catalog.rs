@@ -97,6 +97,32 @@ fn download_url(url: &str) -> Result<&str> {
     Ok(url)
 }
 
+fn kernel_requirement(doc: &Value) -> &Value {
+    doc["engines"]
+        .get("dsh")
+        .unwrap_or(&doc["dependencies"]["@deepseek-ai/dsh"])
+}
+
+// Toolkit publishes an inclusive minimum and exclusive maximum, including prereleases.
+fn matches_kernel(requirement: &str, kernel: &str) -> bool {
+    let Ok(version) = Version::parse(kernel) else {
+        return false;
+    };
+    let Some(bounds) = requirement.strip_prefix(">=") else {
+        return Version::parse(requirement)
+            .is_ok_and(|pin| (pin.major, pin.minor) == (version.major, version.minor));
+    };
+    let Some((min, max)) = bounds.split_once(" <") else {
+        return false;
+    };
+    let (Ok(min), Ok(max)) = (Version::parse(min), Version::parse(max)) else {
+        return false;
+    };
+    (min.major, min.minor) == (version.major, version.minor)
+        && !version.cmp_precedence(&min).is_lt()
+        && version.cmp_precedence(&max).is_lt()
+}
+
 fn resolve(client: &Client, cache: &mut Value, kernel: &str) -> Result<Option<Value>> {
     let mut compatible = None;
     let releases = cache["releases"].clone();
@@ -112,12 +138,12 @@ fn resolve(client: &Client, cache: &mut Value, kernel: &str) -> Result<Option<Va
                 .send()?
                 .error_for_status()?
                 .json()?;
-            cache["kernels"][tag] = doc["dependencies"]["@deepseek-ai/dsh"].clone();
+            cache["kernels"][tag] = kernel_requirement(&doc).clone();
         }
         if kernel.is_empty() {
             break;
         }
-        if cache["kernels"][tag] == kernel {
+        if matches_kernel(txt(&cache["kernels"][tag]), kernel) {
             compatible = Some(row.clone());
             break;
         }
@@ -353,7 +379,24 @@ mod tests {
         assert!(package("@scope/dsh-name"));
     }
     #[test]
-    fn exact_toolkit_version_from_cache() {
+    fn toolkit_kernel_bounds() {
+        let doc = json!({
+            "engines": {"dsh":">=0.3.0-rc.1 <0.4.0-0"},
+            "dependencies": {"@deepseek-ai/dsh":"0.3.0-rc.3"}
+        });
+        let range = txt(kernel_requirement(&doc));
+        for v in ["0.3.0-rc.1", "0.3.0-rc.3", "0.3.0", "0.3.1-rc.1", "0.3.99"] {
+            assert!(matches_kernel(range, v), "{v}");
+        }
+        for v in ["", "bad", "0.2.9", "0.3.0-alpha.1", "0.4.0-rc.1", "0.4.0"] {
+            assert!(!matches_kernel(range, v), "{v}");
+        }
+        let legacy = json!({"dependencies":{"@deepseek-ai/dsh":"0.3.0-rc.2"}});
+        assert_eq!(kernel_requirement(&legacy), "0.3.0-rc.2");
+    }
+
+    #[test]
+    fn newest_toolkit_in_kernel_minor_line() {
         let mut cache = json!({
             "releases": [
                 {"tag":"v1.1.0", "version":"1.1.0"},
@@ -366,9 +409,17 @@ mod tests {
         let client = Client::new();
         let matched = resolve(&client, &mut cache, "0.3.0-rc.2").unwrap().unwrap();
         assert_eq!(matched["version"], "1.0.0");
-        for version in ["", "0.3.0", "0.3.0-rc.1"] {
+        for version in ["0.3.0", "0.3.0-rc.1", "0.3.2-rc.1", "0.3.5"] {
+            let matched = resolve(&client, &mut cache, version).unwrap().unwrap();
+            assert_eq!(matched["version"], "1.0.0");
+        }
+        for version in ["", "invalid", "0.2.9", "0.4.0-rc.1", "1.3.0"] {
             assert!(resolve(&client, &mut cache, version).unwrap().is_none());
         }
+        cache["kernels"]["v1.1.0"] = json!(">=0.3.0-rc.1 <0.4.0-0");
+        cache["sums"]["v1.1.0"] = json!({});
+        let matched = resolve(&client, &mut cache, "0.3.0-rc.2").unwrap().unwrap();
+        assert_eq!(matched["version"], "1.1.0");
     }
 
     #[test]

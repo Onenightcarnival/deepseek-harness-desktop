@@ -33,7 +33,7 @@ for (const exe of ['', process.env.LAUNCHER_TEST_EXE].filter(item => item !== un
   const title = { zh: '示例', en: 'Demo' }
   fixture('data/featured-cache.json', {
     fetchedAt: Date.now(), releases: [{ tag: 'v1.0.0', version: '1.0.0', assets: [] }],
-    kernels: { 'v1.0.0': '0.3.0-rc.2' }, sums: { 'v1.0.0': {} },
+    kernels: { 'v1.0.0': '>=0.3.0-rc.1 <0.4.0-0' }, sums: { 'v1.0.0': {} },
     catalogs: { 'v1.0.0': [{ id: 'demo', name: 'demo', kind: 'module', asset: 'demo', ext: 'tgz', title, description: title }] },
   })
   const env = { ...process.env, DSH_TEST_ROOT: root, WEBVIEW2_USER_DATA_FOLDER: path.join(root, 'webview') }

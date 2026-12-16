@@ -521,6 +521,10 @@ async fn launcher(
         }
     }
     #[cfg(feature = "smoke")]
+    if name == "smokeWindow" {
+        return smoke::check(&window, &args[0]).map_err(|err| err.to_string());
+    }
+    #[cfg(feature = "smoke")]
     if name == "smokeResult" {
         let ok = args[0]["ok"] == true;
         std::fs::write(state.paths.data.join("result.json"), args[0].to_string()).unwrap();
@@ -544,10 +548,12 @@ async fn launcher(
 }
 
 fn main() {
-    let result = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            shell::show(app)
-        }))
+    let builder = tauri::Builder::default();
+    #[cfg(not(feature = "smoke"))]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| {
+        shell::show(app)
+    }));
+    let result = builder
         .invoke_handler(tauri::generate_handler![launcher])
         .setup(|app| {
             #[cfg(feature = "smoke")]

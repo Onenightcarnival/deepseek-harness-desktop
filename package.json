@@ -1,7 +1,7 @@
 {
   "name": "deepseek-harness-desktop-launcher",
   "productName": "DSH Launcher",
-  "version": "0.5.0-alpha.1",
+  "version": "0.5.0-alpha.2",
   "description": "Windows launcher and plugin manager for DeepSeek Harness Desktop",
   "license": "MIT",
   "author": "onenightcarnival",
@@ -15,6 +15,7 @@
     "format:check": "oxlint -c .oxlintrc.format.json",
     "test": "node build/test-featured.cjs && node build/test-packaged-files.cjs && node --test build/launcher.test.cjs build/migration.test.cjs build/test-profile-environment.cjs build/installer.test.cjs",
     "test:ui": "node build/tauri-web.cjs && node build/tauri-smoke.cjs",
+    "test:upgrade": "node build/test-upgrade.cjs",
     "test:native": "node build/tauri-web.cjs && cargo test --release --locked --manifest-path src-tauri/Cargo.toml --features custom-protocol"
   },
   "devDependencies": {

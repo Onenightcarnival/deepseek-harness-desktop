@@ -17,7 +17,7 @@
 </head>
 <body>
 <aside>
-  <div class="brand"><img width="42" height="42" src="mark.svg" alt=""><strong>DSH <span>Launcher</span></strong></div>
+  <div class="brand" data-tauri-drag-region="deep"><img width="42" height="42" src="mark.svg" alt="" draggable="false"><strong>DSH <span>Launcher</span></strong></div>
   <nav>
     <button data-page="home"><svg viewBox="0 0 24 24"><path d="M8 15c-2-1-3-1-5-1l3-5 4-1C13 4 17 3 21 3c0 5-2 9-6 12l-1 4-5 2c0-2 0-4-1-6ZM6 18l-3 3"/><circle cx="15" cy="9" r="1.8"/></svg><span data-t="home"></span></button>
     <button data-page="featured"><svg viewBox="0 0 24 24"><path d="M10 4q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9ZM19 2v6m-3-3h6"/></svg><span data-t="featured"></span></button>
@@ -30,10 +30,9 @@
   <div class="tide" aria-hidden="true"><canvas></canvas></div>
   <footer><small id="build"></small></footer>
 </aside>
-<main>
-  <header>
+<header data-tauri-drag-region="deep">
     <h1 id="title">DSH Launcher</h1>
-    <div class="row">
+    <div class="row" id="pageActions" data-tauri-drag-region="false">
       <button id="github" aria-label="GitHub" title="GitHub">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <path d="M12 .3a12 12 0 0 0-3.79 23.39c.6.11.82-.26.82-.58v-2.24c-3.34.73-4.04-1.42-4.04-1.42-.55-1.39-1.34-1.76-1.34-1.76-1.09-.74.08-.73.08-.73 1.21.09 1.84 1.24 1.84 1.24 1.07 1.83 2.81 1.3 3.5.99.11-.78.42-1.31.76-1.61-2.66-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.52.12-3.17 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.29-1.55 3.29-1.23 3.29-1.23.66 1.65.25 2.87.12 3.17.77.84 1.24 1.91 1.24 3.22 0 4.61-2.81 5.62-5.49 5.92.43.37.81 1.1.81 2.22v3.32c0 .32.22.7.83.58A12 12 0 0 0 12 .3Z"/>
@@ -41,7 +40,18 @@
       </button>
       <button id="refresh"><svg class="line" viewBox="0 0 24 24"><path d="M20 5v6h-6M4 19v-6h6M20 11a8 8 0 0 0-14-4M4 13a8 8 0 0 0 14 4"/></svg><span data-t="refreshAction"></span></button>
     </div>
-  </header>
+    <div id="windowControls" data-tauri-drag-region="false">
+      <button id="minimize" aria-label="Minimize"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h12"/></svg></button>
+      <button id="maximize" aria-label="Maximize">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/>
+          <path d="M5 5V2.5h8.5V11H11M2.5 5h8.5v8.5H2.5Z"/>
+        </svg>
+      </button>
+      <button id="closeWindow" aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 3 10 10M13 3 3 13"/></svg></button>
+    </div>
+</header>
+<main>
   <output hidden id="notice" role="status"></output>
   <section id="home">
     <article class="hero">

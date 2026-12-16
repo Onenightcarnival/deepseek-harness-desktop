@@ -33,6 +33,7 @@ jobs:
       - run: npm run test:native
       - run: npm run test:ui
       - run: npm run dist
+      - run: npm run test:upgrade
       - name: SHA-256
         shell: bash
         working-directory: dist/launcher

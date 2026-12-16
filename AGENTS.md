@@ -39,7 +39,7 @@ DSH Launcher 是 DeepSeek Harness 官方桌面客户端的第三方 Windows x64 
 | `launcher/profile-worker.js`、`launcher/desktop.js` | 独立 profile 事务、匿名管道、官方 CLI 和插件参数验证 |
 | `launcher/desktop-settings.js` | 官方账号界面、通知和会话日志上传选项，检测共享覆盖与配置版本 |
 | `launcher/update-policy.js` | 普通更新源的停用与恢复、desktop 本地设置分组扩展 |
-| `src-tauri/tauri.conf.json`、`src-tauri/hooks.nsh` | Windows NSIS、发布者、图标、卸载时清理本程序登录项 |
+| `src-tauri/tauri.conf.json`、`src-tauri/hooks.nsh` | 无边框窗口能力、Windows NSIS、旧启动器升级、快捷方式与自启项归属检查 |
 | `profile-environment.js`、`launcher/environment-ui.js` | 工作区校验、构建策略、配置及依赖备份、恢复与插件环境页面 |
 | `src-tauri/src/catalog.rs` | GitHub 目录与缓存、插件互斥、下载校验、启动器更新 |
 | `launcher/preferences.js` | 旧版迁移时启动设置归一化及托盘依赖约束 |
@@ -59,6 +59,8 @@ DSH Launcher 是 DeepSeek Harness 官方桌面客户端的第三方 Windows x64 
 
 - Rust 主进程使用 Tauri 2。`build/tauri-web.cjs` 将前端白名单复制到 `staging/tauri-web`，将 profile 模块打包为独立 CJS 并嵌入主程序。profile 模块仅在官方运行时中执行，参数通过匿名管道传递。前端无文件系统、Shell 或通用命令权限。
 - 窗口、托盘、安装器和卸载器使用同一多尺寸 ICO。SVG 按目标尺寸独立渲染，24 px 及以下使用简化图形。图形资源更新后执行 `npm run art`、`npm test` 和 `npm run test:ui`。
+- 顶部窗口控制区独立于滚动内容和业务操作锁。关闭窗口统一走 Tauri CloseRequested 和托盘逻辑。界面测试使用独立实例及临时目录。
+- Electron 升级仅匹配预期 GUID、固定目录、版本和卸载命令，用户确认后调用固定文件。静默安装不移除旧版。`npm run test:upgrade` 使用 Tauri 构建缓存中的 NSIS，验证模拟安装和自启记录，测试不读写真实注册表。
 - 官方客户端检测包含 `resources/runtime/cli/bin/dsh.cmd`、`resources/runtime/primary-runtime/dependencies/node/bin/node.exe` 和 `resources/app.asar`。CLI 使用等价的进程参数，插件来源作为独立参数传入。
 - 外部 ASAR 通过原生文件系统短时读取，释放文件句柄后再运行官方安装器。安装器来源限 Windows x64 官方清单或本地对话框选择的 EXE。主进程处理缓存、校验和安装，渲染进程只提交动作名。安装前应用隐私缺省值，退出后核对实际版本。
 - 客户端内置更新默认关闭。仅对已识别的官方 Windows 常规更新源做同目录改名，保留不同版本的备份和原有强制策略。界面扩展使用 desktop 覆盖层的独立文件 URL 条目。测试仅写临时客户端目录。

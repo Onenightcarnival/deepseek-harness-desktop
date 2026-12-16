@@ -1,6 +1,6 @@
 #migrationNav.attention::after {content:"";width:7px;height:7px;background:var(--accent);border-radius:50%;margin-left:auto}
 main:has(#migration:not([hidden])) {display:flex;flex-direction:column;overflow:hidden}
-main:has(#migration:not([hidden]))>header,main:has(#migration:not([hidden]))>output {flex:none;width:100%}
+main:has(#migration:not([hidden]))>output {flex:none;width:100%}
 #migration {display:flex;flex-direction:column;min-height:0;width:100%;flex:1;gap:14px;font-size:13px}
 .migrationScroll {min-height:0;flex:1;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 #migration input {scroll-margin-block:16px}

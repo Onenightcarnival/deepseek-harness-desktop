@@ -17,7 +17,7 @@ launcher 分支提供 DeepSeek Harness 官方桌面客户端的 Windows x64 启�
 用户可见文案陈述结果，不解释动机；简短、具体，术语一致。涉及数据采集、权限或不可逆操作的必要信息在操作处呈现。
 
 - 用户界面提供中文与英文，启动器默认跟随系统语言，可在设置中覆盖。旧壳跟随内核页面语言。
-- 启动器按功能分组展示字段、状态和操作。只读原因随限制显示，插件说明随标题展开，覆盖范围和风险在确认时显示。
+- 启动器按功能分组展示字段、状态和操作。只读原因随限制显示，精选卡片直接展示插件说明，覆盖范围和风险在确认时显示。
 - 中英文文案字典包含相同键集，插值参数保持一致。
 
 ## 文档维护
@@ -57,7 +57,7 @@ launcher 分支提供 DeepSeek Harness 官方桌面客户端的 Windows x64 启�
 | `package.json`、`.github/workflows/release.yml` | Windows x64 NSIS、独立安装标识和 launcher-v 标签 |
 
 - 主进程使用 CommonJS。打包入口和静态文件由 `package.json` 的 `main` 和 `build.files` 声明。
-- 窗口、托盘、安装器和卸载器使用同一多尺寸 ICO。图形资源更新后执行 `npm run art`、`npm test` 和 `npm run test:ui`。
+- 窗口、托盘、安装器和卸载器使用同一多尺寸 ICO。SVG 按目标尺寸独立渲染，24 px 及以下使用简化图形。图形资源更新后执行 `npm run art`、`npm test` 和 `npm run test:ui`。
 - 客户端安装结构以官方 Desktop 的 `resources/runtime/cli/bin/dsh.cmd` 和 `resources/app.asar` 为准。CLI 使用等价的进程参数，插件来源作为独立参数传入。
 - 外部 ASAR 通过原生文件系统短时读取，释放文件句柄后再运行官方安装器。安装器来源限 Windows x64 官方清单或本地对话框选择的 EXE。主进程处理缓存、校验和安装，渲染进程只提交动作名。安装前应用隐私缺省值，退出后核对实际版本。
 - 客户端内置更新默认关闭。仅对已识别的官方 Windows 常规更新源做同目录改名，保留不同版本的备份和原有强制策略。界面扩展使用 desktop 覆盖层的独立文件 URL 条目。测试仅写临时客户端目录。

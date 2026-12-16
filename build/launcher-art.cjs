@@ -4,10 +4,13 @@ const { app, BrowserWindow } = require('electron')
 const fs = require('node:fs')
 const path = require('node:path')
 
-/** Windows 图标各尺寸独立从 SVG 栅格化。 */
+/** 各尺寸独立设置 SVG 视口，按对应的媒体查询栅格化。 */
 async function renderMark(svg, size) {
+  const mark = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement
+  mark.setAttribute('width', size)
+  mark.setAttribute('height', size)
   const img = new Image()
-  img.src = 'data:image/svg+xml;base64,' + svg
+  img.src = 'data:image/svg+xml,' + encodeURIComponent(new XMLSerializer().serializeToString(mark))
   await img.decode()
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = size
@@ -38,13 +41,15 @@ app.whenReady().then(async () => {
   const win = new BrowserWindow({ show: false, webPreferences: { sandbox: true } })
   await win.loadURL('about:blank')
   const dir = path.join(__dirname, '../launcher')
-  const svg = fs.readFileSync(path.join(dir, 'mark.svg'), 'base64')
+  const svg = fs.readFileSync(path.join(dir, 'mark.svg'), 'utf8')
   const draw = async (fn, ...args) => {
     const url = await win.webContents.executeJavaScript('(' + fn.toString() + ')(...' + JSON.stringify(args) + ')')
     return Buffer.from(url.split(',')[1], 'base64')
   }
   const images = []
-  for (const size of [16, 20, 24, 32, 40, 48, 64, 128, 256]) images.push({ size, data: await draw(renderMark, svg, size) })
+  for (const size of [16, 20, 24, 32, 40, 48, 64, 128, 256]) {
+    images.push({ size, data: await draw(renderMark, svg, size) })
+  }
   fs.writeFileSync(path.join(dir, 'launcher.ico'), iconFile(images))
   fs.writeFileSync(path.join(app.getPath('userData'), 'mark.png'), images.at(-1).data)
   console.log('Icon preview:', app.getPath('userData'))

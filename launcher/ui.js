@@ -226,8 +226,7 @@ function featuredCard(entry, version, bundle, modules) {
   const lang = state.zh ? 'zh' : 'en'
   const card = document.createElement('article')
   card.className = 'card ' + entry.kind
-  const details = document.createElement('details')
-  const title = document.createElement('summary')
+  const title = document.createElement('h3')
   title.append(window.catalogIcon(entry), entry.title[lang])
   const name = document.createElement('small')
   name.textContent = name.title = entry.name
@@ -266,8 +265,7 @@ function featuredCard(entry, version, bundle, modules) {
   else if (entry.state === 'installed') tag('present')
   else if (!entry.asset?.sha256) tag('unavailable')
   else action(file ? 'file' : entry.state, () => run('install', [entry.id, version]), true)
-  details.append(title, description)
-  card.append(details, name, footer)
+  card.append(title, name, description, footer)
   return card
 }
 

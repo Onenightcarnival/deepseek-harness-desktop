@@ -198,16 +198,14 @@ form+div,#proxy .row {margin-top:15px}
 .card {display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere;padding:18px;transition:border-color .2s}
 .card:hover {border-color:color-mix(in srgb,var(--accent) 42%,var(--line))}
 .card.bundle {grid-column:1/-1;background:linear-gradient(112deg,var(--soft),var(--panel) 68%,var(--tint))}
-.card summary {display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:650;font-size:15px}
-.card summary::after {content:"";margin:0 4px 3px auto;width:7px;height:7px;flex:none;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
-.card details[open] summary::after {transform:rotate(225deg);margin-block:3px 0}
-.card summary:hover {color:var(--accent)}
-.card summary .line {color:var(--accent);width:32px;height:32px;padding:6px;border-radius:10px;background:var(--soft)}
+.card h3 {display:flex;align-items:center;gap:10px;margin:0;font-weight:650}
+.card h3 .line {color:var(--accent);width:32px;height:32px;padding:6px;border-radius:10px;background:var(--soft)}
 .card:nth-child(3n) .line {color:var(--purple);background:color-mix(in srgb,currentColor 12%,transparent)}
 .card:nth-child(3n + 1) .line {color:var(--good);background:color-mix(in srgb,currentColor 10%,transparent)}
-.card.bundle summary .line {background:var(--action);color:var(--on-action)}
-.card small {display:block;margin:10px 0 14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:12px var(--mono)}
-.card p {margin:12px 0 0;line-height:1.65}
+.card.bundle h3 .line {background:var(--action);color:var(--on-action)}
+.card small {display:block;margin:8px 0 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:12px var(--mono)}
+.card p {margin:0 0 14px;line-height:1.65}
+.card p:empty {display:none}
 .card .row {margin-top:auto;flex-wrap:wrap;gap:7px;font-size:12px;border-top:1px solid var(--subtle);padding-top:13px}
 .card button {padding:5px 10px;font-size:13px}
 .card .tag {color:var(--good);font-size:12px;font-weight:550}

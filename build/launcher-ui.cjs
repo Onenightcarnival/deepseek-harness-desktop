@@ -409,10 +409,8 @@ app.once('browser-window-created', (_event, win) => {
       }
       await setInstalled('demo0')
       assert.ok(await evaluate('document.querySelector("#featured .guard").hidden'))
-      assert.equal(await evaluate('document.querySelector(".module details").open'), false)
-      await interact('document.querySelector(".module summary").click()')
-      assert.ok(await evaluate('document.querySelector(".module details p").offsetHeight > 0'))
-      await interact('document.querySelector(".module summary").click()')
+      assert.equal(await evaluate('document.querySelectorAll("#catalog details, #catalog summary").length'), 0)
+      assert.equal(await evaluate(`[...document.querySelectorAll('.card > p')].filter(p => p.innerText === '示例' && p.offsetHeight > 0).length`), entries.length)
       assert.equal(await evaluate('document.querySelectorAll(".module button").length'), 0)
       assert.equal(await evaluate('document.querySelectorAll(".file button").length'), 1)
       assert.equal(await evaluate('getComputedStyle(document.getElementById("catalog")).gridTemplateColumns.split(" ").length'), 2)

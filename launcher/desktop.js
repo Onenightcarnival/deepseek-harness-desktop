@@ -1,7 +1,7 @@
 'use strict'
 
 const fs = require('node:fs')
-const disk = process.versions.electron ? require('original-fs') : fs
+const disk = fs
 const path = require('node:path')
 const { execFile, spawn } = require('node:child_process')
 const { promisify } = require('node:util')

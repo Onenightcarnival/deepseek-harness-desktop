@@ -1,84 +1,29 @@
 {
   "name": "deepseek-harness-desktop-launcher",
   "productName": "DSH Launcher",
-  "version": "0.4.0-beta.11",
+  "version": "0.5.0-alpha.1",
   "description": "Windows launcher and plugin manager for DeepSeek Harness Desktop",
-  "main": "launcher/main.js",
   "license": "MIT",
   "author": "onenightcarnival",
   "scripts": {
-    "start": "electron .",
-    "art": "electron build/launcher-art.cjs",
-    "dist": "electron-builder --win nsis --x64 --publish never",
+    "start": "node build/tauri-web.cjs && tauri dev",
+    "art": "node build/launcher-art.cjs",
+    "dist": "node build/tauri-web.cjs && tauri build --bundles nsis -- --locked && node build/tauri-package.cjs",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "format": "oxlint -c .oxlintrc.format.json --fix --quiet || oxlint -c .oxlintrc.format.json --fix",
     "format:check": "oxlint -c .oxlintrc.format.json",
     "test": "node build/test-featured.cjs && node build/test-packaged-files.cjs && node --test build/launcher.test.cjs build/migration.test.cjs build/test-profile-environment.cjs build/installer.test.cjs",
-    "test:ui": "electron build/launcher-ui.cjs"
+    "test:ui": "node build/tauri-web.cjs && node build/tauri-smoke.cjs",
+    "test:native": "node build/tauri-web.cjs && cargo test --release --locked --manifest-path src-tauri/Cargo.toml --features custom-protocol"
   },
   "devDependencies": {
+    "@resvg/resvg-js": "2.6.2",
     "@stylistic/eslint-plugin": "^5.10.0",
-    "electron": "44.11.5",
-    "electron-builder": "^26.0.12",
+    "@tauri-apps/cli": "2.13.1",
+    "esbuild": "0.28.2",
     "eslint-plugin-sonarjs": "^4.2.2",
     "oxlint": "1.81.0"
-  },
-  "build": {
-    "appId": "io.github.onenightcarnival.dshlauncher",
-    "productName": "DSH Launcher",
-    "electronLanguages": [
-      "en-US",
-      "zh-CN"
-    ],
-    "files": [
-      "launcher/*.js",
-      "launcher/*.html",
-      "launcher/*.css",
-      "featured.js",
-      "profile-environment.js",
-      "runtime.js",
-      "proxy-forward.js",
-      "launcher/mark.svg",
-      "launcher/launcher.ico",
-      "launcher/whale-light.webp",
-      "launcher/whale-dark.webp"
-    ],
-    "directories": {
-      "output": "dist/launcher"
-    },
-    "extraResources": [
-      {
-        "from": "launcher/launcher.ico",
-        "to": "launcher-${version}.ico"
-      }
-    ],
-    "asar": true,
-    "npmRebuild": false,
-    "publish": null,
-    "win": {
-      "requestedExecutionLevel": "asInvoker",
-      "target": [
-        {
-          "target": "nsis",
-          "arch": [
-            "x64"
-          ]
-        }
-      ],
-      "icon": "launcher/launcher.ico"
-    },
-    "nsis": {
-      "include": "build/launcher-installer.nsh",
-      "oneClick": true,
-      "perMachine": false,
-      "allowElevation": false,
-      "createDesktopShortcut": true,
-      "shortcutName": "DSH Launcher",
-      "installerIcon": "launcher/launcher.ico",
-      "uninstallerIcon": "launcher/launcher.ico",
-      "artifactName": "DSH-Launcher-Setup-${version}-win-${arch}.${ext}"
-    }
   },
   "repository": {
     "type": "git",

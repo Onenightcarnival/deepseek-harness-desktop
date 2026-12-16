@@ -268,27 +268,22 @@ test('回环转发器将外部 HTTP 请求交给指定代理', async (t) => {
   assert.equal(result, target)
 })
 
-test('Windows Launcher 与旧壳使用不同的安装及发布标识', () => {
-  assert.equal(pkg.main, 'launcher/main.js')
-  assert.notEqual(pkg.build.appId, 'ai.deepseek.harness.desktop')
-  assert.equal(pkg.build.win.requestedExecutionLevel, 'asInvoker')
-  assert.equal(pkg.build.afterPack, undefined)
-  assert.deepEqual(pkg.build.extraResources, [{ from: pkg.build.win.icon, to: 'launcher-${version}.ico' }])
-  assert.equal(pkg.author, 'onenightcarnival')
-  const hook = fs.readFileSync(path.join(__dirname, '..', pkg.build.nsis.include), 'utf8')
-  assert.ok(hook.includes('"DisplayIcon" "$INSTDIR\\resources\\launcher-${VERSION}.ico"'))
-  assert.ok(hook.includes('"Publisher" "${COMPANY_NAME}"'))
-  assert.equal(pkg.build.publish, null)
+const tauri = require('../src-tauri/tauri.conf.json')
+test('Windows Launcher 应用标识与打包入口', () => {
+  assert.equal(tauri.identifier, 'io.github.onenightcarnival.dshlauncher')
+  assert.equal(tauri.bundle.windows.nsis.installMode, 'currentUser')
+  assert.equal(tauri.bundle.publisher, pkg.author)
+  assert.equal(tauri.bundle.windows.webviewInstallMode.type, 'downloadBootstrapper')
+  assert.deepEqual(tauri.bundle.targets, ['nsis'])
+  assert.ok(!pkg.devDependencies.electron && !pkg.dependencies.electron)
+  assert.ok(!pkg.scripts.dist.includes('smoke'))
 })
 
 test('Windows 安装器、卸载器、主窗口和托盘共用多尺寸 ICO', () => {
-  const icon = pkg.build.win.icon
-  assert.equal(icon, 'launcher/launcher.ico')
-  assert.equal(pkg.build.nsis.installerIcon, icon)
-  assert.equal(pkg.build.nsis.uninstallerIcon, icon)
-  for (const file of [icon, 'launcher/mark.svg', 'launcher/whale-light.webp', 'launcher/whale-dark.webp']) {
-    assert.ok(pkg.build.files.includes(file) && fs.existsSync(path.join(__dirname, '..', file)))
-  }
+  const icon = 'launcher/launcher.ico'
+  assert.deepEqual(tauri.bundle.icon, ['../' + icon])
+  assert.equal(tauri.bundle.windows.nsis.installerIcon, '../' + icon)
+  assert.equal(tauri.bundle.windows.nsis.uninstallerIcon, '../' + icon)
   const bytes = fs.readFileSync(path.join(__dirname, '..', icon))
   assert.equal(bytes.readUInt16LE(2), 1)
   const sizes = []

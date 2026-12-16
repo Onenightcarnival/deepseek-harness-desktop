@@ -1,23 +1,8 @@
 'use strict'
 
-const { app, BrowserWindow } = require('electron')
+const { Resvg } = require('@resvg/resvg-js')
 const fs = require('node:fs')
 const path = require('node:path')
-
-/** 各尺寸独立设置 SVG 视口，按对应的媒体查询栅格化。 */
-async function renderMark(svg, size) {
-  const mark = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement
-  mark.setAttribute('width', size)
-  mark.setAttribute('height', size)
-  const img = new Image()
-  img.src = 'data:image/svg+xml,' + encodeURIComponent(new XMLSerializer().serializeToString(mark))
-  await img.decode()
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = size
-  const ctx = canvas.getContext('2d')
-  ctx.drawImage(img, 0, 0, size, size)
-  return canvas.toDataURL('image/png')
-}
 
 function iconFile(images) {
   const header = Buffer.alloc(6 + 16 * images.length)
@@ -36,25 +21,11 @@ function iconFile(images) {
   return Buffer.concat([header, ...images.map(img => img.data)])
 }
 
-app.setPath('userData', fs.mkdtempSync(path.join(app.getPath('temp'), 'launcher-art-')))
-app.whenReady().then(async () => {
-  const win = new BrowserWindow({ show: false, webPreferences: { sandbox: true } })
-  await win.loadURL('about:blank')
-  const dir = path.join(__dirname, '../launcher')
-  const svg = fs.readFileSync(path.join(dir, 'mark.svg'), 'utf8')
-  const draw = async (fn, ...args) => {
-    const url = await win.webContents.executeJavaScript('(' + fn.toString() + ')(...' + JSON.stringify(args) + ')')
-    return Buffer.from(url.split(',')[1], 'base64')
-  }
-  const images = []
-  for (const size of [16, 20, 24, 32, 40, 48, 64, 128, 256]) {
-    images.push({ size, data: await draw(renderMark, svg, size) })
-  }
-  fs.writeFileSync(path.join(dir, 'launcher.ico'), iconFile(images))
-  fs.writeFileSync(path.join(app.getPath('userData'), 'mark.png'), images.at(-1).data)
-  console.log('Icon preview:', app.getPath('userData'))
-  app.exit(0)
-}).catch((error) => {
-  console.error(error)
-  app.exit(1)
+const dir = path.resolve(__dirname, '../launcher')
+const svg = fs.readFileSync(path.join(dir, 'mark.svg'), 'utf8')
+const images = [16, 20, 24, 32, 40, 48, 64, 128, 256].map((size) => {
+  const source = svg.replace(/@media \(max-width: 24px\) \{([\s\S]+?)\n    \}/, size <= 24 ? '$1' : '')
+  const image = new Resvg(source, { fitTo: { mode: 'width', value: size } })
+  return { size, data: image.render().asPng() }
 })
+fs.writeFileSync(path.join(dir, 'launcher.ico'), iconFile(images))

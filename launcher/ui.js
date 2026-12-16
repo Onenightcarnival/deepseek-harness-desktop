@@ -10,6 +10,7 @@ const copy = {
   copyPath: ['复制路径', 'Copy path'], copied: ['已复制', 'Copied'], copyFailed: ['无法复制路径', 'Could not copy path'],
   settings: ['设置', 'Settings'], appearance: ['外观', 'Appearance'], language: ['语言', 'Language'],
   desktopControls: ['官方客户端', 'Official Desktop'],
+  runtimeFailed: ['无法读取官方客户端运行环境，请检查安装目录。', 'Desktop runtime unavailable. Check the installation folder.'],
   accountMenu: ['登录与意见反馈', 'Sign in and feedback'],
   accountScope: ['同时控制账号通知和退出登录入口', 'Also controls account notifications and sign-out'],
   sessionLog: ['上传会话日志（官方模型 API）', 'Upload session logs (official model API)'],
@@ -302,7 +303,10 @@ async function run(key, args = [], next = page) {
       start: state.state === 'running' ? null : 'started', saveProxy: 'proxySaved', install: 'done', plugins: 'done',
       saveDesktopSetting: 'desktopSaved',
     }[key]
-    if (page === 'environment') {
+    if (!state.exe && (page === 'environment' || page === 'migration')) {
+      $(page).replaceChildren()
+      message(t('missingHint'))
+    } else if (page === 'environment') {
       const data = await call('environmentStatus')
       window.environmentView.render({ data, state, guard: guard(), t, run })
       window.environmentView.report({ key, result, t, message })

@@ -2,11 +2,12 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DSH Launcher</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="migration.css">
+<script defer src="tauri.js"></script>
 <script defer src="catalog-icons.js"></script>
 <script defer src="migration-ui.js"></script>
 <script defer src="environment-ui.js"></script>

@@ -7,6 +7,51 @@ use tauri::{
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     AppHandle, Manager, Theme, WindowEvent,
 };
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    GetWindowLongPtrW, LoadImageW, SendMessageW, GWLP_HINSTANCE, ICON_BIG, IMAGE_ICON,
+    LR_DEFAULTSIZE, LR_SHARED, WM_SETICON,
+};
+
+/// 系统管理共享图标的生命周期，窗口隐藏到托盘后仍可复用。
+fn taskbar_icon(
+    window: &tauri::WebviewWindow,
+) -> Option<(windows_sys::Win32::Foundation::HWND, isize)> {
+    let hwnd = window.hwnd().ok()?.0;
+    let instance = unsafe { GetWindowLongPtrW(hwnd, GWLP_HINSTANCE) };
+    if instance == 0 {
+        return None;
+    }
+    let icon = unsafe {
+        LoadImageW(
+            instance as _,
+            tauri::utils::platform::WINDOWS_APP_ICON_RESOURCE_ID as *const u16,
+            IMAGE_ICON,
+            0,
+            0,
+            LR_DEFAULTSIZE | LR_SHARED,
+        )
+    };
+    (!icon.is_null()).then_some((hwnd, icon as isize))
+}
+
+/// 首次显示前绑定任务栏大图标，保留 Tauri 管理的窗口小图标。
+pub fn set_taskbar_icon(app: &AppHandle) {
+    if let Some((hwnd, icon)) = app
+        .get_webview_window("main")
+        .as_ref()
+        .and_then(taskbar_icon)
+    {
+        unsafe { SendMessageW(hwnd, WM_SETICON, ICON_BIG as usize, icon) };
+    }
+}
+
+#[cfg(feature = "smoke")]
+pub fn taskbar_icon_matches(window: &tauri::WebviewWindow) -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::WM_GETICON;
+    taskbar_icon(window).is_some_and(|(hwnd, icon)| unsafe {
+        SendMessageW(hwnd, WM_GETICON, ICON_BIG as usize, 0) == icon
+    })
+}
 
 pub fn confirm(kind: &str, zh: bool) -> bool {
     let text=match (kind,zh){

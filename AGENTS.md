@@ -39,7 +39,7 @@
 | 模块 | 职责 |
 |---|---|
 | `main.rs` | Tauri 入口、命令分发、来源校验、应用状态、写操作互斥、profile 事务回调 |
-| `shell.rs` | 无边框窗口、托盘、主题、关闭行为和权限确认 |
+| `shell.rs` | 无边框窗口、任务栏图标、托盘、主题、关闭行为和权限确认 |
 | `platform.rs` | Windows 安装位置、进程、登录项、系统唤醒、DPAPI、签名验证和系统代理解析 |
 | `desktop.rs` | 官方安装结构与 ASAR 校验、客户端启动、运行时调用、匿名管道 |
 | `installer.rs` | 官方稳定版清单、断点续传、安装包校验、进度和安装状态 |
@@ -137,7 +137,7 @@ resources/runtime/primary-runtime/dependencies/node/bin/node.exe
 | `cargo fmt --manifest-path src-tauri/Cargo.toml --check` | Rust 格式，依赖 rustfmt |
 | `npm test` | 前端打包边界、版本一致性、发布契约、配置、插件环境、迁移与回退 |
 | `npm run test:native` | Rust 安装器、更新筛选、精选目录、代理、加密与托盘约束 |
-| `npm run test:ui` | 隔离 WebView2 窗口，验证无边框控件、主题、语言、代理、精选页面和模拟更新。测试版禁止执行更新安装器 |
+| `npm run test:ui` | 隔离 WebView2 窗口，验证首次显示与托盘恢复后的任务栏图标、无边框控件、主题、语言、代理、精选页面和模拟更新。测试版禁止执行更新安装器 |
 | `npm run dist` | 重新构建生产程序和 NSIS 安装包。`smoke` 特性仅供测试 |
 | `npm run test:upgrade` | 在打包后运行，使用 Tauri 缓存中的 NSIS 编译模拟输入，验证升级与自启路径判断。测试不改写真实注册表 |
 

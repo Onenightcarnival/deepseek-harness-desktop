@@ -54,6 +54,7 @@
     motion.click()
     const frame = await native('state')
     check(!frame.framed && frame.resizable, 'frameless window')
+    check(frame.taskbarIcon, 'taskbar icon on first show')
     check(find('#closeWindow').title === '关闭', 'window language')
     find('#maximize').click()
     await wait(() => find('#maximize').title === '还原', 'maximize')
@@ -148,7 +149,7 @@
     await api('saveGeneral', { ...last.general, trayIcon: true, closeToTray: true })
     find('#closeWindow').click()
     await wait(async () => !(await native('state')).visible, 'close to tray')
-    await native('restore')
+    check((await native('restore')).taskbarIcon, 'taskbar icon after tray restore')
     await finish({ ok: true, desktop: first.state, version: first.launcher, frameless: true, webview: navigator.userAgent })
   } catch (error) {
     await finish({ ok: false, message: error.message, stack: error.stack, text: document.body.innerText.slice(0, 500) })

@@ -32,6 +32,7 @@ pub fn check(window: &tauri::WebviewWindow, action: &Value) -> Result<Value> {
         crate::shell::show(window.app_handle());
     }
     Ok(json!({
+        "taskbarIcon":crate::shell::taskbar_icon_matches(window),
         "framed":window.is_decorated()?, "resizable":window.is_resizable()?,
         "minimized":window.is_minimized()?, "visible":window.is_visible()?,
     }))

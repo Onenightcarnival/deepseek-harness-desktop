@@ -570,6 +570,7 @@ fn main() {
             let host = Arc::new(Host::new(paths)?);
             let general = host.general();
             app.manage(host);
+            shell::set_taskbar_icon(app.handle());
             shell::preferences(app.handle(), &general)?;
             if general["startMinimized"] != true {
                 shell::show(app.handle());

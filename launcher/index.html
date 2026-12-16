@@ -12,6 +12,7 @@
 <script defer src="environment-ui.js"></script>
 <script defer src="installer-ui.js"></script>
 <script defer src="ui.js"></script>
+<script defer src="currents.js"></script>
 </head>
 <body>
 <aside>
@@ -25,6 +26,7 @@
     <button data-page="settings"><svg viewBox="0 0 24 24"><path d="M4 6h7m4 0h5M4 12h3m4 0h9M4 18h9m4 0h3"/><circle cx="13" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="15" cy="18" r="2"/></svg><span data-t="settings"></span></button>
     <button data-page="migration" id="migrationNav" hidden><svg viewBox="0 0 24 24"><path d="M3 7h17l-4-4m5 14H4l4 4"/></svg><span data-t="migration"></span></button>
   </nav>
+  <div class="tide" aria-hidden="true"><canvas></canvas></div>
   <footer><small id="build"></small></footer>
 </aside>
 <main>
@@ -42,7 +44,8 @@
   <output hidden id="notice" role="status"></output>
   <section id="home">
     <article class="hero">
-      <div class="orbit" aria-hidden="true"></div>
+      <div class="whale" aria-hidden="true"></div>
+      <canvas class="currents" aria-hidden="true"></canvas>
       <div class="brief">
         <div class="row"><b class="badge" id="state"></b><span id="version"></span></div>
         <h2>DeepSeek <span>Harness</span></h2>

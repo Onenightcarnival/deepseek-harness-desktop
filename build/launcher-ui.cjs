@@ -114,6 +114,22 @@ app.once('browser-window-created', (_event, win) => {
       'document.querySelector("[name=' + name + ']").dispatchEvent(new Event("change",{bubbles:true}))',
     )
     const toggle = name => interact('document.querySelector("[name=' + name + ']").click()')
+    const checkArtwork = async (theme) => {
+      assert.ok(await evaluate(`getComputedStyle(document.querySelector('.whale')).backgroundImage.includes('whale-${theme}.webp')`))
+      assert.ok(await evaluate(`(async () => {
+        const image = new Image()
+        image.src = 'whale-${theme}.webp'
+        await image.decode()
+        return image.naturalWidth / image.naturalHeight === 1.5
+      })()`))
+      assert.ok(await evaluate(`[...document.querySelectorAll('canvas')].every(el => el.width && el.height)`))
+    }
+    const motion = async () => evaluate(`(async () => {
+      const el = document.querySelector('.currents')
+      const before = el.toDataURL()
+      await new Promise(resolve => setTimeout(resolve, 160))
+      return el.toDataURL() !== before
+    })()`)
     try {
       await interact('true')
       assert.equal(await evaluate('document.querySelector("#state").dataset.state'), 'missing')
@@ -180,7 +196,6 @@ app.once('browser-window-created', (_event, win) => {
       await interact('document.querySelector("#select").click()')
       assert.equal(await evaluate('document.querySelector("#state").dataset.state'), 'ready')
       assert.equal(await evaluate('document.querySelector(".brand img").naturalWidth'), 256)
-      await evaluate('const heroImage = new Image(); heroImage.src = "orbit.webp"; heroImage.decode()')
       await interact('document.querySelector("nav [data-page=plugins]").click()')
       assert.equal(await evaluate('document.querySelector("#spec").disabled'), true)
       const dir = path.join(process.env.DSH_HOME, 'profiles/desktop')
@@ -214,6 +229,7 @@ app.once('browser-window-created', (_event, win) => {
       assert.equal(await evaluate('document.getElementById("count").textContent'), '0')
       assert.equal(await evaluate('document.getElementById("proxyMode").textContent'), '直连')
       await capture('launch-light')
+      await checkArtwork('light')
       await gotoPage('settings')
       await select('theme', 'dark')
       const setClient = name => interact('document.getElementById("' + name + '").click()')
@@ -244,6 +260,16 @@ app.once('browser-window-created', (_event, win) => {
       assert.equal(await switched('sessionLog'), false)
       await gotoPage('home')
       await capture('launch-dark')
+      await checkArtwork('dark')
+      const debug = win.webContents.debugger
+      debug.attach()
+      for (const value of ['reduce', 'no-preference']) {
+        await debug.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value }] })
+        await waitFor(`matchMedia('(prefers-reduced-motion: ${value})').matches`)
+        await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))')
+        assert.equal(await motion(), value === 'no-preference')
+      }
+      debug.detach()
       await evaluate('Object.defineProperty(navigator,"clipboard",{value:{writeText:async text=>{window.testPath=text}}})')
       await interact('document.querySelector("[data-copy=location]").click()')
       assert.equal(await evaluate('window.testPath'), client.exe)
@@ -252,6 +278,8 @@ app.once('browser-window-created', (_event, win) => {
       win.setSize(790, 570)
       await gotoPage('home')
       await capture('launch-compact')
+      assert.ok(await evaluate('document.querySelector("#manageDesktop").offsetTop === document.querySelector("#start").offsetTop'))
+      assert.ok(await evaluate('document.querySelector("#dir").getBoundingClientRect().bottom <= window.innerHeight'))
       assert.ok(await evaluate('document.querySelector("main").scrollWidth <= document.querySelector("main").clientWidth'))
       win.setSize(1040, 732)
       await gotoPage('settings')

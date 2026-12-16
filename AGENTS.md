@@ -50,7 +50,8 @@ launcher 分支提供 DeepSeek Harness 官方桌面客户端的 Windows x64 启�
 | `launcher/preload.js` | 配置窗口 IPC 白名单 |
 | `launcher/index.html`、`launcher/ui.js`、`launcher/style.css` | 启动、精选、插件与代理界面，中英文文案 |
 | `launcher/catalog-icons.js` | 精选插件线性图标与包类型回退 |
-| `launcher/mark.svg`、`build/launcher-art.cjs` | 矢量标志和轨道图形，生成 `launcher/launcher.ico` 与 `launcher/orbit.webp` |
+| `launcher/mark.svg`、`build/launcher-art.cjs` | 矢量标志与多尺寸 `launcher/launcher.ico` 生成 |
+| `launcher/whale-light.webp`、`launcher/whale-dark.webp`、`launcher/currents.js` | 明暗主题主视觉、侧栏波面和启动页粒子，按可见性和系统动效偏好调度 |
 | `runtime.js`、`proxy-forward.js`、`featured.js` | 版本比较、代理环境、HTTP / CONNECT 转发、目录校验与互斥计划 |
 | `package.json`、`.github/workflows/release.yml` | Windows x64 NSIS、独立安装标识和 launcher-v 标签 |
 

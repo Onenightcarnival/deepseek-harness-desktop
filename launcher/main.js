@@ -488,7 +488,7 @@ async function boot() {
   Menu.setApplicationMenu(null)
   win = new BrowserWindow({
     title: 'DSH Launcher', icon, width: 1040, height: 732, minWidth: 790, minHeight: 570, show: false,
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#090f1d' : '#f4f7fd',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#050c19' : '#eff6ff',
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, preload: path.join(__dirname, 'preload.js') },
   })
   win.webContents.on('will-navigate', event => event.preventDefault())

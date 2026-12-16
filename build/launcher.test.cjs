@@ -286,7 +286,7 @@ test('Windows 安装器、卸载器、主窗口和托盘共用多尺寸 ICO', ()
   assert.equal(icon, 'launcher/launcher.ico')
   assert.equal(pkg.build.nsis.installerIcon, icon)
   assert.equal(pkg.build.nsis.uninstallerIcon, icon)
-  for (const file of [icon, 'launcher/mark.svg', 'launcher/orbit.webp']) {
+  for (const file of [icon, 'launcher/mark.svg', 'launcher/whale-light.webp', 'launcher/whale-dark.webp']) {
     assert.ok(pkg.build.files.includes(file) && fs.existsSync(path.join(__dirname, '..', file)))
   }
   const bytes = fs.readFileSync(path.join(__dirname, '..', icon))

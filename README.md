@@ -100,9 +100,9 @@ GitHub 无法访问、没有当前平台的镜像或镜像低于已安装版本�
 
 | 来源 | 摘要 | 签名 |
 |---|---|---|
-| GitHub 镜像 | GitHub 为发布附件计算的 SHA-256 | Windows 为 DeepSeek 的 Authenticode 签名。macOS 为 DeepSeek 的 Developer ID 签名和 Apple 公证 |
+| GitHub 镜像 | GitHub 为发布附件计算的 SHA-256 | Windows 为 DeepSeek 的 Authenticode 签名。macOS 为磁盘映像和应用包上 DeepSeek 的 Developer ID 签名 |
 | 官方地址 · Windows | 官方清单的 SHA-512 | 同上 |
-| 官方地址 · macOS | 官方清单未列出磁盘映像 | 同上 |
+| 官方地址 · macOS | 官方清单未列出磁盘映像。映像的签名覆盖整个文件 | 同上 |
 
 </details>
 
@@ -274,7 +274,7 @@ Windows 免安装版依赖已安装的 WebView2，与安装版共用数据目录
 | `DSH-Launcher-Setup-<版本>-win-x64.exe` | 启动器 · Windows | 构建清单的 SHA-256 |
 | `DSH-Launcher-<版本>-mac-arm64.dmg` | 启动器 · macOS | 构建清单的 SHA-256 |
 | `deepseek-harness-<客户端版本>-win-x64.exe` | 官方安装包镜像 · Windows | 官方清单的大小与 SHA-512、Authenticode 签名者、产品名和版本 |
-| `deepseek-harness-<客户端版本>-mac-arm64.dmg` | 官方安装包镜像 · macOS | Developer ID 签名、公证、团队标识和版本 |
+| `deepseek-harness-<客户端版本>-mac-arm64.dmg` | 官方安装包镜像 · macOS | 磁盘映像与应用包的 Developer ID 签名、团队标识和版本 |
 
 镜像文件沿用官方文件名，内容不作修改。启动器按文件名识别镜像，使用 GitHub 为附件计算的 SHA-256。
 

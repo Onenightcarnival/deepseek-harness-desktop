@@ -68,30 +68,32 @@ async function download(url, file) {
   return { size, sha512: sha512.digest('base64'), sha256: sha256.digest('hex') }
 }
 
-/** Authenticode 签名有效，签名者、产品名和版本与官方发布一致。 */
+/** Authenticode 签名有效，签名者、产品名和版本与官方发布一致。使用系统自带的 Windows PowerShell 及其模块目录。 */
 function verifyWindows(file, version) {
+  const shell = path.join(process.env.SystemRoot, 'System32/WindowsPowerShell/v1.0')
   const script = `$ErrorActionPreference='Stop'
 $sig=Get-AuthenticodeSignature -LiteralPath $env:DSH_MIRROR_FILE
 $info=(Get-Item -LiteralPath $env:DSH_MIRROR_FILE).VersionInfo
 @{status=$sig.Status.ToString();signer=$sig.SignerCertificate.GetNameInfo('SimpleName',$false);product=$info.ProductName;version=$info.ProductVersion} | ConvertTo-Json -Compress`
-  const info = JSON.parse(execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
-    env: { ...process.env, DSH_MIRROR_FILE: file }, encoding: 'utf8',
+  const info = JSON.parse(execFileSync(path.join(shell, 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-Command', script], {
+    env: { ...process.env, DSH_MIRROR_FILE: file, PSModulePath: path.join(shell, 'Modules') }, encoding: 'utf8',
   }))
   if (info.status !== 'Valid' || info.signer !== publisher || info.product !== 'DeepSeek Harness' || info.version !== version) {
     throw new Error('Unexpected Windows installer: ' + JSON.stringify(info))
   }
 }
 
-/** 应用包的签名满足 DeepSeek 的 Developer ID 要求并已公证，版本与官方发布一致。 */
+/** 磁盘映像和应用包的签名满足 DeepSeek 的 Developer ID 要求，版本与官方发布一致。映像的签名覆盖整个文件。 */
 function verifyMac(file, version) {
   const run = (program, args) => execFileSync(program, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+  const requirement = '-R=anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists' +
+    ' and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = "' + team + '"'
+  run('/usr/bin/codesign', ['--verify', '--strict', requirement, file])
   const mount = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-mirror-'))
   run('/usr/bin/hdiutil', ['attach', '-quiet', '-nobrowse', '-readonly', '-noautoopen', '-mountpoint', mount, file])
   try {
     const app = path.join(mount, 'DeepSeek Harness.app')
-    const requirement = 'anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists' +
-      ' and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = "' + team + '" and notarized'
-    run('/usr/bin/codesign', ['--verify', '--deep', '--strict', '-R=' + requirement, app])
+    run('/usr/bin/codesign', ['--verify', '--deep', '--strict', requirement, app])
     const found = run('/usr/bin/plutil', ['-extract', 'CFBundleShortVersionString', 'raw', path.join(app, 'Contents/Info.plist')]).trim()
     if (found !== version) throw new Error('Unexpected macOS client version: ' + found)
   } finally {

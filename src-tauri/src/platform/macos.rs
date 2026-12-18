@@ -18,8 +18,9 @@ use std::{
 
 const LABEL: &str = "io.github.onenightcarnival.dshlauncher";
 const BUNDLE: &str = "DeepSeek Harness.app";
-/// 官方应用的代码签名要求：Apple 签发的 Developer ID、DeepSeek 的团队标识、已公证。
-const REQUIREMENT: &str = "anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = \"NAN929V4UM\" and notarized";
+/// 官方磁盘映像和应用包的代码签名要求：Apple 签发的 Developer ID 和 DeepSeek 的团队标识。
+/// 签名校验不依赖网络。公证票据只附在磁盘映像上，不作为校验条件。
+const REQUIREMENT: &str = "anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = \"NAN929V4UM\"";
 
 /// 官方客户端主程序文件名。
 pub const EXE: &str = "DeepSeek Harness";
@@ -319,7 +320,18 @@ fn tool(program: &str, args: &[&OsStr]) -> bool {
         .is_ok_and(|status| status.success())
 }
 
-/// 只读挂载的磁盘映像。离开作用域时卸载并移除挂载点。
+/// 签名有效并满足 DeepSeek 的 Developer ID 要求。磁盘映像的签名覆盖整个文件。
+fn signed(target: &Path, bundle: bool) -> bool {
+    let requirement = format!("-R={REQUIREMENT}");
+    let mut args: Vec<&OsStr> = vec!["--verify".as_ref(), "--strict".as_ref()];
+    if bundle {
+        args.push("--deep".as_ref());
+    }
+    args.extend([requirement.as_ref(), target.as_os_str()]);
+    tool("/usr/bin/codesign", &args)
+}
+
+/// 只读挂载的磁盘映像。挂载前校验映像的签名，离开作用域时卸载并移除挂载点。
 struct Volume(tempfile::TempDir);
 
 impl Volume {
@@ -329,6 +341,7 @@ impl Volume {
         input.seek(SeekFrom::End(-512))?;
         input.read_exact(&mut magic)?;
         ensure!(&magic == b"koly", "wrongInstaller");
+        ensure!(signed(image, false), "badSignature");
         let point = tempfile::Builder::new().prefix("dsh-launcher-").tempdir()?;
         ensure!(
             tool(
@@ -349,27 +362,14 @@ impl Volume {
         Ok(Self(point))
     }
 
-    /// 映像根目录下的官方应用包。签名须满足 DeepSeek 的 Developer ID 要求并已公证。
+    /// 映像根目录下的官方应用包。应用包及其嵌套代码的签名须满足同一要求。
     fn app(&self) -> Result<(PathBuf, String)> {
         let app = self.0.path().join(BUNDLE);
         ensure!(
             app.symlink_metadata().is_ok_and(|meta| meta.is_dir()),
             "wrongInstaller"
         );
-        let requirement = format!("-R={REQUIREMENT}");
-        ensure!(
-            tool(
-                "/usr/bin/codesign",
-                &[
-                    "--verify".as_ref(),
-                    "--deep".as_ref(),
-                    "--strict".as_ref(),
-                    requirement.as_ref(),
-                    app.as_os_str(),
-                ],
-            ),
-            "badSignature"
-        );
+        ensure!(signed(&app, true), "badSignature");
         let client = crate::desktop::inspect(&app.join("Contents/MacOS").join(EXE))
             .ok_or_else(|| anyhow!("wrongInstaller"))?;
         Ok((app, client.version))
@@ -396,7 +396,7 @@ impl Drop for Volume {
     }
 }
 
-/// 官方安装包为磁盘映像。挂载后校验应用包的签名与公证，返回客户端版本。
+/// 官方安装包为磁盘映像。校验映像和应用包的签名，返回客户端版本。
 pub fn client_package(file: &Path, _marker: bool) -> Result<String> {
     Ok(Volume::attach(file)?.app()?.1)
 }
@@ -592,6 +592,33 @@ mod tests {
         assert_eq!(http("https://example.org:443"), None);
         assert_eq!(http("http://printer.local:80"), None);
         assert_eq!(http("http://10.0.0.8:80"), None);
+    }
+
+    #[test]
+    fn unsigned_disk_image() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = dir.path().join("volume");
+        fs::create_dir_all(source.join(BUNDLE)).unwrap();
+        let image = dir.path().join("client.dmg");
+        assert!(tool(
+            "/usr/bin/hdiutil",
+            &[
+                "create".as_ref(),
+                "-quiet".as_ref(),
+                "-srcfolder".as_ref(),
+                source.as_os_str(),
+                "-format".as_ref(),
+                "UDZO".as_ref(),
+                image.as_os_str()
+            ]
+        ));
+        let error = |file: &Path| client_package(file, false).unwrap_err().to_string();
+        assert_eq!(error(&image), "badSignature");
+        assert!(install_into(&image, dir.path()).is_err());
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 2);
+        let text = dir.path().join("notes.dmg");
+        fs::write(&text, vec![b'x'; 2048]).unwrap();
+        assert_eq!(error(&text), "wrongInstaller");
     }
 
     #[test]

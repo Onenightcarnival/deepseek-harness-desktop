@@ -267,7 +267,7 @@ Windows 免安装版依赖已安装的 WebView2，与安装版共用数据目录
 
 ### 发布
 
-[Launcher 工作流](.github/workflows/release.yml)在 Windows 和 macOS 上各自构建启动器，并下载当时的官方稳定版安装包。每条 Release 上传四个文件，SHA-256 写入正文。
+[Launcher 工作流](.github/workflows/release.yml)在 Windows 和 macOS 上各自构建启动器，并下载当时的官方稳定版安装包。每次运行产出四个文件，各自保存为一个不压缩的 Actions 产物，产物名即文件名。发布任务核对四个文件的 SHA-256，并写入运行摘要。
 
 | 文件 | 内容 | 上传前的校验 |
 |---|---|---|
@@ -280,9 +280,9 @@ Windows 免安装版依赖已安装的 WebView2，与安装版共用数据目录
 
 | 触发方式 | 结果 |
 |---|---|
-| 手动运行 | 按源码版本构建 Actions 产物，不发布 |
-| 推送 `vX.Y.Z`，如 `v0.5.3` | 正式 Release |
-| 推送预发布标签，如 `v0.5.0-rc.1` | 预发布 Release |
+| 手动运行 | 按源码版本构建并核对四个 Actions 产物，不创建 Release |
+| 推送 `vX.Y.Z`，如 `v0.5.3` | 正式 Release。四个文件作为附件上传，SHA-256 写入正文 |
+| 推送预发布标签，如 `v0.5.0-rc.1` | 预发布 Release，附件同上 |
 
 **标签决定发布版本。** 工作流仅在 CI 工作目录内同步 npm 和 Cargo 版本。推送 `v0.5.3` 时，程序版本为 `0.5.3`，安装包为 `DSH-Launcher-Setup-0.5.3-win-x64.exe` 和 `DSH-Launcher-0.5.3-mac-arm64.dmg`。源码版本保持不变。
 

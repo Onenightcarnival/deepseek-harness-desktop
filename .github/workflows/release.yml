@@ -52,13 +52,16 @@ jobs:
       - name: Mirror the official Windows installer
         id: mirror
         run: node build/desktop-mirror.cjs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
-          name: dsh-launcher-win-x64
+          path: dist/launcher/${{ steps.version.outputs.installer }}
+          archive: false
           if-no-files-found: error
-          path: |
-            dist/launcher/${{ steps.version.outputs.installer }}
-            dist/mirror/${{ steps.mirror.outputs.client }}
+      - uses: actions/upload-artifact@v7
+        with:
+          path: dist/mirror/${{ steps.mirror.outputs.client }}
+          archive: false
+          if-no-files-found: error
 
   macos:
     runs-on: macos-latest
@@ -96,33 +99,52 @@ jobs:
       - name: Mirror the official macOS disk image
         id: mirror
         run: node build/desktop-mirror.cjs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
-          name: dsh-launcher-mac-arm64
+          path: dist/launcher/${{ steps.version.outputs.image }}
+          archive: false
           if-no-files-found: error
-          path: |
-            dist/launcher/${{ steps.version.outputs.image }}
-            dist/mirror/${{ steps.mirror.outputs.client }}
+      - uses: actions/upload-artifact@v7
+        with:
+          path: dist/mirror/${{ steps.mirror.outputs.client }}
+          archive: false
+          if-no-files-found: error
 
   release:
     needs: [windows, macos]
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
-          path: dist
+          path: download
           merge-multiple: true
+      - name: Verify the four release files
+        env:
+          LAUNCHER_WINDOWS: ${{ needs.windows.outputs.sha256 }}  ${{ needs.windows.outputs.installer }}
+          LAUNCHER_MACOS: ${{ needs.macos.outputs.sha256 }}  ${{ needs.macos.outputs.image }}
+          CLIENT_WINDOWS: ${{ needs.windows.outputs.client_sha256 }}  ${{ needs.windows.outputs.client }}
+          CLIENT_MACOS: ${{ needs.macos.outputs.client_sha256 }}  ${{ needs.macos.outputs.client }}
+        run: |
+          mkdir dist
+          printf '%s\n' "$LAUNCHER_WINDOWS" "$LAUNCHER_MACOS" "$CLIENT_WINDOWS" "$CLIENT_MACOS" > dist/SHA256SUMS.txt
+          while read -r _ name; do
+            test "$(find download -type f -name "$name" | wc -l)" -eq 1
+            mv "$(find download -type f -name "$name")" dist/
+          done < dist/SHA256SUMS.txt
+          test -z "$(find download -type f)"
+          (cd dist && sha256sum --check --strict SHA256SUMS.txt)
+          { echo '```text'; cat dist/SHA256SUMS.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: softprops/action-gh-release@v2
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         with:
           name: DSH Launcher ${{ github.ref_name }}
           files: |
-            dist/launcher/${{ needs.windows.outputs.installer }}
-            dist/launcher/${{ needs.macos.outputs.image }}
-            dist/mirror/${{ needs.windows.outputs.client }}
-            dist/mirror/${{ needs.macos.outputs.client }}
+            dist/${{ needs.windows.outputs.installer }}
+            dist/${{ needs.macos.outputs.image }}
+            dist/${{ needs.windows.outputs.client }}
+            dist/${{ needs.macos.outputs.client }}
           fail_on_unmatched_files: true
           prerelease: ${{ needs.windows.outputs.prerelease == 'true' }}
           body: |

@@ -80,7 +80,7 @@
 | [tauri-dist.cjs](build/tauri-dist.cjs) | 按平台选择 NSIS 或应用包，启用 `custom-protocol` 特性 |
 | [tauri-package.cjs](build/tauri-package.cjs) | 核验图标，Windows 命名安装器和免安装版，macOS 用 `hdiutil` 生成磁盘映像，计算 SHA-256 |
 | [desktop-mirror.cjs](build/desktop-mirror.cjs) | 下载当前平台的官方稳定版安装包，核对清单摘要、签名者和版本，原样保存到 `dist/mirror` |
-| [release.yml](.github/workflows/release.yml)、[release-version.cjs](build/release-version.cjs) | 标签构建在 CI 工作目录内同步 npm、Cargo 及锁文件中的应用版本，手动构建沿用源码版本。发布两个平台的启动器和官方安装包镜像 |
+| [release.yml](.github/workflows/release.yml)、[release-version.cjs](build/release-version.cjs) | 标签构建在 CI 工作目录内同步 npm、Cargo 及锁文件中的应用版本，手动构建沿用源码版本。每次运行产出两个平台的启动器和官方安装包镜像共四个文件，发布任务核对摘要，标签构建将其上传到 Release |
 | [build/reference](build/reference) | JavaScript 测试使用的客户端检测、下载与更新行为基准。生产入口在 Rust 模块中 |
 
 ## 运行约束

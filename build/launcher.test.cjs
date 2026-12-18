@@ -298,27 +298,38 @@ test('标签版本同步到 npm、Rust 和安装包，手动构建使用源码�
   assert.equal(prepare(root, 'v0.6.0-rc.1').prerelease, true)
 })
 
-test('v 标签发布两个平台的启动器和官方安装包镜像，摘要写入正文', () => {
+test('每次运行产出四个独立文件并核对摘要，v 标签将其发布到 Release', () => {
   const workflow = yaml.parse(fs.readFileSync(path.join(__dirname, '../.github/workflows/release.yml'), 'utf8'))
   const { windows, macos, release } = workflow.jobs
   assert.deepEqual(workflow.on.push.tags, ['v*'])
-  assert.match(release.if, /github.event_name == 'push'/)
   assert.deepEqual(release.needs, ['windows', 'macos'])
-  const publish = release.steps.find(s => s.uses?.startsWith('softprops/action-gh-release@')).with
-  const files = publish.files.trim().split('\n')
+  assert.equal(release.if, undefined)
+  const [download, verify, publish] = release.steps
+  assert.match(download.uses, /^actions\/download-artifact@v8$/)
+  assert.equal(download.with['merge-multiple'], true)
+  assert.match(verify.run, /sha256sum --check --strict SHA256SUMS\.txt/)
+  assert.match(publish.uses, /^softprops\/action-gh-release@/)
+  assert.match(publish.if, /github.event_name == 'push'/)
+  const files = publish.with.files.trim().split('\n')
   for (const [job, name, output] of [[windows, 'windows', 'installer'], [macos, 'macos', 'image']]) {
     assert.equal(job.steps.find(step => step.id === 'version').run, 'node build/release-version.cjs')
     assert.equal(job.steps.find(step => step.id === 'mirror').run, 'node build/desktop-mirror.cjs')
-    const artifact = job.steps.find(s => s.uses?.startsWith('actions/upload-artifact@')).with
-    assert.deepEqual(artifact.path.trim().split('\n'), [
+    const uploads = job.steps.filter(s => s.uses === 'actions/upload-artifact@v7').map(s => s.with)
+    assert.deepEqual(uploads.map(item => item.path), [
       'dist/launcher/${{ steps.version.outputs.' + output + ' }}', 'dist/mirror/${{ steps.mirror.outputs.client }}',
     ])
-    assert.ok(files.includes('dist/launcher/${{ needs.' + name + '.outputs.' + output + ' }}'))
-    assert.ok(files.includes('dist/mirror/${{ needs.' + name + '.outputs.client }}'))
-    for (const digest of ['sha256', 'client_sha256']) assert.ok(publish.body.includes('needs.' + name + '.outputs.' + digest))
+    for (const item of uploads) assert.ok(item.archive === false && item['if-no-files-found'] === 'error')
+    assert.ok(files.includes('dist/${{ needs.' + name + '.outputs.' + output + ' }}'))
+    assert.ok(files.includes('dist/${{ needs.' + name + '.outputs.client }}'))
+    for (const [digest, file] of [['sha256', output], ['client_sha256', 'client']]) {
+      const line = '${{ needs.' + name + '.outputs.' + digest + ' }}  ${{ needs.' + name + '.outputs.' + file + ' }}'
+      assert.ok(Object.values(verify.env).includes(line), line)
+      assert.ok(publish.with.body.includes(line), line)
+    }
   }
   assert.equal(files.length, 4)
-  assert.equal(publish.fail_on_unmatched_files, true)
+  assert.equal(Object.keys(verify.env).length, 4)
+  assert.equal(publish.with.fail_on_unmatched_files, true)
 })
 
 test('官方清单只接受固定地址的稳定版安装包', () => {

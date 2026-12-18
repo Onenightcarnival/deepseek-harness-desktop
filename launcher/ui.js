@@ -79,11 +79,32 @@ const copy = {
   refresh: ['客户端或插件版本已变化，请刷新后重试。', 'Desktop or plugin version changed. Refresh and retry.'],
   busy: ['正在处理…', 'Working…'], done: ['已完成', 'Done'], started: ['已发送启动请求', 'Launch requested'],
 }
+/** macOS 的系统用语。键集是 copy 的子集。 */
+const macCopy = {
+  ...window.setupView.macCopy,
+  updateScope: ['应用包受 macOS 签名保护，内置更新由官方客户端管理', 'macOS protects the signed app bundle. Desktop manages its built-in updates.'],
+  openAtLogin: ['登录时打开', 'Open at login'],
+  tray: ['菜单栏', 'Menu bar'], trayIcon: ['显示菜单栏图标', 'Show menu bar icon'],
+  startMinimized: ['启动时只显示菜单栏图标', 'Start in the menu bar'],
+  minimizeToTray: ['最小化到菜单栏', 'Minimize to menu bar'], closeToTray: ['关闭时隐藏到菜单栏', 'Close to menu bar'],
+  trayScope: ['关闭后同时停用所有菜单栏选项', 'Turning this off disables all menu bar options'],
+  loginFailed: ['登录项设置失败，请检查「系统设置 → 通用 → 登录项」。', 'Unable to change the login item. Check System Settings → General → Login Items.'],
+  launcherLater: ['稍后', 'Later'],
+  launcherInstalling: ['正在打开磁盘映像…', 'Opening disk image…'],
+  launcherUnsigned: ['磁盘映像未签名，下载后校验 SHA-256。', 'Unsigned disk image. SHA-256 checked after download.'],
+  launcherPortable: ['启动器将退出并打开磁盘映像。请把新版拖入「应用程序」。', 'Launcher will quit and open the disk image. Drag the new version to Applications.'],
+  launcherWizard: ['打开磁盘映像', 'Open disk image'],
+  launcherInvalid: ['磁盘映像校验失败，已阻止更新。', 'Disk image verification failed. Update blocked.'],
+  quitDesktop: ['退出客户端后刷新', 'Quit Desktop, then refresh'],
+  passwordHint: ['密码使用仅当前 macOS 账户可读的密钥加密保存', 'Encrypted with a key readable only by the current macOS account'],
+}
+const mac = /Macintosh/.test(navigator.userAgent)
+document.documentElement.dataset.platform = mac ? 'macos' : 'windows'
 const $ = id => document.getElementById(id)
 let state
 let page = 'home'
 let pending = false
-const t = key => copy[key]?.[state?.zh === false ? 1 : 0] ?? key
+const t = key => ((mac && macCopy[key]) || copy[key])?.[state?.zh === false ? 1 : 0] ?? key
 const call = async (key, ...args) => {
   const result = await window.launcher[key](...args)
   if (result.error) throw new Error(result.error)
@@ -202,7 +223,7 @@ function render() {
   hint(document.querySelector('#featured .guard'), blocked)
   const locked = controls.accountMenu === null || controls.sessionLog === null
   $('nativeUpdates').checked = controls.nativeUpdates
-  $('nativeUpdates').disabled = ['running', 'unknown'].includes(state.state)
+  $('nativeUpdates').disabled = controls.nativeUpdatesFixed || ['running', 'unknown'].includes(state.state)
   for (const id of ['accountMenu', 'sessionLog']) {
     const field = $(id)
     field.indeterminate = controls[id] === null

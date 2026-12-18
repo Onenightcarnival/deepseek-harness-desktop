@@ -17,7 +17,6 @@ use desktop::Client;
 use serde_json::{json, Value};
 use std::{
     path::Path,
-    process::Command,
     sync::{
         atomic::{AtomicBool, Ordering::SeqCst},
         mpsc, Arc, Mutex,
@@ -66,6 +65,10 @@ impl Host {
             wake,
         })
     }
+    /// 平台不支持停用时，官方内置更新视为开启。
+    fn native_updates(settings: &Value) -> bool {
+        !platform::NATIVE_UPDATE_SWITCH || settings["nativeUpdates"] == true
+    }
     fn general(&self) -> Value {
         self.settings.lock().unwrap()["general"].clone()
     }
@@ -91,6 +94,7 @@ impl Host {
                 "proxy" | "migrationDone" | "exe" | "nativeUpdates" | "migrationVisible" => {
                     after[key] = value.clone()
                 }
+                "installSource" => after[key] = json!(installer::Source::parse(value)),
                 _ => bail!("Forbidden"),
             }
         }
@@ -175,7 +179,7 @@ impl Host {
             "action":action,"args":args,"client":client,"port":self.proxy.port,
             "home":self.paths.home,"legacy":self.paths.legacy,"userData":self.paths.data,
             "settings":{"general":s["general"],"proxy":proxy,"migrationDone":s["migrationDone"]==true},
-            "nativeUpdates":s["nativeUpdates"]==true
+            "nativeUpdates":Self::native_updates(&s)
         });
         client.worker(request, |op, data| {
             match op {
@@ -242,7 +246,8 @@ impl Host {
         } else {
             desktop::profile(&self.paths.home)
         };
-        controls["nativeUpdates"] = json!(settings["nativeUpdates"] == true);
+        controls["nativeUpdates"] = json!(Self::native_updates(&settings));
+        controls["nativeUpdatesFixed"] = json!(!platform::NATIVE_UPDATE_SWITCH);
         if state == "ready" {
             self.managed.store(false, SeqCst);
         }
@@ -255,8 +260,9 @@ impl Host {
             "state":state,"exe":selected.as_ref().map(|c|&c.exe),"version":selected.as_ref().map(|c|&c.version),
             "controls":controls,"profile":profile,"setup":self.installer.snapshot(),
             "launcherUpdate":self.update.snapshot(),
-            "launcher":env!("CARGO_PKG_VERSION"),"zh":config::zh(&settings["general"]),"general":settings["general"],
+            "launcher":env!("CARGO_PKG_VERSION"),"platform":std::env::consts::OS,"zh":config::zh(&settings["general"]),"general":settings["general"],
             "managed":self.managed.load(SeqCst),"proxy":proxy,
+            "installSource":installer::Source::parse(&settings["installSource"]),
             "migrationVisible":settings["migrationVisible"].as_bool().unwrap_or(detected),
             "migrationAlert":detected&&settings["migrationDone"]!=true
         }))
@@ -301,19 +307,19 @@ impl Host {
         let current = client.as_ref().map_or("", |c| &c.version);
         match op {
             "focus" => self.launch(app, true)?,
-            "apps" => platform::open("ms-settings:appsfeatures")?,
+            "apps" => platform::open(platform::APPS)?,
             "cache" | "data" | "directory" => {
                 let dir = match op {
                     "cache" => self.installer.root()?,
                     "data" => self.paths.home.clone(),
-                    _ => self.current()?.exe.parent().unwrap().to_owned(),
+                    _ => platform::location(&self.current()?.exe),
                 };
                 open_folder(&dir)?
             }
             "check" | "download" | "resume" | "local" => {
                 let local = if op == "local" {
                     let Some(file) = rfd::FileDialog::new()
-                        .add_filter("DeepSeek Harness", &["exe"])
+                        .add_filter("DeepSeek Harness", platform::SETUP_FILTER)
                         .pick_file()
                     else {
                         return Ok(());
@@ -322,8 +328,16 @@ impl Host {
                 } else {
                     None
                 };
-                self.installer
-                    .begin(app.clone(), self.proxy.clone(), op, current.into(), local)?;
+                let source =
+                    installer::Source::parse(&self.settings.lock().unwrap()["installSource"]);
+                self.installer.begin(
+                    app.clone(),
+                    self.proxy.clone(),
+                    op,
+                    current.into(),
+                    local,
+                    source,
+                )?;
             }
             "pause" | "cancel" => self.installer.interrupt(app, op == "pause")?,
             "install" => self.installer.install(app, current, |path, target| {
@@ -344,11 +358,12 @@ impl Host {
                 } else {
                     desktop::initial_defaults(&self.paths)?;
                 }
-                let status = Command::new(path)
-                    .current_dir(path.parent().unwrap())
-                    .status()
-                    .map_err(|_| anyhow!("installerFailed"))?;
-                ensure!(status.success(), "installerFailed");
+                ensure!(
+                    !platform::install_conflict()
+                        || shell::confirm("replace", config::zh(&self.general())),
+                    "installerFailed"
+                );
+                platform::install_client(path)?;
                 let installed = desktop::detect(&Value::Null)
                     .or_else(|| desktop::detect(&self.settings.lock().unwrap()["exe"]))
                     .ok_or_else(|| anyhow!("installMissing"))?;
@@ -375,16 +390,25 @@ impl Host {
             "setupAction" => self.setup(app, string(arg)?)?,
             "select" => {
                 if let Some(file) = rfd::FileDialog::new()
-                    .add_filter(desktop::EXE, &["exe"])
+                    .add_filter(desktop::EXE, platform::CLIENT_FILTER)
                     .pick_file()
                 {
                     self.select(
                         app,
-                        desktop::inspect(&file).ok_or_else(|| anyhow!("invalidClient"))?,
+                        desktop::inspect(&platform::chosen(&file))
+                            .ok_or_else(|| anyhow!("invalidClient"))?,
                     )?;
                 }
             }
             "showMigration" => self.save(app, json!({"migrationVisible":boolean(arg)?}))?,
+            "installSource" => {
+                ensure!(
+                    matches!(arg.as_str(), Some("github" | "official")),
+                    "Forbidden"
+                );
+                ensure!(!self.installer.active(), "busy");
+                self.save(app, json!({"installSource":arg}))?
+            }
             "saveGeneral" => {
                 ensure!(arg.is_object(), "Forbidden");
                 self.save(app, json!({"general":arg}))?;
@@ -473,7 +497,9 @@ impl Host {
                 }
             }
             "saveDesktopSetting"
-                if arg == "nativeUpdates" && self.client.lock().unwrap().is_none() =>
+                if arg == "nativeUpdates"
+                    && platform::NATIVE_UPDATE_SWITCH
+                    && self.client.lock().unwrap().is_none() =>
             {
                 self.save(app, json!({"nativeUpdates":boolean(&args[1])?}))?
             }
@@ -484,6 +510,10 @@ impl Host {
                 }
                 if name == "saveDesktopSetting" {
                     boolean(&args[1])?;
+                    ensure!(
+                        platform::NATIVE_UPDATE_SWITCH || arg != "nativeUpdates",
+                        "Forbidden"
+                    );
                     ensure!(
                         matches!(
                             arg.as_str(),
@@ -520,7 +550,7 @@ async fn launcher(
     #[cfg(feature = "custom-protocol")]
     {
         let url = window.url().map_err(|_| "Forbidden".to_string())?;
-        if url.host_str() != Some("tauri.localhost") || !matches!(url.path(), "/" | "/index.html") {
+        if !platform::app_page(&url) || !matches!(url.path(), "/" | "/index.html") {
             return Err("Forbidden".into());
         }
     }
@@ -570,7 +600,7 @@ fn main() {
             let host = Arc::new(Host::new(paths)?);
             let general = host.general();
             app.manage(host);
-            shell::set_taskbar_icon(app.handle());
+            platform::set_taskbar_icon(app.handle());
             shell::preferences(app.handle(), &general)?;
             if general["startMinimized"] != true {
                 shell::show(app.handle());
@@ -585,13 +615,16 @@ fn main() {
                 smoke::start(_webview)
             }
         })
-        .run(tauri::generate_context!());
-    if let Err(error) = result {
-        rfd::MessageDialog::new()
-            .set_title("DSH Launcher")
-            .set_level(rfd::MessageLevel::Error)
-            .set_description(error.to_string())
-            .show();
-        std::process::exit(1)
+        .build(tauri::generate_context!());
+    match result {
+        Ok(app) => app.run(platform::run_event),
+        Err(error) => {
+            rfd::MessageDialog::new()
+                .set_title("DSH Launcher")
+                .set_level(rfd::MessageLevel::Error)
+                .set_description(error.to_string())
+                .show();
+            std::process::exit(1)
+        }
     }
 }

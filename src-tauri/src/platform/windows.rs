@@ -1,13 +1,19 @@
 use anyhow::{anyhow, bail, ensure, Result};
+use semver::Version;
 use std::{
     env,
-    os::windows::process::CommandExt,
+    fs::{File, OpenOptions},
+    os::windows::{fs::OpenOptionsExt, process::CommandExt},
     path::{Path, PathBuf},
     process::Command,
     ptr::{null, null_mut},
 };
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    GetWindowLongPtrW, LoadImageW, SendMessageW, GWLP_HINSTANCE, ICON_BIG, IMAGE_ICON,
+    LR_DEFAULTSIZE, LR_SHARED, WM_SETICON,
+};
 use windows_sys::Win32::{
-    Foundation::{CloseHandle, LocalFree, INVALID_HANDLE_VALUE},
+    Foundation::{CloseHandle, LocalFree, HWND, INVALID_HANDLE_VALUE},
     Security::Cryptography::{
         CryptProtectData, CryptUnprotectData, CRYPTPROTECT_UI_FORBIDDEN, CRYPT_INTEGER_BLOB,
     },
@@ -28,6 +34,62 @@ use winreg::{enums::HKEY_CURRENT_USER, RegKey};
 
 const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const APP: &str = "DSH Launcher";
+const PUBLISHER: &str = "Hangzhou DeepSeek Artificial Intelligence Co., Ltd.";
+
+/// 官方客户端主程序文件名。
+pub const EXE: &str = "DeepSeek Harness.exe";
+/// 相对资源目录的官方 Node.js 运行时。
+pub const NODE: &str = "runtime/primary-runtime/dependencies/node/bin/node.exe";
+/// 相对资源目录的官方 CLI 入口。
+pub const CLI_BIN: &str = "runtime/cli/bin/dsh.cmd";
+/// 选择客户端程序时的文件类型。
+pub const CLIENT_FILTER: &[&str] = &["exe"];
+/// 选择本地安装包时的文件类型。
+pub const SETUP_FILTER: &[&str] = &["exe"];
+/// 缓存中的官方安装包文件名。
+pub const SETUP: &str = "DeepSeek-Harness-Setup.exe";
+/// 系统的应用卸载入口。
+pub const APPS: &str = "ms-settings:appsfeatures";
+/// 官方稳定版更新清单。
+pub const CLIENT_FEED: &str = "https://download.deepseek.com/dsh-desk/feeds/win-x64/stable.yml";
+
+/// 官方清单是否列出安装包及其 SHA-512。
+pub const FEED_DIGEST: bool = true;
+/// 磁盘已满的系统错误码。
+pub const DISK_FULL: i32 = 112;
+
+/// 官方安装包的固定下载地址。
+pub fn client_url(version: &str) -> String {
+    format!("https://download.deepseek.com/dsh-desk/bin/win-x64/stable/deepseek-harness-{version}-win-x64.exe")
+}
+
+/// 当前用户的主目录和应用数据目录。
+#[cfg(not(feature = "smoke"))]
+pub fn user_dirs() -> Result<(PathBuf, PathBuf)> {
+    let base = PathBuf::from(env::var_os("APPDATA").ok_or_else(|| anyhow!("APPDATA"))?);
+    let user = PathBuf::from(env::var_os("USERPROFILE").ok_or_else(|| anyhow!("USERPROFILE"))?);
+    Ok((user, base))
+}
+
+/// 主程序所在安装结构的资源目录。
+pub fn resources(exe: &Path) -> Option<PathBuf> {
+    Some(exe.parent()?.join("resources"))
+}
+
+/// 文件对话框的选择结果对应的主程序路径。
+pub fn chosen(path: &Path) -> PathBuf {
+    path.to_owned()
+}
+
+/// 在文件管理器中展示的客户端位置。
+pub fn location(exe: &Path) -> PathBuf {
+    exe.parent().unwrap_or(exe).to_owned()
+}
+
+/// 已登记和默认安装位置下的主程序候选路径。
+pub fn candidates() -> Vec<PathBuf> {
+    roots().into_iter().map(|dir| dir.join(EXE)).collect()
+}
 
 /// NSIS 的 /UPDATE 根据当前用户的卸载记录确定覆盖目录。
 pub fn installed_launcher() -> bool {
@@ -52,6 +114,54 @@ pub fn installed_launcher() -> bool {
         && matches("UninstallString", &dir.join("uninstall.exe"))
         && dir.join("uninstall.exe").is_file()
 }
+
+/// 系统管理共享图标的生命周期，窗口隐藏到托盘后仍可复用。
+fn taskbar_icon(window: &tauri::WebviewWindow) -> Option<(HWND, isize)> {
+    let hwnd = window.hwnd().ok()?.0;
+    let instance = unsafe { GetWindowLongPtrW(hwnd, GWLP_HINSTANCE) };
+    if instance == 0 {
+        return None;
+    }
+    let icon = unsafe {
+        LoadImageW(
+            instance as _,
+            tauri::utils::platform::WINDOWS_APP_ICON_RESOURCE_ID as *const u16,
+            IMAGE_ICON,
+            0,
+            0,
+            LR_DEFAULTSIZE | LR_SHARED,
+        )
+    };
+    (!icon.is_null()).then_some((hwnd, icon as isize))
+}
+
+/// 首次显示前绑定任务栏大图标，保留 Tauri 管理的窗口小图标。
+pub fn set_taskbar_icon(app: &tauri::AppHandle) {
+    use tauri::Manager;
+    if let Some((hwnd, icon)) = app
+        .get_webview_window("main")
+        .as_ref()
+        .and_then(taskbar_icon)
+    {
+        unsafe { SendMessageW(hwnd, WM_SETICON, ICON_BIG as usize, icon) };
+    }
+}
+
+#[cfg(feature = "smoke")]
+pub fn taskbar_icon_matches(window: &tauri::WebviewWindow) -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::WM_GETICON;
+    taskbar_icon(window).is_some_and(|(hwnd, icon)| unsafe {
+        SendMessageW(hwnd, WM_GETICON, ICON_BIG as usize, 0) == icon
+    })
+}
+
+/// 打包后的前端页面来源。
+pub fn app_page(url: &url::Url) -> bool {
+    url.host_str() == Some("tauri.localhost")
+}
+
+/// 应用事件循环的平台事件。Windows 的窗口与托盘事件由窗口回调处理。
+pub fn run_event(_app: &tauri::AppHandle, _event: tauri::RunEvent) {}
 
 pub fn hidden(file: &Path) -> Command {
     let mut child = Command::new(file);
@@ -83,7 +193,7 @@ pub fn open(file: &str) -> Result<()> {
     Ok(())
 }
 
-pub fn roots() -> Vec<PathBuf> {
+fn roots() -> Vec<PathBuf> {
     let mut found = Vec::new();
     if let Ok(key) = RegKey::predef(HKEY_CURRENT_USER)
         .open_subkey(r"Software\Microsoft\Windows\CurrentVersion\Uninstall")
@@ -186,7 +296,8 @@ pub fn wake_thread(rx: std::sync::mpsc::Receiver<bool>) {
     }
 }
 
-pub fn dpapi(data: &[u8], encrypt: bool) -> Result<Vec<u8>> {
+/// DPAPI 以当前 Windows 账户加密和解密。
+pub fn protect(data: &[u8], encrypt: bool) -> Result<Vec<u8>> {
     let input = CRYPT_INTEGER_BLOB {
         cbData: data.len().try_into()?,
         pbData: data.as_ptr().cast_mut(),
@@ -221,7 +332,7 @@ pub fn dpapi(data: &[u8], encrypt: bool) -> Result<Vec<u8>> {
     }
 }
 
-pub fn signature(file: &Path) -> Result<serde_json::Value> {
+fn signature(file: &Path) -> Result<serde_json::Value> {
     let shell = PathBuf::from(env::var_os("SystemRoot").ok_or_else(|| anyhow!("verifyFailed"))?)
         .join("System32/WindowsPowerShell/v1.0/powershell.exe");
     let script = r#"$ErrorActionPreference='Stop'
@@ -239,6 +350,85 @@ $name=if ($sig.SignerCertificate) { $sig.SignerCertificate.GetNameInfo("SimpleNa
         bail!("verifyFailed")
     }
     Ok(serde_json::from_slice(&out.stdout)?)
+}
+
+/// 官方安装包为 NSIS 程序，由 DeepSeek 签名。返回安装包内的产品版本。
+pub fn client_package(file: &Path, marker: bool) -> Result<String> {
+    ensure!(marker, "wrongInstaller");
+    let info = signature(file).map_err(|_| anyhow!("verifyFailed"))?;
+    ensure!(
+        info["valid"] == true && info["signer"] == PUBLISHER,
+        "badSignature"
+    );
+    let version = info["version"].as_str().unwrap_or_default();
+    ensure!(
+        info["product"] == "DeepSeek Harness" && Version::parse(version).is_ok(),
+        "wrongInstaller"
+    );
+    Ok(version.to_owned())
+}
+
+/// 官方安装器自行处理已有安装。
+pub fn install_conflict() -> bool {
+    false
+}
+
+/// 运行官方安装器并等待其结束。
+pub fn install_client(setup: &Path) -> Result<()> {
+    let status = Command::new(setup)
+        .current_dir(setup.parent().unwrap())
+        .status()
+        .map_err(|_| anyhow!("installerFailed"))?;
+    ensure!(status.success(), "installerFailed");
+    Ok(())
+}
+
+/// 官方内置更新可由启动器停用。更新源位于安装目录。
+pub const NATIVE_UPDATE_SWITCH: bool = true;
+/// 安装版支持原地更新和退出时安装。
+pub const IN_PLACE_UPDATE: bool = true;
+
+/// 启动器发布附件的文件名。
+pub fn launcher_asset(version: &Version) -> String {
+    format!("DSH-Launcher-Setup-{version}-win-x64.exe")
+}
+
+/// 启动器安装包为 NSIS 程序，产品名与版本须与发布一致。未签名的安装包可通过。
+pub fn launcher_package(file: &Path, version: &str, marker: bool) -> Result<()> {
+    ensure!(marker, "launcherInvalid");
+    let info = signature(file)?;
+    ensure!(
+        info["product"] == "DSH Launcher"
+            && info["version"] == version
+            && (info["valid"] == true || info["status"] == "NotSigned"),
+        "launcherInvalid"
+    );
+    Ok(())
+}
+
+/// 只读共享打开，安装器进程创建前文件不可改写。
+pub fn open_shared(file: &Path) -> std::io::Result<File> {
+    OpenOptions::new().read(true).share_mode(1).open(file)
+}
+
+/// 已安装时使用 NSIS 原地更新参数。未安装时打开安装向导。
+pub fn update_launcher(setup: &Path, installed: bool, restart: bool) -> Result<()> {
+    Command::new(setup)
+        .args(update_arguments(installed, restart))
+        .current_dir(setup.parent().unwrap())
+        .spawn()?;
+    Ok(())
+}
+
+pub fn update_arguments(installed: bool, restart: bool) -> Vec<&'static str> {
+    if !installed {
+        return vec![];
+    }
+    let mut args = vec!["/UPDATE", "/P"];
+    if restart {
+        args.push("/R");
+    }
+    args
 }
 
 fn proxy_endpoint(dest: &url::Url, servers: &str, exceptions: &str) -> Option<(String, u16)> {
@@ -312,5 +502,17 @@ pub fn system_proxy(dest: &str) -> Option<(String, u16)> {
             GlobalFree(p.cast());
         }
         proxy_endpoint(&url, &servers, &bypass)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nsis_modes() {
+        assert_eq!(update_arguments(true, true), ["/UPDATE", "/P", "/R"]);
+        assert_eq!(update_arguments(true, false), ["/UPDATE", "/P"]);
+        assert!(update_arguments(false, true).is_empty());
     }
 }

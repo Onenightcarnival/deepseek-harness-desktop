@@ -7,51 +7,6 @@ use tauri::{
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     AppHandle, Manager, Theme, WindowEvent,
 };
-use windows_sys::Win32::UI::WindowsAndMessaging::{
-    GetWindowLongPtrW, LoadImageW, SendMessageW, GWLP_HINSTANCE, ICON_BIG, IMAGE_ICON,
-    LR_DEFAULTSIZE, LR_SHARED, WM_SETICON,
-};
-
-/// 系统管理共享图标的生命周期，窗口隐藏到托盘后仍可复用。
-fn taskbar_icon(
-    window: &tauri::WebviewWindow,
-) -> Option<(windows_sys::Win32::Foundation::HWND, isize)> {
-    let hwnd = window.hwnd().ok()?.0;
-    let instance = unsafe { GetWindowLongPtrW(hwnd, GWLP_HINSTANCE) };
-    if instance == 0 {
-        return None;
-    }
-    let icon = unsafe {
-        LoadImageW(
-            instance as _,
-            tauri::utils::platform::WINDOWS_APP_ICON_RESOURCE_ID as *const u16,
-            IMAGE_ICON,
-            0,
-            0,
-            LR_DEFAULTSIZE | LR_SHARED,
-        )
-    };
-    (!icon.is_null()).then_some((hwnd, icon as isize))
-}
-
-/// 首次显示前绑定任务栏大图标，保留 Tauri 管理的窗口小图标。
-pub fn set_taskbar_icon(app: &AppHandle) {
-    if let Some((hwnd, icon)) = app
-        .get_webview_window("main")
-        .as_ref()
-        .and_then(taskbar_icon)
-    {
-        unsafe { SendMessageW(hwnd, WM_SETICON, ICON_BIG as usize, icon) };
-    }
-}
-
-#[cfg(feature = "smoke")]
-pub fn taskbar_icon_matches(window: &tauri::WebviewWindow) -> bool {
-    use windows_sys::Win32::UI::WindowsAndMessaging::WM_GETICON;
-    taskbar_icon(window).is_some_and(|(hwnd, icon)| unsafe {
-        SendMessageW(hwnd, WM_GETICON, ICON_BIG as usize, 0) == icon
-    })
-}
 
 pub fn confirm(kind: &str, zh: bool) -> bool {
     let text=match (kind,zh){
@@ -59,6 +14,8 @@ pub fn confirm(kind: &str, zh: bool) -> bool {
         ("logs",false)=>"Enable session log uploads? The official model API may also receive events recorded while uploads were off.",
         ("build",true)=>"允许所有依赖运行构建脚本？当前和将来的直接与间接依赖都可在本机执行代码，直到手动关闭。",
         ("build",false)=>"Allow all build scripts? Current and future dependencies, including indirect ones, can run local code until disabled.",
+        ("replace",true)=>"「应用程序」中的 DeepSeek Harness 不是官方客户端。安装会替换它，用户数据保留在原位置。继续安装？",
+        ("replace",false)=>"DeepSeek Harness in Applications is not the official Desktop. Installation replaces it and keeps user data in place. Continue?",
         ("quit",true)=>"退出后，使用此代理的客户端将断开网络连接。仍要退出？",
         ("quit",false)=>"Quitting disconnects clients using this proxy. Quit anyway?",
         _=>return false
@@ -158,10 +115,15 @@ fn exit(app: &AppHandle, host: &Arc<Host>) {
     });
 }
 
+/// 托盘菜单和系统退出请求的统一入口。
+pub fn quit(app: &AppHandle) {
+    exit(app, &app.state::<Arc<Host>>())
+}
+
 pub fn menu_event(app: &AppHandle, event: MenuEvent) {
     match event.id.as_ref() {
         "open" => show(app),
-        "quit" => exit(app, &app.state::<Arc<Host>>()),
+        "quit" => quit(app),
         _ => (),
     }
 }

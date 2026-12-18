@@ -1,7 +1,6 @@
 'use strict'
 
 const fs = require('node:fs')
-const path = require('node:path')
 const { pathToFileURL } = require('node:url')
 const yaml = require('yaml')
 const { parse } = require('./migration-patch.js')
@@ -10,7 +9,7 @@ const { digest, fenced, read, write } = require('./migration-store.js')
 const id = 'dsh-launcher-update-settings'
 const name = '@onenightcarnival/dsh-launcher-update-settings'
 const base = 'profiles/desktop/.launcher/update-settings/'
-const feedName = 'resources/app-update.yml'
+const feedName = 'app-update.yml'
 
 /** 只作用于常规设置中由 updates 分组生成的标题与控件。 */
 function apply(ctx) {
@@ -69,9 +68,9 @@ function surface(home, enabled) {
   }
 }
 
-/** 官方普通更新源按安装版本就地保留。缺少更新源时不创建自定义源。 */
+/** 官方普通更新源位于资源目录，按安装版本就地保留。缺少更新源时不创建自定义源。 */
 function feed(client, enabled) {
-  const dir = path.dirname(client.exe)
+  const dir = client.resources
   const file = fenced(dir, feedName)
   const saved = fenced(dir, feedName + '.launcher-disabled-' + client.version)
   const source = enabled ? saved : file
@@ -80,7 +79,7 @@ function feed(client, enabled) {
   const data = read(source)
   if (!data) return () => {}
   const config = yaml.parse(data.toString('utf8'), { maxAliasCount: 0 })
-  if (config?.provider !== 'generic' || !/^https:\/\/download\.deepseek\.com\/dsh-desk\/feeds\/win-x64\/?$/.test(config.url)) {
+  if (config?.provider !== 'generic' || !/^https:\/\/download\.deepseek\.com\/dsh-desk\/feeds\/(?:win-x64|mac-arm64)\/?$/.test(config.url)) {
     throw new Error('updateConflict')
   }
   if (fs.existsSync(dest) && digest(read(dest)) !== digest(data)) throw new Error('updateConflict')

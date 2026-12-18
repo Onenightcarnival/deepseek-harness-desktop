@@ -99,6 +99,10 @@ header .row svg {height:18px;width:18px}
 #windowControls #closeWindow:hover {background:#ca3147;color:white}
 #windowControls svg {width:15px;height:15px;stroke:currentColor;stroke-width:1.35;fill:none;stroke-linejoin:round;stroke-linecap:round}
 #maximize:not(.maximized) path,#maximize.maximized rect {display:none}
+:root[data-platform="macos"] :is(#windowControls,[data-setup="apps"]) {display:none}
+:root[data-platform="macos"] aside {padding-top:46px}
+:root[data-platform="macos"] body {font-family:-apple-system,"PingFang SC",sans-serif}
+:root[data-platform="macos"] {--mono:"SF Mono",Menlo,monospace}
 @media (max-width:960px) {
   header {padding-right:9px}
   header h1::after,.caption {display:none}
@@ -148,7 +152,7 @@ header .row svg {height:18px;width:18px}
 #clientTools,#transfer {margin-top:16px;padding:15px 19px}
 #clientTools .row,#transfer .row {flex-wrap:wrap}
 #clientTools .row+.row {margin-top:11px}
-#clientTools button,#transfer button {font-size:13px;padding:6px 11px}
+#clientTools button,#transfer button,#installSource {font-size:13px;padding:6px 11px}
 #transferSize {color:var(--muted);font:12px var(--mono)}
 #transferInfo {margin:7px 0 0}
 #transferActions:not(:empty) {margin-top:14px}

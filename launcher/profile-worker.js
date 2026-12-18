@@ -121,7 +121,7 @@ async function execute(request) {
     case 'environmentStatus': {
       let versions = {}
       try {
-        versions = JSON.parse(fs.readFileSync(path.join(path.dirname(client.exe), 'resources/runtime/versions.json'), 'utf8'))
+        versions = JSON.parse(fs.readFileSync(path.join(client.resources, 'runtime/versions.json'), 'utf8'))
       } catch { /* 旧版运行时无清单 */ }
       return { ...env.status(), node: versions.node, pnpm: versions.pnpm }
     }

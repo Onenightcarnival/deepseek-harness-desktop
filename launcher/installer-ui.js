@@ -11,7 +11,10 @@ window.setupView = (() => {
     sameRelease: ['已安装当前版本', 'Current version installed'], availableRelease: ['官方客户端 · Windows x64', 'Official Desktop · Windows x64'],
     reinstall: ['下载并重装', 'Download to reinstall'], updateDesktop: ['下载更新', 'Download update'],
     installDesktop: ['安装客户端', 'Install Desktop'], startSetup: ['打开官方安装器', 'Run installer'],
-    checkInstaller: ['正在查询官方发布信息…', 'Checking the official release…'],
+    checkInstaller: ['正在查询发布信息…', 'Checking the release…'],
+    installSource: ['安装源', 'Install source'], sourceGithub: ['GitHub Releases 优先', 'GitHub Releases first'],
+    sourceOfficial: ['官方下载地址', 'Official download'], fromGithub: ['GitHub 镜像', 'GitHub mirror'], fromOfficial: ['官方地址', 'Official'],
+    sourceHint: ['GitHub 无法访问、没有镜像或版本低于已安装版本时，使用官方下载地址。', 'Uses the official download when GitHub is unreachable, has no mirror, or offers an older version.'],
     downloading: ['正在下载官方客户端', 'Downloading Desktop'], paused: ['下载已暂停', 'Download paused'],
     verifying: ['正在校验安装包和发布者…', 'Verifying installer and publisher…'],
     installing: ['正在安装客户端', 'Installing Desktop'], verified: ['官方安装包已验证', 'Official installer verified'],
@@ -25,7 +28,7 @@ window.setupView = (() => {
     badRelease: ['无法读取官方版本，请重试或使用本地安装包。', 'Cannot read the official release. Retry or select a local installer.'],
     invalidRange: ['续传数据异常，请重新下载。', 'Invalid resume response. Download again.'],
     sizeMismatch: ['安装包大小不符，请重新下载。', 'Unexpected file size. Download again.'],
-    digestMismatch: ['SHA-512 校验失败，已阻止安装。', 'SHA-512 mismatch. Installation blocked.'],
+    digestMismatch: ['摘要校验失败，已阻止安装。', 'Digest mismatch. Installation blocked.'],
     badSignature: ['签名无效或发布者不匹配，已阻止安装。', 'Invalid signature or unexpected publisher. Installation blocked.'],
     wrongInstaller: ['请选择官方 DeepSeek Harness Windows 安装包。', 'Choose the official DeepSeek Harness Windows installer.'],
     verifyFailed: ['无法完成 Windows 签名检查，已阻止安装。', 'Windows signature verification unavailable. Installation blocked.'],
@@ -36,6 +39,23 @@ window.setupView = (() => {
     compat: ['检查 Toolkit 兼容性', 'Check Toolkit compatibility'], compatible: ['匹配版本', 'Matching release'],
     incompatibleToolkit: ['暂未找到匹配的 Toolkit 版本。', 'No matching Toolkit release found.'],
     catalogUnavailable: ['暂时无法获取 Toolkit 版本。', 'Toolkit releases are unavailable.'],
+  }
+  /** macOS 的安装用语。键集是 copy 的子集。 */
+  const macCopy = {
+    localSetup: ['选择本地磁盘映像', 'Choose disk image'], appDirectory: ['应用位置', 'App location'],
+    availableRelease: ['官方客户端 · macOS Apple 芯片', 'Official Desktop · macOS Apple silicon'],
+    startSetup: ['安装到应用程序', 'Install to Applications'],
+    verifying: ['正在校验磁盘映像和开发者签名…', 'Verifying disk image and developer signature…'],
+    verified: ['官方磁盘映像已验证', 'Official disk image verified'], cached: ['磁盘映像已缓存', 'Disk image cached'],
+    installHelp: ['安装会替换「应用程序」中的 DeepSeek Harness', 'Installation replaces DeepSeek Harness in Applications'],
+    removeSetup: ['清除磁盘映像', 'Clear disk image'],
+    quitBeforeInstall: ['请完全退出官方客户端后再安装。', 'Quit Desktop before installation.'],
+    badRelease: ['无法读取官方版本，请重试或使用本地磁盘映像。', 'Cannot read the official release. Retry or select a local disk image.'],
+    sizeMismatch: ['磁盘映像大小不符，请重新下载。', 'Unexpected file size. Download again.'],
+    wrongInstaller: ['请选择官方 DeepSeek Harness macOS 磁盘映像（Apple 芯片）。', 'Choose the official DeepSeek Harness disk image for Apple silicon.'],
+    verifyFailed: ['无法完成 macOS 签名检查，已阻止安装。', 'macOS signature verification unavailable. Installation blocked.'],
+    olderVersion: ['磁盘映像版本低于已安装版本，已阻止降级。', 'Older disk image detected. Downgrade blocked.'],
+    installerFailed: ['安装未完成。请检查「应用程序」文件夹的写入权限。', 'Installation incomplete. Check write access to the Applications folder.'],
   }
   let $, t, run, call, message, state, compatibility, setBusy
   const mb = bytes => (bytes / 1048576).toFixed(1) + ' MiB'
@@ -57,6 +77,7 @@ window.setupView = (() => {
     for (const button of document.querySelectorAll('[data-setup]')) {
       button.onclick = () => act(button.dataset.setup)
     }
+    $('installSource').onchange = event => run('installSource', [event.target.value])
   }
 
   async function act(action) {
@@ -120,6 +141,8 @@ window.setupView = (() => {
       return act(canInstall ? 'install' : paused ? 'resume' : 'download')
     }
     $('select').disabled = locked
+    $('installSource').value = state.installSource
+    $('installSource').disabled = active
     const manage = $('manageDesktop')
     manage.title = t('manageDesktop')
     manage.setAttribute('aria-label', t('manageDesktop'))
@@ -141,7 +164,7 @@ window.setupView = (() => {
       paused: 'paused', downloading: 'downloading', verifying: 'verifying', ready: 'verified', cached: 'cached',
       installing: 'installing', failed: 'stopped',
     }
-    text('transferTitle', t(titles[phase]) + (version ? '  ·  v' + version : ''))
+    text('transferTitle', t(titles[phase]) + (version ? '  ·  v' + version : '') + (job.source ? '  ·  ' + t(job.source === 'github' ? 'fromGithub' : 'fromOfficial') : ''))
     const bar = $('transferBar')
     bar.hidden = !downloading && !paused
     bar.value = size ? (received || 0) / size : 0
@@ -187,5 +210,5 @@ window.setupView = (() => {
     $('transferInfo').hidden = !info
   }
 
-  return { copy, bind, render }
+  return { copy, macCopy, bind, render }
 })()

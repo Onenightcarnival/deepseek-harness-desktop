@@ -1,21 +1,21 @@
 use crate::{catalog::PROJECT, config::safe, platform, proxy::Proxy};
 use anyhow::{anyhow, bail, ensure, Result};
-use reqwest::{blocking::Response, redirect::Policy};
+use reqwest::blocking::Response;
 use semver::Version;
 use serde::Serialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{
-    fs::{self, File, OpenOptions},
+    fs::{self, File},
     io::{Read, Write},
-    os::windows::fs::OpenOptionsExt,
     path::{Path, PathBuf},
     sync::Mutex,
     time::{Duration, Instant},
 };
 use tauri::{AppHandle, Emitter};
 
-const FEED: &str =
+/// 启动器仓库的发布列表。启动器更新和官方客户端镜像共用。
+pub const FEED: &str =
     "https://api.github.com/repos/Onenightcarnival/deepseek-harness-desktop/releases?per_page=100";
 const LIMIT: u64 = 64 * 1024 * 1024;
 const INVALID: &str = "launcherInvalid";
@@ -27,9 +27,7 @@ struct Release {
     sha256: String,
 }
 
-fn filename(version: &Version) -> String {
-    format!("DSH-Launcher-Setup-{version}-win-x64.exe")
-}
+use platform::launcher_asset as filename;
 
 fn url(version: &Version) -> String {
     format!(
@@ -97,32 +95,7 @@ fn fetch(proxy: &Proxy, current: &Version) -> Result<Option<Release>> {
 }
 
 fn request(proxy: &Proxy, item: &Release) -> Result<Response> {
-    let redirects = Policy::custom(|attempt| {
-        let dest = attempt.url();
-        if attempt.previous().len() < 5
-            && dest.scheme() == "https"
-            && dest.port().is_none()
-            && matches!(
-                dest.host_str(),
-                Some(
-                    "github.com"
-                        | "release-assets.githubusercontent.com"
-                        | "objects.githubusercontent.com"
-                )
-            )
-        {
-            attempt.follow()
-        } else {
-            attempt.stop()
-        }
-    });
-    let response = proxy
-        .client_builder(45)?
-        .https_only(true)
-        .redirect(redirects)
-        .build()?
-        .get(url(&item.version))
-        .send()?;
+    let response = proxy.github(45)?.get(url(&item.version)).send()?;
     ensure!(response.status() == 200, "launcherDownloadFailed");
     ensure!(
         response.content_length().is_none_or(|len| len == item.size),
@@ -164,38 +137,31 @@ fn transfer(
 /// 安装前重新计算摘要，文件句柄保持只读共享直至安装器进程创建。
 fn verified(file: &Path, item: &Release) -> Result<File> {
     ensure!(file.symlink_metadata()?.is_file(), INVALID);
-    let mut input = OpenOptions::new().read(true).share_mode(1).open(file)?;
+    let mut input = platform::open_shared(file)?;
     ensure!(
         input.metadata()?.len() == item.size && item.size <= LIMIT,
         INVALID
     );
     let mut hash = Sha256::new();
     let mut nsis = false;
-    let mut first = true;
+    let mut program = None;
     let mut buf = [0u8; 65536];
     loop {
         let n = input.read(&mut buf)?;
         if n == 0 {
             break;
         }
-        if first {
-            ensure!(buf[..n].starts_with(b"MZ"), INVALID);
-            first = false;
-        }
+        program.get_or_insert(buf[..n].starts_with(b"MZ"));
         nsis |= buf[..n].windows(12).any(|s| s == b"NullsoftInst");
         hash.update(&buf[..n]);
     }
-    ensure!(
-        nsis && format!("{:x}", hash.finalize()) == item.sha256,
-        INVALID
-    );
-    let info = platform::signature(file)?;
-    ensure!(
-        info["product"] == "DSH Launcher"
-            && info["version"] == item.version.to_string()
-            && (info["valid"] == true || info["status"] == "NotSigned"),
-        INVALID
-    );
+    ensure!(format!("{:x}", hash.finalize()) == item.sha256, INVALID);
+    platform::launcher_package(
+        file,
+        &item.version.to_string(),
+        program == Some(true) && nsis,
+    )
+    .map_err(|_| anyhow!(INVALID))?;
     Ok(input)
 }
 
@@ -234,7 +200,8 @@ pub struct Updater {
 impl Updater {
     pub fn new(data: &Path) -> Self {
         let current = Version::parse(env!("CARGO_PKG_VERSION")).unwrap();
-        let installed = cfg!(feature = "smoke") || platform::installed_launcher();
+        let installed = platform::IN_PLACE_UPDATE
+            && (cfg!(feature = "smoke") || platform::installed_launcher());
         if installed {
             if let Ok(path) = cache(data, &current) {
                 if path.is_file() {
@@ -424,11 +391,7 @@ impl Updater {
             let path = cache(&self.data, &item.version)?;
             let _lock = verified(&path, &item).map_err(|_| anyhow!(INVALID))?;
             ensure!(!cfg!(feature = "smoke"), "launcherInstallFailed");
-            std::process::Command::new(&path)
-                .args(arguments(self.installed, restart))
-                .current_dir(path.parent().unwrap())
-                .spawn()?;
-            Ok(())
+            platform::update_launcher(&path, self.installed, restart)
         })();
         if let Err(e) = launched {
             let error = if e.to_string() == INVALID {
@@ -442,17 +405,6 @@ impl Updater {
         app.exit(0);
         Ok(())
     }
-}
-
-fn arguments(installed: bool, restart: bool) -> Vec<&'static str> {
-    if !installed {
-        return vec![];
-    }
-    let mut args = vec!["/UPDATE", "/P"];
-    if restart {
-        args.push("/R");
-    }
-    args
 }
 
 const SAMPLE: &[u8] = b"Test fixture only - no executable";
@@ -534,13 +486,6 @@ mod tests {
     }
 
     #[test]
-    fn nsis_modes() {
-        assert_eq!(arguments(true, true), ["/UPDATE", "/P", "/R"]);
-        assert_eq!(arguments(true, false), ["/UPDATE", "/P"]);
-        assert!(arguments(false, true).is_empty());
-    }
-
-    #[test]
     #[ignore = "downloads the public Launcher installer without executing it"]
     fn public_asset() {
         let proxy = Proxy::start(json!({"mode":"none"})).unwrap();
@@ -557,7 +502,8 @@ mod tests {
         .persist(&file)
         .unwrap();
         let lock = verified(&file, &release).unwrap();
-        assert!(OpenOptions::new().write(true).open(&file).is_err());
+        #[cfg(windows)]
+        assert!(fs::OpenOptions::new().write(true).open(&file).is_err());
         drop(lock);
         println!("Verified {} · {} bytes", release.version, release.size);
     }

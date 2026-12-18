@@ -38,5 +38,35 @@ function launcherIcon() {
   return iconFile(images)
 }
 
-if (require.main === module) fs.writeFileSync(path.join(dir, 'launcher.ico'), launcherIcon())
-module.exports = { launcherIcon }
+/** macOS 图标在 1024 px 画布内留出系统规定的边距。 */
+function macImage(size) {
+  const mark = fs.readFileSync(path.join(dir, 'mark.svg'), 'utf8')
+  const source = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+    <rect x="100" y="100" width="824" height="824" rx="185" fill="#090909" stroke="#888" stroke-width="${size <= 64 ? 26 : 13}"/>
+    <g transform="translate(512 525) scale(${size <= 64 ? 13.2 : 12}) translate(-28 -25)" fill="white">${mark}</g>
+  </svg>`
+  return new Resvg(source, { fitTo: { mode: 'width', value: size } }).render().asPng()
+}
+
+/** ICNS 容器按类型码保存各尺寸 PNG。 */
+function macIcon() {
+  const types = [['icp4', 16], ['icp5', 32], ['ic11', 32], ['ic12', 64], ['ic07', 128], ['ic13', 256], ['ic08', 256], ['ic14', 512], ['ic09', 512], ['ic10', 1024]]
+  const entries = types.map(([type, size]) => {
+    const data = macImage(size)
+    const head = Buffer.alloc(8)
+    head.write(type, 0, 'latin1')
+    head.writeUInt32BE(data.length + 8, 4)
+    return Buffer.concat([head, data])
+  })
+  const head = Buffer.alloc(8)
+  head.write('icns', 0, 'latin1')
+  head.writeUInt32BE(8 + entries.reduce((sum, entry) => sum + entry.length, 0), 4)
+  return Buffer.concat([head, ...entries])
+}
+
+if (require.main === module) {
+  fs.writeFileSync(path.join(dir, 'launcher.ico'), launcherIcon())
+  fs.writeFileSync(path.join(dir, 'launcher.icns'), macIcon())
+  fs.writeFileSync(path.join(dir, 'launcher.png'), macImage(512))
+}
+module.exports = { launcherIcon, macIcon, macImage }

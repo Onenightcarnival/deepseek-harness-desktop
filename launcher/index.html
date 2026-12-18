@@ -93,6 +93,13 @@
         <button data-setup="data" data-t="dataDirectory"></button>
         <button data-setup="apps" data-t="windowsApps"></button>
       </div>
+      <div class="row" id="sourceRow">
+        <span data-t="installSource"></span>
+        <select id="installSource" aria-describedby="sourceHint">
+          <option value="github" data-t="sourceGithub"></option><option value="official" data-t="sourceOfficial"></option>
+        </select>
+        <small class="grow" id="sourceHint" data-t="sourceHint"></small>
+      </div>
     </article>
     <article class="group">
       <div>

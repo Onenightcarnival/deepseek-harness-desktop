@@ -75,8 +75,7 @@ pub struct Paths {
 impl Paths {
     #[cfg(not(feature = "smoke"))]
     pub fn new() -> Result<Self> {
-        let base = PathBuf::from(env::var_os("APPDATA").ok_or_else(|| anyhow!("APPDATA"))?);
-        let user = PathBuf::from(env::var_os("USERPROFILE").ok_or_else(|| anyhow!("USERPROFILE"))?);
+        let (user, base) = platform::user_dirs()?;
         let raw = env::var("DSH_HOME").unwrap_or_default();
         let home = match raw.trim() {
             "" => user.join(".dsh"),
@@ -124,11 +123,11 @@ impl Paths {
         )
     }
 
-    /// 旧版 Electron 使用同一应用目录的 Windows 用户密钥。新记录直接使用 DPAPI。
+    /// 旧版 Electron 使用同一应用目录的 Windows 用户密钥。新记录直接使用平台加密。
     pub fn unseal(&self, data: &str) -> Result<Vec<u8>> {
         let bytes = B64.decode(data)?;
         if !bytes.starts_with(b"v10") {
-            return platform::dpapi(&bytes, false);
+            return platform::protect(&bytes, false);
         }
         ensure!(bytes.len() >= 31, "invalidBackup");
         let local: Value = serde_json::from_slice(&fs::read(safe(&self.data, "Local State")?)?)?;
@@ -137,7 +136,7 @@ impl Paths {
                 .as_str()
                 .unwrap_or_default(),
         )?;
-        let key = platform::dpapi(
+        let key = platform::protect(
             wrapped
                 .strip_prefix(b"DPAPI")
                 .ok_or_else(|| anyhow!("invalidBackup"))?,
@@ -161,7 +160,7 @@ impl Paths {
 }
 
 pub fn seal(data: &str) -> Result<String> {
-    Ok(B64.encode(platform::dpapi(data.as_bytes(), true)?))
+    Ok(B64.encode(platform::protect(data.as_bytes(), true)?))
 }
 pub fn encoded(value: &Value) -> Result<Value> {
     let mut raw = crate::proxy::normalize(value)?;

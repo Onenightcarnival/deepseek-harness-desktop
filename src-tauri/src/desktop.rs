@@ -14,7 +14,7 @@ use std::{
     time::SystemTime,
 };
 
-pub const EXE: &str = "DeepSeek Harness.exe";
+pub use platform::EXE;
 const CLI: &str = "dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js";
 const WORKER: &[u8] = include_bytes!("../../staging/profile-worker.cjs");
 
@@ -22,6 +22,8 @@ const WORKER: &[u8] = include_bytes!("../../staging/profile-worker.cjs");
 pub struct Client {
     pub exe: PathBuf,
     pub version: String,
+    /// 官方安装结构的资源目录，供 profile 事务定位运行时清单和更新源。
+    resources: PathBuf,
     cli: PathBuf,
     #[serde(skip)]
     runtime: PathBuf,
@@ -30,12 +32,12 @@ pub struct Client {
 }
 
 fn fingerprint(exe: &Path, runtime: &Path) -> Option<Vec<(u64, SystemTime)>> {
-    let dir = exe.parent()?.join("resources");
+    let dir = platform::resources(exe)?;
     [
         exe,
         runtime,
         &dir.join("app.asar"),
-        &dir.join("runtime/cli/bin/dsh.cmd"),
+        &dir.join(platform::CLI_BIN),
     ]
     .into_iter()
     .map(|file| {
@@ -88,9 +90,9 @@ pub fn inspect(exe: &Path) -> Option<Client> {
     if !exe.is_absolute() || !exe.file_name()?.to_str()?.eq_ignore_ascii_case(EXE) {
         return None;
     }
-    let resources = exe.parent()?.join("resources");
+    let resources = platform::resources(exe)?;
     let archive = resources.join("app.asar");
-    let runtime = resources.join("runtime/primary-runtime/dependencies/node/bin/node.exe");
+    let runtime = resources.join(platform::NODE);
     let stamp = fingerprint(exe, &runtime)?;
     let pkg = manifest(&archive)?;
     if pkg["name"] != "@deepseek-ai/dsh-desktop" {
@@ -102,6 +104,7 @@ pub fn inspect(exe: &Path) -> Option<Client> {
     Some(Client {
         exe: exe.to_owned(),
         version,
+        resources,
         cli: archive.join(CLI),
         runtime,
         stamp,
@@ -112,7 +115,7 @@ pub fn detect(saved: &Value) -> Option<Client> {
     if let Some(c) = saved.as_str().and_then(|s| inspect(Path::new(s))) {
         return Some(c);
     }
-    platform::roots().iter().find_map(|r| inspect(&r.join(EXE)))
+    platform::candidates().iter().find_map(|exe| inspect(exe))
 }
 
 pub fn profile(home: &Path) -> Value {

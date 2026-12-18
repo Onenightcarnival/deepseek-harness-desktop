@@ -121,6 +121,33 @@ impl Proxy {
         }
         Ok(builder.build()?)
     }
+    /// GitHub 发布附件的下载客户端。重定向限定在 GitHub 的附件主机内。
+    pub fn github(&self, seconds: u64) -> Result<Client> {
+        let redirects = reqwest::redirect::Policy::custom(|attempt| {
+            let dest = attempt.url();
+            if attempt.previous().len() < 5
+                && dest.scheme() == "https"
+                && dest.port().is_none()
+                && matches!(
+                    dest.host_str(),
+                    Some(
+                        "github.com"
+                            | "release-assets.githubusercontent.com"
+                            | "objects.githubusercontent.com"
+                    )
+                )
+            {
+                attempt.follow()
+            } else {
+                attempt.stop()
+            }
+        });
+        Ok(self
+            .client_builder(seconds)?
+            .https_only(true)
+            .redirect(redirects)
+            .build()?)
+    }
     pub fn client_builder(&self, seconds: u64) -> Result<reqwest::blocking::ClientBuilder> {
         let mut builder = Client::builder()
             .no_proxy()

@@ -8,7 +8,7 @@
   "scripts": {
     "start": "node build/tauri-web.cjs && tauri dev",
     "art": "node build/launcher-art.cjs",
-    "dist": "node build/tauri-web.cjs && tauri build --bundles nsis -- --locked && node build/tauri-package.cjs",
+    "dist": "node build/tauri-web.cjs && node build/tauri-dist.cjs && node build/tauri-package.cjs",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "format": "oxlint -c .oxlintrc.format.json --fix --quiet || oxlint -c .oxlintrc.format.json --fix",

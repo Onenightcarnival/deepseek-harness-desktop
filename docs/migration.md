@@ -8,26 +8,31 @@
 
 ### 备份
 
-保存工作，从托盘退出旧桌面壳。复制以下目录和源文件，保留原路径供扫描。
+保存工作，退出旧桌面壳。复制以下目录和源文件，保留原路径供扫描。
 
-| 来源 | 数据 |
-|---|---|
-| [DSH_HOME](../README.md#数据目录)，默认 `%USERPROFILE%\.dsh` | 工作区索引、会话、`profiles/web` 配置、离线包缓存 |
-| `%APPDATA%\DeepSeek Harness` | 旧壳代理、启动偏好、停用技能 |
-| 本地插件源文件 | 原始 `.tgz` 包和链接目录 |
+| 来源 | Windows | macOS | 数据 |
+|---|---|---|---|
+| [DSH_HOME](../README.md#数据目录) | `%USERPROFILE%\.dsh` | `~/.dsh` | 工作区索引、会话、`profiles/web` 配置、离线包缓存 |
+| 旧壳数据 | `%APPDATA%\DeepSeek Harness` | `~/Library/Application Support/DeepSeek Harness` | 旧壳代理、启动偏好、停用技能 |
+| 本地插件源文件 | 原位置 | 原位置 | 原始 `.tgz` 包和链接目录 |
 
 ### 安装
 
-**旧桌面壳与官方客户端都叫 DeepSeek Harness。** 启动器不会自动卸载旧壳。在 Windows「已安装的应用」中核对版本和安装位置，保留官方客户端。
+**旧桌面壳与官方客户端都叫 DeepSeek Harness。**
 
-1. 手动卸载旧桌面壳 `0.3.2`，保留用户数据。已卸载时跳过。
+| 平台 | 旧桌面壳的处理 |
+|---|---|
+| Windows | 启动器不会自动卸载旧壳。在「已安装的应用」中核对版本和安装位置，手动卸载旧桌面壳 `0.3.2`，保留官方客户端和用户数据 |
+| macOS | 两者都安装为「应用程序」中的 `DeepSeek Harness.app`。启动器安装官方客户端时替换旧壳，替换前需确认，用户数据保留在原位置 |
+
+1. 按上表处理旧桌面壳。已卸载时跳过。
 2. [安装 DSH Launcher](../README.md#安装启动器)，在「启动」页下载或选择官方客户端。
 3. 核对 `DSH_HOME`，通过启动器[启动官方客户端](../README.md#启动官方客户端)，完成初始化。
 4. 核对工作区和会话列表。出现「会话不可用」时，[检查会话状态](#会话不可用)。
 
 ## 导入旧版配置
 
-**操作前**　从托盘退出官方客户端，保持启动器运行。
+**操作前**　退出官方客户端，保持启动器运行。
 
 检测到旧数据时，侧栏默认显示「旧版迁移」。入口隐藏时，开启「设置 → 外观 → 显示旧版迁移」。首次迁移完成后，提示点消失。
 
@@ -75,7 +80,7 @@
 
 - 扫描时仅读取包清单、核对包名与版本，不执行脚本。
 - 原件放回原路径后可重新扫描。网络共享、设备路径和无法验证的来源不参与自动导入。
-- 离线包复制到 `%APPDATA%\DSH Launcher\packages\<SHA-256>\`。安装依赖仍可能需要联网。
+- 离线包复制到[启动器数据目录](../README.md#数据目录)的 `packages/<SHA-256>/`。安装依赖仍可能需要联网。
 
 ## 恢复备份
 
@@ -85,12 +90,12 @@
 | 工作区配置和依赖 | [插件环境 → 恢复备份](../README.md#插件环境) | 选定的工作区备份。完整恢复会替换依赖目录 |
 | 原始会话文件 | [升级前自行保存的备份](#备份与安装) | 备份时的会话文件 |
 
-**恢复条件**　使用创建备份的 Windows 账户，从托盘退出官方客户端，核对备份时间。
+**恢复条件**　使用创建备份的系统账户，退出官方客户端，核对备份时间。macOS 还需保留创建备份时的 `secret.key`。
 
 - 迁移失败时自动尝试回退。操作中断或回退未完成时，先恢复迁移备份。
 - 检测到迁移后的修改时停止恢复。保留当前文件，核对差异。
 - 恢复后锁文件和包管理器缓存可能保留变化。旧桌面壳程序不在恢复范围内。
-- 迁移备份按 `DSH_HOME` 分区，保存在 `%APPDATA%\DSH Launcher\migrations`。
+- 迁移备份按 `DSH_HOME` 分区，保存在[启动器数据目录](../README.md#数据目录)的 `migrations`。
 
 ## 会话不可用
 
@@ -102,9 +107,9 @@
 | 文件缺失或无法读取 | `sessions` 目录和升级前的原始备份 |
 | Auto Review 未启用 | 会话最后使用的权限模式是否为 `auto` |
 
-**[Auto Review](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.2/packages/experimental/auto-review/README.md#headless-supervision) 具有完整主机访问权限。** 缺少该插件时，`auto` 会话可能只显示历史消息，无法继续输入。
+**[Auto Review](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.3/packages/experimental/auto-review/README.md#headless-supervision) 具有完整主机访问权限。** 缺少该插件时，`auto` 会话可能只显示历史消息，无法继续输入。
 
-1. 确认需要 `auto` 模式后，在迁移预览中单独授权，或退出客户端后在「插件管理」安装匹配版本。客户端 `0.3.0-rc.2` 对应 `@deepseek-ai/dsh-experimental-auto-review@0.3.0-rc.2`。
+1. 确认需要 `auto` 模式后，在迁移预览中单独授权，或退出客户端后在「插件管理」安装匹配版本。客户端 `0.3.0-rc.3` 对应 `@deepseek-ai/dsh-experimental-auto-review@0.3.0-rc.3`。
 2. 重启客户端，打开原会话。
 3. 移除插件前，将相关会话切换到其他权限模式。
 

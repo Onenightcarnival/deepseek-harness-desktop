@@ -1,6 +1,6 @@
 # 协作规范
 
-**DSH Launcher** · Windows x64 · Tauri 2 · WebView2
+**DSH Launcher** · Windows x64、macOS Apple 芯片 · Tauri 2 · WebView2、WebKit
 
 启动器管理安装、启动、代理、插件和迁移。官方客户端提供工作区、会话、浏览器和内核运行时。
 
@@ -34,29 +34,31 @@
 
 ## 文件地图
 
-### Windows 主程序 · [src-tauri/src](src-tauri/src)
+### 主程序 · [src-tauri/src](src-tauri/src)
 
 | 模块 | 职责 |
 |---|---|
 | `main.rs` | Tauri 入口、命令分发、来源校验、应用状态、写操作互斥、profile 事务回调 |
-| `shell.rs` | 无边框窗口、任务栏图标、托盘、主题、关闭行为和权限确认 |
-| `platform.rs` | Windows 安装位置、进程、登录项、系统唤醒、DPAPI、签名验证和系统代理解析 |
+| `shell.rs` | 托盘、主题、关闭行为和权限确认 |
+| `platform/mod.rs` | 平台接口清单。两个实现提供相同的常量和函数，其余模块不含平台分支 |
+| `platform/windows.rs` | 安装位置、任务栏图标、进程、登录项、系统唤醒、DPAPI、Authenticode 验证、NSIS 原地更新和系统代理解析 |
+| `platform/macos.rs` | 应用包结构、程序坞与退出事件、进程、登录项、系统唤醒、密钥文件加密、磁盘映像挂载与 Developer ID 验证、应用包安装和系统代理解析 |
 | `desktop.rs` | 官方安装结构与 ASAR 校验、客户端启动、运行时调用、匿名管道 |
-| `installer.rs` | 官方稳定版清单、断点续传、安装包校验、进度和安装状态 |
+| `installer.rs` | 安装源选择、GitHub 镜像与官方稳定版清单、断点续传、安装包校验、进度和安装状态 |
 | `catalog.rs` | 精选目录、版本匹配、缓存、摘要校验和插件互斥 |
-| `updater.rs` | 启动器发布筛选、下载与校验、退出时安装和 NSIS 原地更新 |
+| `updater.rs` | 启动器发布筛选、下载与校验、退出时安装和平台更新入口 |
 | `config.rs` | 数据目录、设置归一化、原子写入、旧版加密记录兼容 |
-| `proxy.rs` | HTTP 与 CONNECT 回环转发、直连规则、请求客户端 |
-| `smoke.rs` | 隔离测试目录、窗口状态检查和 WebView2 测试入口 |
+| `proxy.rs` | HTTP 与 CONNECT 回环转发、直连规则、请求客户端、GitHub 附件下载的重定向范围 |
+| `smoke.rs` | 隔离测试目录、窗口状态检查和 WebView 测试入口 |
 
 ### 界面与配置事务 · [launcher](launcher)
 
 | 文件 | 职责 |
 |---|---|
-| `index.html`、`style.css`、`ui.js` | 页面布局、窗口按钮、导航、状态和中英文文案 |
+| `index.html`、`style.css`、`ui.js` | 页面布局、窗口按钮、导航、状态和中英文文案。`macCopy` 覆盖 macOS 的系统用语 |
 | `tauri.js` | 前端命令白名单、官方客户端安装与启动器更新进度订阅 |
-| `installer-ui.js`、`catalog-icons.js` | 客户端安装交互、精选插件图标 |
-| `mark.svg`、`launcher.ico` | 侧栏鲸鱼标志与同源 Windows 多尺寸图标 |
+| `installer-ui.js`、`catalog-icons.js` | 客户端安装交互、安装源选择、精选插件图标 |
+| `mark.svg`、`launcher.ico`、`launcher.icns`、`launcher.png` | 侧栏鲸鱼标志与同源的 Windows、macOS 多尺寸图标 |
 | `whalesong.js`、`currents.js` | 鲸歌近景剪影与粒子渲染、侧栏波纹、明暗转场和动画调度 |
 | `profile-worker.js`、`desktop.js` | profile 事务、CLI 参数校验、代理环境和插件操作 |
 | `desktop-settings.js`、`update-policy.js` | 账号与日志设置、共享覆盖检测、常规更新源和设置页扩展 |
@@ -72,39 +74,47 @@
 |---|---|
 | [package.json](package.json)、[Cargo.toml](src-tauri/Cargo.toml) | npm 命令、应用版本、依赖和 Rust 构建特性 |
 | [tauri.conf.json](src-tauri/tauri.conf.json)、[hooks.nsh](src-tauri/hooks.nsh) | 窗口能力、NSIS、旧启动器识别、快捷方式和自启项归属检查 |
+| [tauri.macos.conf.json](src-tauri/tauri.macos.conf.json) | macOS 的系统标题栏、应用包图标、最低系统版本和临时签名 |
 | [tauri-web.cjs](build/tauri-web.cjs) | 复制前端白名单至 `staging/tauri-web`，将 profile 事务打包为 `staging/profile-worker.cjs` |
-| [launcher-art.cjs](build/launcher-art.cjs) | 从侧栏标志生成 ICO，24 px 及以下减少留白 |
-| [tauri-package.cjs](build/tauri-package.cjs) | 核验主程序和安装器的多尺寸图标，命名本地产物并计算 SHA-256 |
-| [release.yml](.github/workflows/release.yml)、[release-version.cjs](build/release-version.cjs) | 标签构建在 CI 工作目录内同步 npm、Cargo 及锁文件中的应用版本，手动构建沿用源码版本。发布单个安装包 |
+| [launcher-art.cjs](build/launcher-art.cjs) | 从侧栏标志生成 ICO、ICNS 和 PNG。ICO 在 24 px 及以下减少留白，macOS 图标按系统规格留边 |
+| [tauri-dist.cjs](build/tauri-dist.cjs) | 按平台选择 NSIS 或应用包，启用 `custom-protocol` 特性 |
+| [tauri-package.cjs](build/tauri-package.cjs) | 核验图标，Windows 命名安装器和免安装版，macOS 用 `hdiutil` 生成磁盘映像，计算 SHA-256 |
+| [desktop-mirror.cjs](build/desktop-mirror.cjs) | 下载当前平台的官方稳定版安装包，核对清单摘要、签名者和版本，原样保存到 `dist/mirror` |
+| [release.yml](.github/workflows/release.yml)、[release-version.cjs](build/release-version.cjs) | 标签构建在 CI 工作目录内同步 npm、Cargo 及锁文件中的应用版本，手动构建沿用源码版本。发布两个平台的启动器和官方安装包镜像 |
 | [build/reference](build/reference) | JavaScript 测试使用的客户端检测、下载与更新行为基准。生产入口在 Rust 模块中 |
 
 ## 运行约束
 
 ### 窗口与进程
 
-- **窗口**　生产版单实例，测试版隔离运行。窗口按钮独立于内容滚动和业务操作锁。关闭事件统一经 `CloseRequested` 处理托盘行为。
-- **命令**　仅接受本地 `main` 窗口请求。前端无文件系统、Shell 或任意命令执行权限。新增动作同步检查前端白名单、Rust 分发和参数校验。
+- **平台**　平台差异集中在 `platform` 模块。新增平台行为时两个实现同步提供同名接口，并更新 `platform/mod.rs` 的接口清单。
+- **窗口**　生产版单实例，测试版隔离运行。窗口按钮独立于内容滚动和业务操作锁。关闭事件统一经 `CloseRequested` 处理托盘行为。macOS 使用系统窗口按钮，应用菜单的退出与托盘退出走同一检查。
+- **命令**　仅接受本地 `main` 窗口请求，发布构建校验页面来源。前端无文件系统、Shell 或任意命令执行权限。新增动作同步检查前端白名单、Rust 分发和参数校验。
 - **运行时**　主程序内嵌 profile 模块，按操作调用官方运行时。参数、备份和凭据通过匿名管道传递。插件来源作为独立 CLI 参数传入。
 - **代理**　Rust 主进程加密保存代理密码，按目标选择直连、系统或手动代理。子进程只接收回环代理地址。
 
-官方客户端检测要求以下文件齐全。读取 ASAR 后释放文件句柄。
+官方客户端检测要求以下文件齐全。读取 ASAR 后释放文件句柄。资源目录在 Windows 为主程序同级的 `resources`，在 macOS 为应用包的 `Contents/Resources`。
 
-```text
-resources/app.asar
-resources/runtime/cli/bin/dsh.cmd
-resources/runtime/primary-runtime/dependencies/node/bin/node.exe
-```
+| 文件 | Windows | macOS |
+|---|---|---|
+| 主程序 | `DeepSeek Harness.exe` | `Contents/MacOS/DeepSeek Harness` |
+| 应用归档 | `app.asar` | `app.asar` |
+| CLI 入口 | `runtime/cli/bin/dsh.cmd` | `runtime/cli/bin/dsh` |
+| Node.js 运行时 | `runtime/primary-runtime/dependencies/node/bin/node.exe` | `runtime/primary-runtime/dependencies/node/bin/node` |
 
 ### 安装与更新
 
 | 对象 | 约束 |
 |---|---|
-| 官方客户端 | 仅接受固定 Windows x64 清单或本地对话框选定的安装包。主进程下载、缓存、验签、安装，运行前复核签名和版本，结束后重新检测 |
+| 官方客户端 | 仅接受本仓库 Release 的同名镜像附件、固定的官方清单或本地对话框选定的安装包。主进程下载、缓存、验签、安装，安装前复核签名和版本，结束后重新检测 |
+| 安装源 | 默认优先 GitHub 镜像。GitHub 无法访问、没有当前平台的镜像或镜像低于已安装版本时使用官方清单。镜像地址限定为 `v<版本>` 标签下的官方文件名，摘要取 GitHub 为附件计算的 SHA-256 |
+| macOS 安装 | 只读挂载磁盘映像，校验 Developer ID 团队标识和公证后，将应用包复制到应用程序目录并换名替换。同名应用包不是官方客户端时须经主进程确认 |
 | 公开版桌面壳 | [v0.3.2 直接迁移到首个 Tauri 启动器](docs/migration.md)。安装器不卸载旧桌面壳 |
 | 内部测试版启动器 | Electron 兼容钩子核对 GUID、默认路径、版本、文件和卸载命令。用户确认后调用固定卸载文件。静默安装保留测试版 |
-| 官方内置更新 | 仅对识别出的官方更新源做同目录改名，按版本保留备份。设置页扩展通过独立文件 URL 挂载。保留强制更新策略 |
+| 官方内置更新 | Windows 仅对识别出的官方更新源做同目录改名，按版本保留备份。设置页扩展通过独立文件 URL 挂载。保留强制更新策略。macOS 的更新源位于受签名保护的应用包内，内置更新保持开启，启动器不修改应用包 |
 | 启动器更新 | 遵循[发布约定](README.md#发布)。主进程限定仓库、资产地址、版本、大小和 SHA-256。执行前复核文件，前端仅提交动作 |
-| 原地安装 | 当前程序与 NSIS 卸载记录匹配时使用 `/UPDATE /P`，立即重启附加 `/R`。退出时安装须明确选择，隐藏到托盘不触发安装 |
+| 原地安装 | Windows 当前程序与 NSIS 卸载记录匹配时使用 `/UPDATE /P`，立即重启附加 `/R`。退出时安装须明确选择，隐藏到托盘不触发安装 |
+| macOS 启动器更新 | 校验后退出并打开磁盘映像，由用户替换应用包 |
 
 ### 账号与日志
 
@@ -126,28 +136,28 @@ resources/runtime/primary-runtime/dependencies/node/bin/node.exe
 
 ## 验证
 
-[构建环境](README.md#构建与发布) · Windows x64 · 仓库根目录 · [发布检查顺序](.github/workflows/release.yml)
+[构建环境](README.md#构建与发布) · Windows x64 或 macOS Apple 芯片 · 仓库根目录 · [发布检查顺序](.github/workflows/release.yml)
 
-按变更范围执行对应检查。
+按变更范围执行对应检查。平台专属代码在对应平台上验证。
 
 | 命令 | 覆盖范围与输入 |
 |---|---|
 | `npm run lint` | JavaScript 语法、格式与重复检查。规则见 `.oxlintrc.json` 和 `.oxlintrc.format.json` |
 | `npm run format:check` | 只检查格式。`npm run format` 写回两空格缩进、单引号、无分号和多行尾逗号等格式 |
 | `cargo fmt --manifest-path src-tauri/Cargo.toml --check` | Rust 格式，依赖 rustfmt |
-| `npm test` | 前端打包边界、版本一致性、发布契约、配置、插件环境、迁移与回退 |
-| `npm run test:native` | Rust 安装器、更新筛选、精选目录、代理、加密与托盘约束 |
-| `npm run test:ui` | 隔离 WebView2 窗口，验证首次显示与托盘恢复后的任务栏图标、无边框控件、主题、语言、代理、精选页面和模拟更新。测试版禁止执行更新安装器 |
-| `npm run dist` | 重新构建生产程序和 NSIS 安装包。`smoke` 特性仅供测试 |
-| `npm run test:upgrade` | 在打包后运行，使用 Tauri 缓存中的 NSIS 编译模拟输入，验证升级与自启路径判断。测试不改写真实注册表 |
+| `npm test` | 前端打包边界、版本一致性、发布契约、官方清单解析、配置、插件环境、迁移与回退 |
+| `npm run test:native` | Rust 安装器、安装源与镜像筛选、更新筛选、精选目录、代理、加密、托盘约束和当前平台的平台层 |
+| `npm run test:ui` | 隔离 WebView 窗口，验证窗口边框与控件、主题、语言、代理、精选页面和模拟更新。Windows 另验证首次显示与托盘恢复后的任务栏图标、原地更新流程。测试版禁止执行更新安装器 |
+| `npm run dist` | 重新构建生产程序。Windows 生成 NSIS 安装包和免安装版，macOS 生成磁盘映像。`smoke` 特性仅供测试 |
+| `npm run test:upgrade` | Windows。在打包后运行，使用 Tauri 缓存中的 NSIS 编译模拟输入，验证升级与自启路径判断。测试不改写真实注册表 |
 
 ### 可选测试输入
 
 | 环境变量 | 输入 | 对应检查 |
 |---|---|---|
 | `DSH_TEST_PNPM` | `pnpm.cjs` 入口的完整路径，另需 `tar` | `npm test` 增加本地 tgz 离线重装和锁文件校验 |
-| `LAUNCHER_TEST_EXE` | 保留完整资源目录的官方 `DeepSeek Harness.exe` 副本 | `npm run test:ui` 增加已安装场景、工作区修改及迁移恢复 |
-| `DSH_INSTALLER_FIXTURE` | 与官方稳定版清单一致的签名 EXE，需联网 | `signed_resume` 续传最后 256 KiB 并验证签名，不运行安装器 |
+| `LAUNCHER_TEST_EXE` | 保留完整资源目录的官方主程序副本。Windows 为 `DeepSeek Harness.exe`，macOS 为应用包内的 `Contents/MacOS/DeepSeek Harness` | `npm run test:ui` 增加已安装场景、工作区修改及迁移恢复 |
+| `DSH_INSTALLER_FIXTURE` | 与官方稳定版一致的安装包，需联网。Windows 为签名 EXE，macOS 为磁盘映像 | `signed_resume` 续传最后 256 KiB 并验证签名，不运行安装器。macOS 的 `disk_image_install` 另将应用包安装到临时目录 |
 | `DSH_ELECTRON_FIXTURE` | 同一 Windows 账户创建的内部测试版 beta.11 隔离目录 `launcher-test-*`，含测试代理凭据和备份 | `electron_fixture` 验证测试版加密记录 |
 
 ### 原生集成测试

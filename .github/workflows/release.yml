@@ -1,4 +1,4 @@
-name: Windows Launcher
+name: Launcher
 
 on:
   workflow_dispatch:
@@ -15,6 +15,8 @@ jobs:
       installer: ${{ steps.version.outputs.installer }}
       sha256: ${{ steps.digest.outputs.sha256 }}
       prerelease: ${{ steps.version.outputs.prerelease }}
+      client: ${{ steps.mirror.outputs.client }}
+      client_sha256: ${{ steps.mirror.outputs.client_sha256 }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -47,14 +49,63 @@ jobs:
             throw 'Installer checksum mismatch'
           }
           "sha256=$hash" >> $env:GITHUB_OUTPUT
+      - name: Mirror the official Windows installer
+        id: mirror
+        run: node build/desktop-mirror.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: dsh-launcher-win-x64
           if-no-files-found: error
-          path: dist/launcher/${{ steps.version.outputs.installer }}
+          path: |
+            dist/launcher/${{ steps.version.outputs.installer }}
+            dist/mirror/${{ steps.mirror.outputs.client }}
+
+  macos:
+    runs-on: macos-latest
+    outputs:
+      image: ${{ steps.version.outputs.image }}
+      sha256: ${{ steps.digest.outputs.sha256 }}
+      client: ${{ steps.mirror.outputs.client }}
+      client_sha256: ${{ steps.mirror.outputs.client_sha256 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - run: npm ci --no-audit --no-fund
+      - name: Set build version and select macOS disk image
+        id: version
+        run: node build/release-version.cjs
+      - run: npm test
+      - run: npm run test:native
+      - run: npm run test:ui
+      - run: npm run dist
+      - name: Verify disk image checksum
+        id: digest
+        env:
+          IMAGE: ${{ steps.version.outputs.image }}
+        working-directory: dist/launcher
+        run: |
+          hash=$(shasum -a 256 "$IMAGE" | cut -d ' ' -f 1)
+          test "$(cat SHA256SUMS.txt)" = "$hash  $IMAGE"
+          echo "sha256=$hash" >> "$GITHUB_OUTPUT"
+      - name: Mirror the official macOS disk image
+        id: mirror
+        run: node build/desktop-mirror.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dsh-launcher-mac-arm64
+          if-no-files-found: error
+          path: |
+            dist/launcher/${{ steps.version.outputs.image }}
+            dist/mirror/${{ steps.mirror.outputs.client }}
 
   release:
-    needs: windows
+    needs: [windows, macos]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
@@ -62,25 +113,41 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: dsh-launcher-win-x64
           path: dist
+          merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:
           name: DSH Launcher ${{ github.ref_name }}
-          files: dist/${{ needs.windows.outputs.installer }}
+          files: |
+            dist/launcher/${{ needs.windows.outputs.installer }}
+            dist/launcher/${{ needs.macos.outputs.image }}
+            dist/mirror/${{ needs.windows.outputs.client }}
+            dist/mirror/${{ needs.macos.outputs.client }}
           fail_on_unmatched_files: true
           prerelease: ${{ needs.windows.outputs.prerelease == 'true' }}
           body: |
-            DSH Launcher 是基于 Tauri 的 Windows x64 启动器，可下载和启动 [DeepSeek Harness 官方客户端](https://www.deepseek.com/harness/)。
+            DSH Launcher 是基于 Tauri 的启动器，支持 Windows x64 和 macOS Apple 芯片，可下载和启动 [DeepSeek Harness 官方客户端](https://www.deepseek.com/harness/)。
+
+            | 文件 | 内容 |
+            |---|---|
+            | `${{ needs.windows.outputs.installer }}` | 启动器 · Windows x64 |
+            | `${{ needs.macos.outputs.image }}` | 启动器 · macOS Apple 芯片 |
+            | `${{ needs.windows.outputs.client }}` | 官方客户端安装包镜像 · Windows x64 |
+            | `${{ needs.macos.outputs.client }}` | 官方客户端安装包镜像 · macOS Apple 芯片 |
+
+            **启动器安装包未签名。** 安装前请核对 SHA-256。macOS 首次打开前执行 `xattr -cr "/Applications/DSH Launcher.app"`。
+
+            官方客户端安装包为发布时的官方稳定版，内容与官方下载地址一致，保留 DeepSeek 的签名。启动器的安装源默认使用这两份镜像。
 
             **[从 v0.3.2 桌面壳直接迁移](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/docs/migration.md)**
 
             1. 备份用户数据，仅卸载旧桌面壳，保留已安装的官方客户端。
             2. 安装 DSH Launcher，通过启动器下载或选择官方客户端，启动一次完成初始化。
-            3. 从托盘退出官方客户端，在启动器中打开「旧版迁移」。
-
-            安装包未签名。安装前请核对 SHA-256。
+            3. 退出官方客户端，在启动器中打开「旧版迁移」。
 
             ```text
             ${{ needs.windows.outputs.sha256 }}  ${{ needs.windows.outputs.installer }}
+            ${{ needs.macos.outputs.sha256 }}  ${{ needs.macos.outputs.image }}
+            ${{ needs.windows.outputs.client_sha256 }}  ${{ needs.windows.outputs.client }}
+            ${{ needs.macos.outputs.client_sha256 }}  ${{ needs.macos.outputs.client }}
             ```

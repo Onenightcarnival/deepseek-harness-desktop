@@ -40,7 +40,10 @@ function prepare(root, tag) {
     write('src-tauri/Cargo.toml', manifest)
     write('src-tauri/Cargo.lock', cargoLock)
   }
-  return { installer: 'DSH-Launcher-Setup-' + version + '-win-x64.exe', prerelease: !!semver.prerelease(version) }
+  return {
+    installer: 'DSH-Launcher-Setup-' + version + '-win-x64.exe', image: 'DSH-Launcher-' + version + '-mac-arm64.dmg',
+    prerelease: !!semver.prerelease(version),
+  }
 }
 
 if (require.main === module) {
@@ -48,9 +51,10 @@ if (require.main === module) {
   if (GITHUB_ACTIONS !== 'true' || !GITHUB_OUTPUT) throw new Error('Expected a GitHub Actions workspace')
   const push = GITHUB_EVENT_NAME === 'push'
   if (push && (GITHUB_REF_TYPE !== 'tag' || !GITHUB_REF_NAME)) throw new Error('Expected a version tag')
-  const { installer, prerelease } = prepare(path.resolve(__dirname, '..'), push ? GITHUB_REF_NAME : undefined)
-  fs.appendFileSync(GITHUB_OUTPUT, 'installer=' + installer + '\nprerelease=' + prerelease + '\n')
+  const { installer, image, prerelease } = prepare(path.resolve(__dirname, '..'), push ? GITHUB_REF_NAME : undefined)
+  fs.appendFileSync(GITHUB_OUTPUT, 'installer=' + installer + '\nimage=' + image + '\nprerelease=' + prerelease + '\n')
   console.log('Windows x64:', installer)
+  console.log('macOS arm64:', image)
 }
 
 module.exports = { prepare, releaseVersion }

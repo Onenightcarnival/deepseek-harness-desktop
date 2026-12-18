@@ -16,7 +16,7 @@ const { configureUpdates } = require('../launcher/update-policy.js')
 test('内置更新默认停用，版本源与界面恢复不影响其他配置', (t) => {
   const write = fixture(t)
   const home = path.dirname(write('anchor'))
-  const client = { exe: write('client/DeepSeek Harness.exe'), version: '0.3.0-rc.2' }
+  const client = { exe: write('client/DeepSeek Harness.exe'), resources: path.join(home, 'client/resources'), version: '0.3.0-rc.2' }
   const text = 'provider: generic\nurl: https://download.deepseek.com/dsh-desk/feeds/win-x64/\nchannel: stable\n'
   const source = write('client/resources/app-update.yml', text)
   const patch = write('profiles/desktop/cordis.patch.yml', '# keep\n- insert:\n    - id: original\n      name: example\n')
@@ -39,10 +39,23 @@ test('内置更新默认停用，版本源与界面恢复不影响其他配置',
   assert.ok(!fs.existsSync(saved))
 })
 
+test('macOS 的内置更新保持开启，应用包和 desktop 配置保持原样', (t) => {
+  const write = fixture(t)
+  const home = path.dirname(write('anchor'))
+  const resources = path.join(home, 'DeepSeek Harness.app/Contents/Resources')
+  const client = { exe: write('DeepSeek Harness.app/Contents/MacOS/DeepSeek Harness'), resources, version: '0.3.0-rc.4' }
+  const text = 'provider: generic\nurl: https://download.deepseek.com/dsh-desk/feeds/mac-arm64/\nchannel: stable\n'
+  const source = write('DeepSeek Harness.app/Contents/Resources/app-update.yml', text)
+  configureUpdates(home, client, true)
+  assert.deepEqual(fs.readdirSync(resources), ['app-update.yml'])
+  assert.equal(fs.readFileSync(source, 'utf8'), text)
+  assert.ok(!fs.existsSync(path.join(home, 'profiles')))
+})
+
 test('更新策略不替换未知来源、冲突备份或用户同名配置', (t) => {
   const write = fixture(t)
   const home = path.dirname(write('anchor'))
-  const client = { exe: write('client/DeepSeek Harness.exe'), version: '0.3.0-rc.2' }
+  const client = { exe: write('client/DeepSeek Harness.exe'), resources: path.join(home, 'client/resources'), version: '0.3.0-rc.2' }
   const source = write('client/resources/app-update.yml', 'url: https://example.org/')
   const patch = write('profiles/desktop/cordis.patch.yml', '[]')
   const change = () => configureUpdates(home, client, false)
@@ -263,6 +276,7 @@ test('标签版本同步到 npm、Rust 和安装包，手动构建使用源码�
   write('src-tauri/Cargo.lock', '[[package]]\r\n' + entry + '[[package]]\r\nname = "dep"\r\nversion = "0.5.0"\r\n')
   const read = file => fs.readFileSync(path.join(root, file), 'utf8')
   assert.equal(prepare(root).installer, 'DSH-Launcher-Setup-0.5.0-win-x64.exe')
+  assert.equal(prepare(root).image, 'DSH-Launcher-0.5.0-mac-arm64.dmg')
   for (const tag of ['0.5.1', 'v0.5', 'vv0.5.1', 'v0.5.01', 'v0.5.1\nextra=1']) {
     assert.throws(() => releaseVersion(tag, '0.5.0'))
   }
@@ -284,18 +298,48 @@ test('标签版本同步到 npm、Rust 和安装包，手动构建使用源码�
   assert.equal(prepare(root, 'v0.6.0-rc.1').prerelease, true)
 })
 
-test('v 标签只发布当前 Windows 启动器安装包，摘要写入正文', () => {
+test('v 标签发布两个平台的启动器和官方安装包镜像，摘要写入正文', () => {
   const workflow = yaml.parse(fs.readFileSync(path.join(__dirname, '../.github/workflows/release.yml'), 'utf8'))
-  const { windows, release } = workflow.jobs
+  const { windows, macos, release } = workflow.jobs
   assert.deepEqual(workflow.on.push.tags, ['v*'])
-  assert.equal(windows.steps.find(step => step.id === 'version').run, 'node build/release-version.cjs')
   assert.match(release.if, /github.event_name == 'push'/)
-  const artifact = windows.steps.find(s => s.uses?.startsWith('actions/upload-artifact@')).with
+  assert.deepEqual(release.needs, ['windows', 'macos'])
   const publish = release.steps.find(s => s.uses?.startsWith('softprops/action-gh-release@')).with
-  assert.equal(artifact.path, 'dist/launcher/${{ steps.version.outputs.installer }}')
-  assert.equal(publish.files, 'dist/${{ needs.windows.outputs.installer }}')
+  const files = publish.files.trim().split('\n')
+  for (const [job, name, output] of [[windows, 'windows', 'installer'], [macos, 'macos', 'image']]) {
+    assert.equal(job.steps.find(step => step.id === 'version').run, 'node build/release-version.cjs')
+    assert.equal(job.steps.find(step => step.id === 'mirror').run, 'node build/desktop-mirror.cjs')
+    const artifact = job.steps.find(s => s.uses?.startsWith('actions/upload-artifact@')).with
+    assert.deepEqual(artifact.path.trim().split('\n'), [
+      'dist/launcher/${{ steps.version.outputs.' + output + ' }}', 'dist/mirror/${{ steps.mirror.outputs.client }}',
+    ])
+    assert.ok(files.includes('dist/launcher/${{ needs.' + name + '.outputs.' + output + ' }}'))
+    assert.ok(files.includes('dist/mirror/${{ needs.' + name + '.outputs.client }}'))
+    for (const digest of ['sha256', 'client_sha256']) assert.ok(publish.body.includes('needs.' + name + '.outputs.' + digest))
+  }
+  assert.equal(files.length, 4)
   assert.equal(publish.fail_on_unmatched_files, true)
-  assert.match(publish.body, /needs\.windows\.outputs\.sha256/)
+})
+
+test('官方清单只接受固定地址的稳定版安装包', () => {
+  const { release } = require('./desktop-mirror.cjs')
+  const sha512 = Buffer.alloc(64, 7).toString('base64')
+  const bin = 'https://download.deepseek.com/dsh-desk/bin/'
+  const win = bin + 'win-x64/stable/deepseek-harness-0.3.0-rc.4-win-x64.exe'
+  const feed = files => yaml.stringify({ version: '0.3.0-rc.4', files })
+  assert.deepEqual(release(feed([{ url: win, size: 9, sha512 }]), 'win32'), {
+    version: '0.3.0-rc.4', url: win, name: 'deepseek-harness-0.3.0-rc.4-win-x64.exe', size: 9, sha512,
+  })
+  const zip = [{ url: bin + 'mac-arm64/stable/deepseek-harness-0.3.0-rc.4-mac-arm64.zip', size: 9, sha512 }]
+  assert.deepEqual(release(feed(zip), 'darwin'), {
+    version: '0.3.0-rc.4', url: bin + 'mac-arm64/stable/deepseek-harness-0.3.0-rc.4-mac-arm64.dmg',
+    name: 'deepseek-harness-0.3.0-rc.4-mac-arm64.dmg',
+  })
+  assert.throws(() => release(feed(zip), 'win32'))
+  assert.throws(() => release(feed([{ url: win, size: 0, sha512 }]), 'win32'))
+  assert.throws(() => release(feed([{ url: win, size: 9, sha512: 'AAAA' }]), 'win32'))
+  assert.throws(() => release(yaml.stringify({ version: '../0.3.0', files: [] }), 'darwin'))
+  assert.throws(() => release(feed([]), 'linux'))
 })
 
 test('Windows Launcher 应用标识与打包入口', () => {
@@ -306,6 +350,25 @@ test('Windows Launcher 应用标识与打包入口', () => {
   assert.deepEqual(tauri.bundle.targets, ['nsis'])
   assert.ok(!pkg.devDependencies.electron && !pkg.dependencies.electron)
   assert.ok(!pkg.scripts.dist.includes('smoke'))
+})
+
+test('macOS 应用包使用同源图标、系统标题栏和临时签名', () => {
+  const mac = require('../src-tauri/tauri.macos.conf.json')
+  const { macIcon, macImage } = require('./launcher-art.cjs')
+  assert.deepEqual(mac.bundle.targets, ['app'])
+  assert.deepEqual(mac.bundle.icon, ['../launcher/launcher.icns', '../launcher/launcher.png'])
+  assert.equal(mac.bundle.macOS.signingIdentity, '-')
+  const [base] = tauri.app.windows
+  const [window] = mac.app.windows
+  assert.equal(mac.app.windows.length, 1)
+  assert.ok(window.decorations && window.hiddenTitle && window.titleBarStyle === 'Overlay')
+  for (const key of ['title', 'width', 'height', 'minWidth', 'minHeight', 'visible', 'resizable', 'dragDropEnabled']) {
+    assert.equal(window[key], base[key], key)
+  }
+  const read = name => fs.readFileSync(path.join(__dirname, '../launcher', name))
+  assert.ok(read('launcher.icns').equals(macIcon()), '侧栏标志与 macOS 图标不同步，请运行 npm run art')
+  assert.ok(read('launcher.png').equals(macImage(512)), '侧栏标志与 macOS 图标不同步，请运行 npm run art')
+  assert.match(pkg.scripts.dist, /tauri-dist\.cjs/)
 })
 
 test('Windows 安装器、卸载器、主窗口和托盘共用多尺寸 ICO', () => {

@@ -6,7 +6,7 @@
     'status', 'select', 'start', 'official', 'saveProxy', 'testProxy', 'plugins', 'local', 'catalog', 'install',
     'profile', 'releases', 'saveGeneral', 'saveDesktopSetting', 'updates', 'downloadUpdate', 'updateAction', 'github',
     'showMigration', 'migrationScan', 'migrationApply', 'migrationRestore', 'environmentStatus',
-    'environmentApply', 'environmentFolder', 'setupAction', 'setupCompatibility',
+    'environmentApply', 'environmentFolder', 'setupAction', 'setupCompatibility', 'installSource',
   ]
   const progress = new Set()
   const updates = new Set()

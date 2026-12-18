@@ -93,7 +93,7 @@
     await change('language', 'en')
     check(document.documentElement.lang === 'en', 'English')
     check(updateButton('restart').textContent === (mac ? 'Open disk image' : 'Restart now'), 'launcher update language')
-    check(find('#maximize').title === 'Maximize', 'window English')
+    check(find('#closeWindow').title === 'Close' && (mac || find('#maximize').title === 'Maximize'), 'window English')
     await change('theme', 'dark')
     await page('home')
     check(root.dataset.theme === 'dark' && getComputedStyle(canvas).filter === 'invert(1)', 'dark')

@@ -82,17 +82,16 @@ $info=(Get-Item -LiteralPath $env:DSH_MIRROR_FILE).VersionInfo
   }
 }
 
-/** 磁盘映像和其中的应用包均通过系统评估，团队标识和版本与官方发布一致。 */
+/** 应用包的签名满足 DeepSeek 的 Developer ID 要求并已公证，版本与官方发布一致。 */
 function verifyMac(file, version) {
   const run = (program, args) => execFileSync(program, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
   const mount = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-mirror-'))
   run('/usr/bin/hdiutil', ['attach', '-quiet', '-nobrowse', '-readonly', '-noautoopen', '-mountpoint', mount, file])
   try {
     const app = path.join(mount, 'DeepSeek Harness.app')
-    run('/usr/bin/codesign', ['--verify', '--deep', '--strict', app])
-    run('/usr/sbin/spctl', ['--assess', '--type', 'execute', app])
-    const requirement = 'anchor apple generic and certificate leaf[subject.OU] = "' + team + '"'
-    run('/usr/bin/codesign', ['--verify', '-R=' + requirement, app])
+    const requirement = 'anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists' +
+      ' and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = "' + team + '" and notarized'
+    run('/usr/bin/codesign', ['--verify', '--deep', '--strict', '-R=' + requirement, app])
     const found = run('/usr/bin/plutil', ['-extract', 'CFBundleShortVersionString', 'raw', path.join(app, 'Contents/Info.plist')]).trim()
     if (found !== version) throw new Error('Unexpected macOS client version: ' + found)
   } finally {

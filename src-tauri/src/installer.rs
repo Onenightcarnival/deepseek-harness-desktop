@@ -636,9 +636,14 @@ mod tests {
         let parsed = Release::parse(&serde_json::to_vec(&doc).unwrap()).unwrap();
         assert!(parsed.validate().is_ok());
         doc["files"][0]["url"] = json!("https://example.invalid/download");
-        let other = Release::parse(&serde_json::to_vec(&doc).unwrap());
-        assert_eq!(other.is_err(), platform::FEED_DIGEST);
-        assert!(other.is_ok_and(|r| r.size == 0 && r.validate().is_err()));
+        // 清单未列出安装包：有摘要的平台拒绝，其余平台只取版本号，大小待查询。
+        match Release::parse(&serde_json::to_vec(&doc).unwrap()) {
+            Ok(item) => {
+                assert!(!platform::FEED_DIGEST);
+                assert!(item.size == 0 && item.sha512.is_empty() && item.validate().is_err());
+            }
+            Err(_) => assert!(platform::FEED_DIGEST),
+        }
         assert!(allowed("0.2.0", "0.3.0-rc.2").is_err());
         assert_eq!(offset(206, "bytes 5-99/100", 5, 100).unwrap(), 5);
         assert_eq!(offset(200, "", 5, 100).unwrap(), 0);

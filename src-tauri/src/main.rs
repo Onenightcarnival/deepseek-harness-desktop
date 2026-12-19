@@ -298,8 +298,12 @@ impl Host {
             self.launched.store(true, SeqCst);
             self.managed.store(port.is_some(), SeqCst);
             self.sync_wake();
+            let skip_welcome = self.general()["skipWelcome"] == true;
             let this = self.clone();
             std::thread::spawn(move || {
+                if skip_welcome {
+                    platform::skip_welcome(&mut child);
+                }
                 let _ = child.wait();
                 this.launched.store(false, SeqCst);
                 this.managed.store(false, SeqCst);

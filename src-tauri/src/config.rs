@@ -51,6 +51,7 @@ pub fn general(raw: &Value) -> Value {
     json!({
         "language":choice("language",&["zh","en"]),
         "theme":choice("theme",&["dark","light"]),
+        "skipWelcome":raw["skipWelcome"]!=false,
         "trayIcon":tray, "openAtLogin":raw["openAtLogin"]==true,"keepAwake":raw["keepAwake"]==true,
         "startMinimized":tray && raw["startMinimized"]==true,
         "minimizeToTray":tray && raw["minimizeToTray"]==true,
@@ -175,6 +176,12 @@ pub fn encoded(value: &Value) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn welcome_preference() {
+        assert_eq!(general(&json!({}))["skipWelcome"], true);
+        assert_eq!(general(&json!({"skipWelcome":false}))["skipWelcome"], false);
+    }
+
     #[test]
     fn tray_dependencies() {
         let result = general(

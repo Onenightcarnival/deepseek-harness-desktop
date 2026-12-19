@@ -33,6 +33,8 @@ const copy = {
   minimizeToTray: ['最小化到托盘', 'Minimize to tray'], closeToTray: ['关闭时隐藏到托盘', 'Close to tray'],
   keepAwake: ['客户端运行时防止休眠', 'Keep awake while Desktop runs'],
   wakeScope: ['仅限通过启动器启动的客户端', 'Only for Desktop sessions started by Launcher'],
+  skipWelcome: ['自动跳过欢迎页', 'Skip welcome on launch'],
+  skipWelcomeScope: ['启动客户端时自动选择「稍后配置」，不保存 API Key', 'Choose “Set up later” on launch without saving an API key'],
   trayScope: ['关闭后同时停用所有托盘选项', 'Turning this off disables all tray options'],
   loginFailed: ['登录启动项设置失败，请检查 Windows 启动应用设置。', 'Unable to change sign-in startup. Check Windows Startup apps.'],
   launcherUpdates: ['启动器更新', 'Launcher updates'], check: ['检查更新', 'Check for updates'], checking: ['正在检查…', 'Checking…'],
@@ -151,6 +153,7 @@ function hint(el, key) {
 }
 
 const preferences = document.querySelectorAll('#general [name]')
+document.querySelector('[data-tip="skipWelcomeScope"]').hidden = mac
 const systemDark = matchMedia('(prefers-color-scheme: dark)')
 
 function actionLabel(id, key) {

@@ -42,6 +42,7 @@
 | `shell.rs` | 托盘、主题、关闭行为和权限确认 |
 | `platform/mod.rs` | 平台接口清单。两个实现提供相同的常量和函数，其余模块不含平台分支 |
 | `platform/windows.rs` | 安装位置、任务栏图标、进程、登录项、系统唤醒、DPAPI、Authenticode 验证、NSIS 原地更新和系统代理解析 |
+| `platform/welcome.rs` | Windows 启动阶段的欢迎页识别和「稍后配置」操作 |
 | `platform/macos.rs` | 应用包结构、程序坞与退出事件、进程、登录项、系统唤醒、密钥文件加密、磁盘映像挂载与 Developer ID 验证、应用包安装和系统代理解析 |
 | `desktop.rs` | 官方安装结构与 ASAR 校验、客户端启动、运行时调用、匿名管道 |
 | `installer.rs` | 安装源选择、GitHub 镜像与官方稳定版清单、断点续传、安装包校验、进度和安装状态 |
@@ -91,6 +92,7 @@
 - **窗口**　生产版单实例，测试版隔离运行。窗口按钮独立于内容滚动和业务操作锁。关闭事件统一经 `CloseRequested` 处理托盘行为。macOS 使用系统窗口按钮，应用菜单的退出与托盘退出走同一检查。
 - **命令**　仅接受本地 `main` 窗口请求，发布构建校验页面来源。前端无文件系统、Shell 或任意命令执行权限。新增动作同步检查前端白名单、Rust 分发和参数校验。
 - **运行时**　主程序内嵌 profile 模块，按操作调用官方运行时。参数、备份和凭据通过匿名管道传递。插件来源作为独立 CLI 参数传入。
+- **欢迎页**　Windows 仅检查本次创建的客户端进程的首个可见窗口，使用 UI Automation 按控件 ID 选择「添加 API Key → 稍后配置」。不读取输入框，不写入凭据。
 - **代理**　Rust 主进程加密保存代理密码。每次启动客户端时重新读取已保存的代理配置，按目标选择直连、系统或手动代理。子进程只接收回环代理地址。连接测试访问 npm 官方源。
 
 官方客户端检测要求以下文件齐全。读取 ASAR 后释放文件句柄。资源目录在 Windows 为主程序同级的 `resources`，在 macOS 为应用包的 `Contents/Resources`。
@@ -156,13 +158,13 @@
 | 环境变量 | 输入 | 对应检查 |
 |---|---|---|
 | `DSH_TEST_PNPM` | `pnpm.cjs` 入口的完整路径，另需 `tar` | `npm test` 增加本地 tgz 离线重装和锁文件校验 |
-| `LAUNCHER_TEST_EXE` | 保留完整资源目录的官方主程序副本。Windows 为 `DeepSeek Harness.exe`，macOS 为应用包内的 `Contents/MacOS/DeepSeek Harness` | `npm run test:ui` 增加已安装场景、工作区修改及迁移恢复 |
+| `LAUNCHER_TEST_EXE` | 保留完整资源目录的官方主程序副本。Windows 为 `DeepSeek Harness.exe`，macOS 为应用包内的 `Contents/MacOS/DeepSeek Harness` | `npm run test:ui` 增加已安装场景、工作区修改及迁移恢复。Windows 的 `welcome_to_workspace` 在交互式桌面使用临时配置验证欢迎页跳转 |
 | `DSH_INSTALLER_FIXTURE` | 与官方稳定版一致的安装包，需联网。Windows 为签名 EXE，macOS 为磁盘映像 | `signed_resume` 续传最后 256 KiB 并验证签名，不运行安装器。macOS 的 `disk_image_install` 另将应用包安装到临时目录 |
 | `DSH_ELECTRON_FIXTURE` | 同一 Windows 账户创建的内部测试版 beta.11 隔离目录 `launcher-test-*`，含测试代理凭据和备份 | `electron_fixture` 验证测试版加密记录 |
 
 ### 原生集成测试
 
-使用测试副本和临时配置。设置 `DSH_INSTALLER_FIXTURE` 和 `DSH_ELECTRON_FIXTURE` 后执行。`public_asset` 需联网获取高于 `0.5.0` 的公开启动器安装包，仅验证下载和安装前校验。
+使用测试副本和临时配置。设置 `DSH_INSTALLER_FIXTURE` 和 `DSH_ELECTRON_FIXTURE`，Windows 另设 `LAUNCHER_TEST_EXE`。`public_asset` 需联网获取高于 `0.5.0` 的公开启动器安装包，仅验证下载和安装前校验。
 
 ```powershell
 node build/tauri-web.cjs

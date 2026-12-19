@@ -97,6 +97,15 @@
       await wait(() => find('#maximize').title === '最大化', 'double click restore')
     }
     await page('settings')
+    const skipWelcome = find('#desktopControls [name=skipWelcome]')
+    check(skipWelcome && document.querySelectorAll('[name=skipWelcome]').length === 1, 'welcome in Official Desktop')
+    check(!!skipWelcome.offsetWidth === !mac, 'welcome preference platform')
+    if (!mac) {
+      check(skipWelcome.checked, 'skip welcome by default')
+      skipWelcome.click()
+      await wait(() => !find('#general').inert, 'save welcome preference')
+      check((await api('status')).general.skipWelcome === false, 'show welcome next launch')
+    }
     const updatePhase = phase => find('#updateResult').dataset.phase === phase
     const updateButton = action => find('[data-update="' + action + '"]')
     find('#check').click()

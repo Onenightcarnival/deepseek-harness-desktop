@@ -5,13 +5,20 @@
 //! | 客户端安装结构 | `EXE`、`NODE`、`CLI_BIN`、`resources`、`candidates`、`chosen`、`location`、`NATIVE_UPDATE_SWITCH` |
 //! | 客户端安装包 | `CLIENT_FEED`、`FEED_DIGEST`、`DISK_FULL`、`client_url`、`SETUP`、`SETUP_FILTER`、`client_package`、`install_conflict`、`install_client` |
 //! | 启动器更新 | `IN_PLACE_UPDATE`、`installed_launcher`、`launcher_asset`、`launcher_package`、`open_shared`、`update_launcher` |
-//! | 窗口 | `app_page`、`set_taskbar_icon`、`run_event` |
+//! | 窗口 | `app_page`、`set_taskbar_icon`、`run_event`、`skip_welcome` |
 //! | 系统 | `user_dirs`、`hidden`、`confirm`、`open`、`APPS`、`running`、`login`、`set_login`、`wake_thread`、`protect`、`system_proxy` |
 
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(windows)]
+mod welcome;
+#[cfg(windows)]
 mod windows;
+
+#[cfg(windows)]
+pub use welcome::skip_welcome;
+#[cfg(target_os = "macos")]
+pub fn skip_welcome(_: &mut std::process::Child) {}
 
 #[cfg(target_os = "macos")]
 pub use macos::*;

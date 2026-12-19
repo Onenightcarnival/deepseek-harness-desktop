@@ -28,6 +28,27 @@
     check(!find('#notice').classList.contains('error'), key + ' ' + find('#notice').innerText)
   }
   const native = action => window.__TAURI__.core.invoke('launcher', { name: 'smokeWindow', args: [action] })
+  async function checkWindowDrag() {
+    const notice = find('#notice')
+    const positions = [await native('position')]
+    notice.hidden = false
+    for (const [area, direction] of [['顶部空白区', 1], ['左上角品牌区', -1]]) {
+      const [start] = positions.at(-1)
+      notice.textContent = '拖动测试 · ' + area + (direction > 0 ? ' 向右拖动' : ' 向左拖动')
+      const end = Date.now() + 60000
+      while (Date.now() < end) {
+        await delay()
+        const [x] = await native('position')
+        if ((x - start) * direction >= 24) break
+      }
+      await new Promise(resolve => setTimeout(resolve, 350))
+      const pos = await native('position')
+      check((pos[0] - start) * direction >= 24, 'window drag ' + area)
+      positions.push(pos)
+    }
+    notice.hidden = true
+    return positions
+  }
   function checkMigrationSelection() {
     const rows = [
       { id: 0, group: 'plugins', label: 'plugin', status: 'new', risk: 'autoReview' },
@@ -86,11 +107,24 @@
     motion.click()
     const frame = await native('state')
     const mac = root.dataset.platform === 'macos'
+    const drag = !mac && frame.testDrag && first.state === 'missing' ? await checkWindowDrag() : undefined
     check(frame.framed === mac && frame.resizable, 'window frame')
     check(frame.taskbarIcon, 'taskbar icon on first show')
     check(find('#closeWindow').title === '关闭', 'window language')
     check(!!find('#windowControls').offsetWidth === !mac, 'window controls')
     if (!mac) {
+      if (CSS.supports('app-region', 'drag')) {
+        const region = selector => getComputedStyle(find(selector)).getPropertyValue('app-region')
+        for (const selector of ['header', '.brand']) check(region(selector) === 'drag', selector + ' native drag')
+        for (const selector of ['#appearanceActions', '#pageActions', '#windowControls']) {
+          check(region(selector) === 'no-drag', selector + ' interactive')
+        }
+        const dialog = find('#migrationConfirm')
+        dialog.showModal()
+        check(region('header') !== 'drag', 'modal blocks title bar drag')
+        dialog.close()
+        check(region('header') === 'drag', 'restore title bar drag')
+      }
       find('#maximize').click()
       await wait(() => find('#maximize').title === '还原', 'maximize')
       find('header').dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, detail: 2 }))
@@ -209,7 +243,7 @@
     find('#closeWindow').click()
     await wait(async () => !(await native('state')).visible, 'close to tray')
     check((await native('restore')).taskbarIcon, 'taskbar icon after tray restore')
-    await finish({ ok: true, desktop: first.state, version: first.launcher, frameless: true, webview: navigator.userAgent })
+    await finish({ ok: true, desktop: first.state, version: first.launcher, frameless: true, webview: navigator.userAgent, drag })
   } catch (error) {
     await finish({ ok: false, message: error.message, stack: error.stack, text: document.body.innerText.slice(0, 500) })
   }

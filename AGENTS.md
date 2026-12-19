@@ -90,6 +90,7 @@
 
 - **平台**　平台差异集中在 `platform` 模块。新增平台行为时两个实现同步提供同名接口，并更新 `platform/mod.rs` 的接口清单。
 - **窗口**　生产版单实例，测试版隔离运行。窗口按钮独立于内容滚动和业务操作锁。关闭事件统一经 `CloseRequested` 处理托盘行为。macOS 使用系统窗口按钮，应用菜单的退出与托盘退出走同一检查。
+- **拖动**　Windows 的标题栏和品牌区使用 WebView2 原生拖动区域，右侧按钮组和模态对话框除外。macOS 和不支持原生拖动区域的 WebView2 使用 Tauri 拖动标记。
 - **命令**　仅接受本地 `main` 窗口请求，发布构建校验页面来源。前端无文件系统、Shell 或任意命令执行权限。新增动作同步检查前端白名单、Rust 分发和参数校验。
 - **运行时**　主程序内嵌 profile 模块，按操作调用官方运行时。参数、备份和凭据通过匿名管道传递。插件来源作为独立 CLI 参数传入。
 - **欢迎页**　Windows 仅检查本次创建的客户端进程的首个可见窗口，使用 UI Automation 按控件 ID 选择「添加 API Key → 稍后配置」。不读取输入框，不写入凭据。
@@ -157,6 +158,7 @@
 
 | 环境变量 | 输入 | 对应检查 |
 |---|---|---|
+| `DSH_TEST_DRAG` | Windows 交互桌面，值为 `1` | `npm run test:ui` 按提示从顶部空白区向右、左上角品牌区向左各拖动至少 24 个物理像素，每次限时 60 秒，核对原生窗口坐标 |
 | `DSH_TEST_PNPM` | `pnpm.cjs` 入口的完整路径，另需 `tar` | `npm test` 增加本地 tgz 离线重装和锁文件校验 |
 | `LAUNCHER_TEST_EXE` | 保留完整资源目录的官方主程序副本。Windows 为 `DeepSeek Harness.exe`，macOS 为应用包内的 `Contents/MacOS/DeepSeek Harness` | `npm run test:ui` 增加已安装场景、工作区修改及迁移恢复。Windows 的 `welcome_to_workspace` 在交互式桌面使用临时配置验证欢迎页跳转 |
 | `DSH_INSTALLER_FIXTURE` | 与官方稳定版一致的安装包，需联网。Windows 为签名 EXE，macOS 为磁盘映像 | `signed_resume` 续传最后 256 KiB 并验证签名，不运行安装器。macOS 的 `disk_image_install` 另将应用包安装到临时目录 |

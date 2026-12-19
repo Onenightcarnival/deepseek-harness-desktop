@@ -25,6 +25,10 @@ pub fn start(webview: &tauri::Webview) {
 }
 
 pub fn check(window: &tauri::WebviewWindow, action: &Value) -> Result<Value> {
+    if action == "position" {
+        let pos = window.outer_position()?;
+        return Ok(json!([pos.x, pos.y]));
+    }
     if action == "compact" {
         window.set_size(tauri::LogicalSize::new(790., 570.))?;
     }
@@ -32,6 +36,7 @@ pub fn check(window: &tauri::WebviewWindow, action: &Value) -> Result<Value> {
         crate::shell::show(window.app_handle());
     }
     Ok(json!({
+        "testDrag":env::var("DSH_TEST_DRAG").as_deref() == Ok("1"),
         "taskbarIcon":crate::platform::taskbar_icon_matches(window),
         "framed":window.is_decorated()?, "resizable":window.is_resizable()?,
         "minimized":window.is_minimized()?, "visible":window.is_visible()?,

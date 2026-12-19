@@ -79,6 +79,8 @@ main>* {max-width:calc(1390px - 2 * var(--gutter));margin-inline:auto}
 main:has(#featured:not([hidden]))>* {max-width:none}
 .item {justify-content:space-between}
 .brand,header {user-select:none}
+:root[data-platform="windows"]:not(:has(dialog[open])) [data-tauri-drag-region="deep"] {app-region:drag}
+:root[data-platform="windows"] [data-tauri-drag-region="false"] {app-region:no-drag}
 header {padding:21px 12px 21px max(var(--gutter),50% - 695px + var(--gutter));gap:0}
 body:has(#featured:not([hidden])) header {padding-left:var(--gutter)}
 header h1 {display:flex;align-items:center;white-space:nowrap}

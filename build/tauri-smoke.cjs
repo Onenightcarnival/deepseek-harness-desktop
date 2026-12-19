@@ -41,7 +41,7 @@ for (const exe of ['', process.env.LAUNCHER_TEST_EXE].filter(item => item !== un
   else delete env.LAUNCHER_TEST_EXE
   console.log('WebView fixture', root)
   const binary = process.platform === 'win32' ? 'dsh-launcher.exe' : 'dsh-launcher'
-  const status = run(path.join(target, 'release', binary), [], { env, timeout: 65000 })
+  const status = run(path.join(target, 'release', binary), [], { env, timeout: env.DSH_TEST_DRAG === '1' ? 200000 : 65000 })
   const result = JSON.parse(fs.readFileSync(path.join(root, 'data/result.json'), 'utf8'))
   console.log(result)
   assert.ok(result.ok)

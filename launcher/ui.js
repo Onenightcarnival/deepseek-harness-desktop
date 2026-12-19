@@ -1,6 +1,12 @@
 'use strict'
 
 const copy = {
+  skinTheme: ['皮肤主题', 'Client skin'], skinDefault: ['官方默认', 'Official default'],
+  skinLookback: ['鲸歌1', 'Whalesong 1'], skinStrait: ['鲸歌2', 'Whalesong 2'],
+  skinScope: ['官方客户端 · 鲸歌1 回望 · 鲸歌2 海峡', 'Official Desktop · 1 Looking back · 2 Strait'],
+  skinLegacy: ['已安装旧版鲸歌，可选择新皮肤或恢复官方默认。', 'An older Whalesong skin is installed. Choose a skin or restore the official default.'],
+  skinFailed: ['皮肤切换失败，请检查官方客户端的插件环境。', 'Skin change failed. Check the Desktop plugin environment.'],
+  skinSaved: ['官方客户端皮肤已更新，下次启动生效。', 'Desktop skin updated. Applies on next launch.'],
   experimentalAppearance: ['实验性外观 · 鲸歌原画', 'Experimental appearance · Whalesong artwork'],
   viewPortrait: ['欣赏完整立绘', 'View full artwork'], closePortrait: ['返回启动器', 'Back to Launcher'],
   playWhale: ['逗逗小鲸鱼', 'Play with the whale'],
@@ -249,6 +255,11 @@ function render() {
   $('currentVersion').textContent = 'v' + state.launcher
   const controls = state.controls
   const blocked = guard()
+  const skin = $('skinTheme')
+  skin.value = state.profile.skinTheme ?? 'default'
+  skin.disabled = !!blocked
+  skin.title = t('skinScope')
+  hint($('skinHint'), blocked || (state.profile.skinTheme === 'legacy' ? 'skinLegacy' : 'skinScope'))
   hint(document.querySelector('#plugins .guard'), blocked || 'trusted')
   hint(document.querySelector('#featured .guard'), blocked)
   const locked = controls.accountMenu === null || controls.sessionLog === null
@@ -464,7 +475,7 @@ async function run(key, args = [], next = page) {
     render()
     const note = {
       start: state.state === 'running' ? null : 'started', saveProxy: 'proxySaved', install: 'done', plugins: 'done',
-      saveDesktopSetting: 'desktopSaved',
+      saveDesktopSetting: 'desktopSaved', setSkinTheme: 'skinSaved',
     }[key]
     if (!state.exe && (page === 'environment' || page === 'migration')) {
       $(page).replaceChildren()
@@ -486,7 +497,11 @@ async function run(key, args = [], next = page) {
       })
     }
   } catch (err) {
-    if (key === 'saveDesktopSetting') {
+    if (key === 'setSkinTheme') {
+      try { state = await call('status') } catch { /* 沿用最近一次成功读取的状态 */ }
+      render()
+      message(t(Object.hasOwn(copy, err.message) ? err.message : 'skinFailed'), true)
+    } else if (key === 'saveDesktopSetting') {
       render()
       message(t(err.message), true)
     } else if (page === 'environment') {
@@ -572,6 +587,7 @@ for (const field of preferences) field.onchange = () => changeGeneral(field)
 for (const key of ['accountMenu', 'sessionLog', 'nativeUpdates']) {
   $(key).onchange = event => run('saveDesktopSetting', [key, event.target.checked, state.controls.revision])
 }
+$('skinTheme').onchange = event => run('setSkinTheme', [event.target.value])
 $('showMigration').onchange = event => run('showMigration', [event.target.checked])
 window.launcher.onLauncherUpdate(showUpdate)
 $('check').onclick = () => runUpdate('check')

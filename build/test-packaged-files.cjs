@@ -14,6 +14,16 @@ const assets = new Set(fs.readdirSync(dir))
 const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8')
 const styles = ['style.css', 'migration.css', 'azure.css'].map(file => fs.readFileSync(path.join(dir, file), 'utf8')).join('\n')
 assert.ok(assets.has('whalesong.js'))
+const { scenes, skinName } = require('../launcher/desktop-skin.js')
+for (const scene of scenes) {
+  const folder = path.join(root, 'staging/skins', scene, 'package')
+  const skin = JSON.parse(fs.readFileSync(path.join(folder, 'package.json'), 'utf8'))
+  assert.equal(skin.name, skinName)
+  assert.equal(skin.whalesong, scene)
+  const script = fs.readFileSync(path.join(folder, 'client.js'), 'utf8')
+  assert.equal(script.split('data:image/webp;base64,').length, 3)
+  assert.doesNotMatch(script, /\[data-conversation-scroll\]::after|padding-inline-(start|end)/)
+}
 for (const scene of ['day', 'night', 'portrait']) {
   const image = fs.readFileSync(path.join(dir, 'azure-' + scene + '.webp'))
   assert.equal(image.toString('ascii', 8, 12), 'WEBP')

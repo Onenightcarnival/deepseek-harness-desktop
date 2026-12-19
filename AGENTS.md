@@ -66,6 +66,7 @@
 | `mark.svg`、`launcher.ico`、`launcher.icns`、`launcher.png` | 侧栏鲸鱼标志与同源的 Windows、macOS 多尺寸图标 |
 | `whalesong.js`、`currents.js` | 鲸歌近景剪影与粒子渲染、侧栏波纹、明暗转场和两种外观的动画调度 |
 | `azure.js`、`azure.css`、`azure-*.webp` | 实验性原画外观、昼夜背景、角色立绘、鲸鱼和海鸟动效 |
+| `desktop-skin.js`、`skins/` | 官方客户端皮肤识别、切换、昼夜插画、主题色板、首页与主会话背景 |
 | `profile-worker.js`、`desktop.js` | profile 事务、CLI 参数校验、代理环境和插件操作 |
 | `desktop-settings.js`、`update-policy.js` | 账号与日志设置、共享覆盖检测、常规更新源和设置页扩展 |
 | `profile-environment.js`、`environment-ui.js` | pnpm 工作区、构建授权、依赖重装和备份恢复 |
@@ -81,6 +82,7 @@
 | [package.json](package.json)、[Cargo.toml](src-tauri/Cargo.toml) | npm 命令、应用版本、依赖和 Rust 构建特性 |
 | [tauri.conf.json](src-tauri/tauri.conf.json)、[hooks.nsh](src-tauri/hooks.nsh) | 窗口能力、NSIS、旧启动器识别、快捷方式和自启项归属检查 |
 | [tauri.macos.conf.json](src-tauri/tauri.macos.conf.json) | macOS 的系统标题栏、应用包图标、最低系统版本和临时签名 |
+| [desktop-skins.cjs](build/desktop-skins.cjs) | 生成回望和海峡两个同名插件包，随主程序内嵌 |
 | [tauri-web.cjs](build/tauri-web.cjs) | 复制前端白名单至 `staging/tauri-web`，将 profile 事务打包为 `staging/profile-worker.cjs` |
 | [launcher-art.cjs](build/launcher-art.cjs) | 从侧栏标志生成 ICO、ICNS 和 PNG。ICO 在 24 px 及以下减少留白，macOS 图标按系统规格留边 |
 | [tauri-dist.cjs](build/tauri-dist.cjs) | 按平台选择 NSIS 或应用包，启用 `custom-protocol` 特性 |
@@ -97,6 +99,7 @@
 - **窗口**　生产版单实例，测试版隔离运行。窗口按钮独立于内容滚动和业务操作锁。关闭事件统一经 `CloseRequested` 处理托盘行为。macOS 使用系统窗口按钮，应用菜单的退出与托盘退出走同一检查。
 - **拖动**　Windows 的标题栏和品牌区使用 WebView2 原生拖动区域，右侧按钮组和模态对话框除外。macOS 和不支持原生拖动区域的 WebView2 使用 Tauri 拖动标记。
 - **外观**　仅 `general.experimentalAppearance` 为布尔值 `true` 时启用原画。立绘和海景随应用打包，首次启用时加载。两种外观共用明暗设置、暂停状态和动画时钟。
+- **客户端皮肤**　以 desktop profile 的插件声明和安装清单为准。启动器只向官方 CLI 提交内嵌包的本地路径或指定插件名。切换前检查客户端退出状态。
 - **命令**　仅接受本地 `main` 窗口请求，发布构建校验页面来源。前端无文件系统、Shell 或任意命令执行权限。新增动作同步检查前端白名单、Rust 分发和参数校验。
 - **运行时**　主程序内嵌 profile 模块，按操作调用官方运行时。参数、备份和凭据通过匿名管道传递。插件来源作为独立 CLI 参数传入。
 - **欢迎页**　Windows 仅检查本次创建的客户端进程的首个可见窗口，使用 UI Automation 按控件 ID 选择「添加 API Key → 稍后配置」。不读取输入框，不写入凭据。

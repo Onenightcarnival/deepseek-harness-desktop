@@ -159,6 +159,22 @@
       await wait(() => find('#maximize').title === '最大化', 'double click restore')
     }
     await page('settings')
+    const skinTheme = find('#skinTheme')
+    check([...skinTheme.options].map(o => o.textContent).join() === '官方默认,鲸歌1,鲸歌2', 'client skin labels')
+    check(skinTheme.value === 'default' && skinTheme.disabled === (first.state !== 'ready'), 'client skin default')
+    check((await window.launcher.setSkinTheme('file:other.tgz')).error === 'Forbidden', 'skin whitelist')
+    if (first.state === 'ready' && first.version.startsWith('0.3.')) {
+      const theme = root.dataset.theme
+      for (const scene of ['lookback', 'strait', 'default']) {
+        skinTheme.value = scene
+        skinTheme.dispatchEvent(new Event('change', { bubbles: true }))
+        await wait(() => !find('main').inert, 'switch skin')
+        const status = await api('status')
+        check(status.profile.skinTheme === scene, scene + ' ' + find('#notice').textContent)
+        check(status.profile.plugins.length === (scene === 'default' ? 0 : 1), 'single skin package')
+        check(root.dataset.theme === theme && !status.general.experimentalAppearance, 'independent client skin')
+      }
+    }
     const skipWelcome = find('#desktopControls [name=skipWelcome]')
     check(skipWelcome && document.querySelectorAll('[name=skipWelcome]').length === 1, 'welcome in Official Desktop')
     check(!!skipWelcome.offsetWidth === !mac, 'welcome preference platform')

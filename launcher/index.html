@@ -156,7 +156,13 @@
         <label><span data-t="theme"></span><select name="theme">
           <option value="system" data-t="auto"></option><option value="light" data-t="light"></option><option value="dark" data-t="dark"></option>
         </select></label>
+        <label><span data-t="skinTheme"></span><select id="skinTheme" aria-describedby="skinHint">
+          <option value="default" data-t="skinDefault"></option>
+          <option value="lookback" data-t="skinLookback"></option>
+          <option value="strait" data-t="skinStrait"></option>
+        </select></label>
         <label><span data-t="showMigration"></span><input type="checkbox" role="switch" id="showMigration"></label>
+        <p class="guard" id="skinHint" hidden></p>
       </article>
       <article class="options">
         <h3><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v10M6.5 5a9 9 0 1 0 11 0"/></svg><span data-t="startup"></span></h3>

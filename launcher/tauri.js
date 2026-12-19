@@ -4,7 +4,7 @@
   const { core, event } = window.__TAURI__
   const methods = [
     'status', 'select', 'start', 'official', 'saveProxy', 'testProxy', 'plugins', 'local', 'catalog', 'install',
-    'profile', 'releases', 'saveGeneral', 'saveDesktopSetting', 'updates', 'downloadUpdate', 'updateAction', 'github',
+    'profile', 'releases', 'saveGeneral', 'setSkinTheme', 'saveDesktopSetting', 'updates', 'downloadUpdate', 'updateAction', 'github',
     'showMigration', 'migrationScan', 'migrationApply', 'migrationRestore', 'environmentStatus',
     'environmentApply', 'environmentFolder', 'setupAction', 'setupCompatibility', 'installSource',
   ]

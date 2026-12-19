@@ -1,0 +1,130 @@
+.whalesong-lab {
+  position:absolute;
+  inset:-40px 0 0;
+  z-index:-1;
+  overflow:hidden;
+  pointer-events:none;
+  container-type:size;
+  --ws-image:url(day.webp);
+  background:linear-gradient(#b6c9f4,#c0d4fb 64%,#d5e3fa);
+}
+.whalesong-lab[data-scene=dark] {
+  --ws-image:url(night.webp);
+  background:linear-gradient(#283462,#354681 62%,#6070aa);
+}
+.whalesong-lab[data-skin=lookback] {background:linear-gradient(#bfddfa,#c8e5fd)}
+.whalesong-lab[data-skin=lookback][data-scene=dark] {background:linear-gradient(#222c57,#2d396a 67%,#495483)}
+.whalesong-lab::before,.whalesong-lab::after,.whalesong-lab > .ws-shore {
+  content:"";
+  position:absolute;
+  inset-inline:0;
+}
+/* 顶部保留云层和月亮。下方只延展海面中央，人物和灯塔保持原比例。 */
+.whalesong-lab::after {
+  top:0;
+  height:min(34cqh,22cqw);
+  background:var(--ws-image) top center / 100% auto no-repeat;
+  mask-image:linear-gradient(#000 62%,transparent);
+}
+.whalesong-lab::before,.whalesong-lab > .ws-shore {
+  bottom:0;
+  --art-height:min(66.66cqw, max(180px,75cqh - 183px));
+  height:var(--art-height);
+  border-image:var(--ws-image) 0 820 0 492 fill / 0 calc(var(--art-height)*.80078) 0 calc(var(--art-height)*.48047) stretch;
+  mask-image:linear-gradient(transparent 21%,#000 33%);
+}
+/* 帆船和花丛之间以无前景的水面衔接。 */
+.whalesong-lab > .ws-shore {
+  border-image:var(--ws-image) 0 1100 0 200 fill / 0 calc(var(--art-height)*1.07422) 0 calc(var(--art-height)*.19531) stretch;
+  mask-image:linear-gradient(transparent 71%,#000 76%);
+}
+.whalesong-lab[data-skin=lookback]::after {
+  width:56%;
+  background-size:100cqw auto;
+  background-position:top left;
+  mask-image:linear-gradient(#000 62%,transparent),linear-gradient(90deg,#000 60%,transparent);
+  mask-composite:intersect;
+}
+.whalesong-lab[data-skin=lookback]::before {
+  --art-height:min(66.66cqw,84cqh,max(54cqh - 136px,min(28cqw - 10px,85cqw - 632px)));
+  border-image:var(--ws-image) 0 695 0 306 fill / 0 calc(var(--art-height)*.67871) 0 calc(var(--art-height)*.29883) stretch;
+  mask-image:linear-gradient(transparent 21%,#000 38%),linear-gradient(90deg,transparent 23%,#000 54%),linear-gradient(transparent,#000 7%);
+  mask-composite:add,intersect;
+}
+/* 背景位于主会话滚动区之外。正文宽度和右侧面板留白由客户端提供。 */
+[data-conversation-variant=embedded] .whalesong-lab {display:none}
+[data-conversation-variant=main]:not([data-content-phase=hero]):has(.whalesong-lab) {
+  isolation:isolate;
+  --ws-column:var(--dsh-chat-content-width, 740px);
+  --ws-reserve:var(--dsh-chat-end-inset, 0px);
+}
+[data-conversation-variant=main]:not([data-content-phase=hero]) .whalesong-lab {
+  inset:0;
+  --ws-left:max(0px, (100% - var(--ws-column) - var(--ws-reserve)) / 2);
+  --ws-right:max(0px, (100% - var(--ws-column) + var(--ws-reserve)) / 2);
+  --ws-body:rgb(0 0 0 / 20%);
+  mask-image:linear-gradient(90deg,#000d, var(--ws-body) max(32px,var(--ws-left)), var(--ws-body) calc(100% - max(32px,var(--ws-right))), #000);
+}
+[data-conversation-variant=main][data-content-phase=active]:has(.whalesong-lab) [data-composer-seat] {
+  background:transparent;
+}
+[data-conversation-variant=main][data-content-phase=active]:has(.whalesong-lab) [data-composer-seat]::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  background:linear-gradient(transparent, var(--dsw-alias-bg-base) 36px);
+  --ws-edge:max(0px, (100% - var(--dsh-composer-card-max-width,772px)) / 2);
+  mask-image:linear-gradient(90deg,transparent calc(var(--ws-edge) - 64px),#000 var(--ws-edge),#000 calc(100% - var(--ws-edge)),transparent calc(100% - var(--ws-edge) + 64px));
+}
+[data-content-phase=hero]:has(.whalesong-lab) [data-composer-seat] {
+  --dsw-alias-label-primary:#112e54;
+  --dsw-alias-label-secondary:#1c4169;
+  --dsw-alias-label-tertiary:#244967;
+}
+[data-content-phase=hero]:has(.whalesong-lab[data-scene=dark]) [data-composer-seat] {
+  --dsw-alias-label-primary:#f2f8ff;
+  --dsw-alias-label-secondary:#d8ecff;
+  --dsw-alias-label-tertiary:#c9ddfc;
+}
+body[data-ds-dark-theme] [data-composer-card] {
+  --dsw-alias-label-on-color:var(--dsw-alias-label-primary-foreground);
+}
+[data-content-phase=hero]:has(.whalesong-lab) [data-composer-card] {
+  --ws-alpha:76%;
+  --dsw-specific-input-major:rgb(251 253 255 / var(--ws-alpha));
+  --dsw-alias-label-tertiary:#455e7b;
+  --dsw-elevation-soft:0 0 0 1px #ffffffc2,0 4px 16px #1850870d,0 16px 38px #1949811a;
+  backdrop-filter:blur(14px);
+}
+[data-content-phase=hero]:has(.whalesong-lab[data-scene=dark]) [data-composer-card] {
+  --dsw-specific-input-major:rgb(25 38 62 / var(--ws-alpha));
+  --dsw-alias-label-tertiary:#bfd2ed;
+  --dsw-elevation-soft:0 0 0 1px #b0c2ef52,0 10px 26px #0314303d;
+}
+[data-content-phase=hero]:has(.whalesong-lab) [data-composer-card]:focus-within {
+  --ws-alpha:86%;
+}
+@media (prefers-reduced-transparency:reduce) {
+  [data-content-phase=hero]:has(.whalesong-lab) [data-composer-card] {
+    --ws-alpha:100%;
+    backdrop-filter:none;
+  }
+}
+body:has(.whalesong-lab) div:has(> [data-window-drag]):has([data-sidebar-scrollport]) {
+  --ws-waves:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20300%20140%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22w%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%2352a0d5%22%20stop-opacity%3D%22.15%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23529cd2%22%20stop-opacity%3D%220%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cg%20fill%3D%22url(%23w)%22%3E%3Cpath%20d%3D%22M0%2060C130%200%20170%20123%20300%2033V140H0Z%22%2F%3E%3Cpath%20d%3D%22M0%2027C120%20119%20187%2011%20300%2069V140H0Z%22%2F%3E%3C%2Fg%3E%3Cg%20stroke%3D%22%2369accf%22%20fill%3D%22none%22%20stroke-width%3D%22.75%22%20opacity%3D%22.38%22%3E%3Cpath%20d%3D%22M-5%2038C110%20108%20196%2010%20310%2050%22%2F%3E%3Cpath%20d%3D%22M-5%2045C110%2087%20196%2032%20310%2052%22%2F%3E%3Cpath%20d%3D%22M-5%2052C110%2066%20196%2054%20310%2054%22%2F%3E%3Cpath%20d%3D%22M-5%2059C110%2045%20196%2076%20310%2056%22%2F%3E%3Cpath%20d%3D%22M-5%2066C110%2024%20196%2098%20310%2058%22%2F%3E%3Cpath%20d%3D%22M-5%2073C110%203%20196%20120%20310%2060%22%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%22%2371a8cd%22%20opacity%3D%22.54%22%3E%3Cpath%20d%3D%22M164%2029C164%2020%20175%2015%20185%2019Q196%2024%20201%2017Q193%2015%20194%209L202%2012Q205%206%20211%206Q210%2015%20205%2017C198%2042%20167%2043%20164%2029M169%2026a1.3%201.3%200%201%200%202.6%200a1.3%201.3%200%201%200-2.6%200%22%20fill-rule%3D%22evenodd%22%2F%3E%3Cpath%20d%3D%22M146%2012Q146%2018%20152%2019Q147%2019%20146%2026Q145%2019%20140%2019Q146%2018%20146%2012M223%2029l1%204%203%201-3%201-1%204-1-4-3-1%203-1Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --dsw-specific-sidebar-fill:#e3f2fc;
+  background:var(--ws-waves) center bottom 38px/100% auto no-repeat,linear-gradient(#edf2fb,#f6f8ff 50%,var(--dsw-specific-sidebar-fill) calc(100% - 80px));
+}
+body[data-ds-dark-theme]:has(.whalesong-lab) div:has(> [data-window-drag]):has([data-sidebar-scrollport]) {
+  --dsw-specific-sidebar-fill:#223453;
+  background:var(--ws-waves) center bottom 38px/100% auto no-repeat,linear-gradient(#192339,#1d2941 52%,var(--dsw-specific-sidebar-fill) calc(100% - 80px));
+}
+body:has(.whalesong-lab) [data-slot="sidebar.session.action"] button[aria-keyshortcuts] {
+  border-color:#538bc247;
+  box-shadow:0 2px 7px #0c3d7310;
+}
+@media (forced-colors:active) {
+  .whalesong-lab {display:none}
+}

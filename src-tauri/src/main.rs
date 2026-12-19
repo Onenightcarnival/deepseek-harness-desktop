@@ -202,6 +202,23 @@ impl Host {
                     );
                     self.save(app, data.clone())?
                 }
+                "skin" if action == "setSkinTheme" => {
+                    use sha2::{Digest, Sha256};
+                    let bytes: &[u8] = match string(data)? {
+                        "lookback" => include_bytes!("../../staging/skins/lookback.tgz"),
+                        "strait" => include_bytes!("../../staging/skins/strait.tgz"),
+                        _ => bail!("Forbidden"),
+                    };
+                    let file = config::safe(
+                        &self.paths.home,
+                        &format!("skins/whalesong-{:x}.tgz", Sha256::digest(bytes)),
+                    )?;
+                    config::write(&file, bytes)?;
+                    return Ok(json!(format!(
+                        "file:{}",
+                        file.to_string_lossy().replace('\\', "/")
+                    )));
+                }
                 "featured" if action == "migrationApply" => {
                     return Ok(json!(self.featured(client, "name", string(data)?, None)?))
                 }
@@ -520,8 +537,14 @@ impl Host {
             {
                 self.save(app, json!({"nativeUpdates":boolean(&args[1])?}))?
             }
-            "saveDesktopSetting" | "plugins" | "environmentApply" | "environmentStatus"
-            | "migrationApply" | "migrationRestore" | "migrationScan" => {
+            "setSkinTheme" | "saveDesktopSetting" | "plugins" | "environmentApply"
+            | "environmentStatus" | "migrationApply" | "migrationRestore" | "migrationScan" => {
+                if name == "setSkinTheme" {
+                    ensure!(
+                        matches!(arg.as_str(), Some("default" | "lookback" | "strait")),
+                        "Forbidden"
+                    );
+                }
                 if name == "plugins" {
                     ensure!(arg == "add" || arg == "remove", "invalidPackage");
                 }

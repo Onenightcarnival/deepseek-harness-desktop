@@ -3,6 +3,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const desktop = require('./desktop.js')
+const { changeSkin } = require('./desktop-skin.js')
 const { environment, workspace } = require('./profile-environment.js')
 const { applyDesktopDefaults, desktopSettings, setDesktopSetting } = require('./desktop-settings.js')
 const { configureUpdates } = require('./update-policy.js')
@@ -107,6 +108,10 @@ async function execute(request) {
       }
       break
     }
+    case 'setSkinTheme':
+      await changeSkin(args[0], guard(), scene => host('skin', scene), plugin)
+      if (profile().skinTheme !== args[0]) throw new Error('skinFailed')
+      break
     case 'plugins':
       return plugin(desktop.pluginArgs(args[0], args[1], guard()))
     case 'trustedSpec':

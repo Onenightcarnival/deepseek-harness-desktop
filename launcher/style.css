@@ -217,6 +217,7 @@ form+div,#proxy .row {margin-top:15px}
 #general h3 {padding:16px 0 8px}
 #general h3 svg {color:var(--accent)}
 #general .options {padding-bottom:6px}
+#skinHint {font-size:12px;margin:6px 0 10px}
 #general .options label {min-height:47px;padding-block:6px}
 #desktopHint {margin:0;padding:10px 0 6px;border-top:1px solid var(--subtle)}
 @container (width < 640px) {

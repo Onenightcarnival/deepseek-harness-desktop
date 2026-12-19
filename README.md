@@ -19,7 +19,7 @@
 | [客户端设置](docs/usage.md#官方客户端设置) | 登录与反馈入口、会话日志上传。Windows 另有自动跳过欢迎页和内置更新开关 |
 | [插件](docs/usage.md#插件管理) | 精选目录、npm 包、本地 `.tgz` 和链接目录，维护 pnpm 插件环境 |
 | [网络代理](docs/usage.md#网络代理) | 直连、系统代理或手动 HTTP 代理，经回环端口转发给客户端、Host 和 CLI |
-| [外观](docs/usage.md#外观与动画)、[窗口与托盘](docs/usage.md#窗口与托盘) | 简体中文和 English，明暗主题，两种外观，托盘、开机自启和防止休眠 |
+| [外观](docs/usage.md#外观与动画)、[窗口与托盘](docs/usage.md#窗口与托盘) | 简体中文和 English，明暗主题，两种启动器外观，官方客户端鲸歌皮肤，托盘、开机自启和防止休眠 |
 | [启动器更新](docs/usage.md#启动器更新) | 从 GitHub Releases 检查、下载并校验新版本 |
 | [旧版迁移](docs/migration.md) | 从 `v0.3.2` 桌面壳导入插件、模型与 MCP 配置、代理和启动偏好，支持恢复 |
 

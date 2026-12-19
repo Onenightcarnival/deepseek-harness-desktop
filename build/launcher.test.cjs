@@ -230,6 +230,112 @@ test('同名旧壳、缺失 CLI 及错误的包标识均不可启动', (t) => {
   assert.deepEqual(inspectDesktop(exe), { exe, version, cli })
 })
 
+test('鲸歌背景在发送前后保持独立于会话滚动区，并跟随明暗主题', () => {
+  const createSkin = require('../launcher/skins/client.js')
+  const react = { createElement: (type, props, ...children) => ({ type, props, children }), Fragment: Symbol('fragment') }
+  for (const scene of ['lookback', 'strait']) {
+    let frame
+    createSkin(() => react, 'test', '', scene).apply({
+      effect: (apply, name) => { if (name === 'Whalesong conversation') apply() },
+      slots: {
+        inject: (_, register) => register(),
+        register: ({ name }, component) => {
+          assert.equal(name, 'conversation.hero.frame')
+          frame = component
+        },
+      },
+    })
+    const messages = {}
+    for (const hero of [true, false]) {
+      for (const colorScheme of ['light', 'dark']) {
+        const useTheme = select => select({ active: { colorScheme } })
+        const { children } = frame({ hero, useTheme, children: messages })
+        const [backdrop, scroll] = children
+        assert.equal(scroll, messages)
+        assert.equal(backdrop.props.className, 'whalesong-lab')
+        assert.equal(backdrop.props['data-skin'], scene)
+        assert.equal(backdrop.props['data-scene'], colorScheme)
+        assert.equal(backdrop.props['aria-hidden'], true)
+      }
+    }
+  }
+})
+
+test('鲸歌皮肤的控件、菜单和选中态在两种配色下保持文字对比度', () => {
+  const createSkin = require('../launcher/skins/client.js')
+  let tokens
+  createSkin(() => ({}), 'test', '', 'strait').apply({
+    effect: (apply, name) => { if (name === 'Whalesong palette') apply() },
+    theme: { overrideTokens: (_, values) => { tokens = values } },
+  })
+
+  /** sRGB 不透明前景与底色的相对亮度。 */
+  function luminance(hex) {
+    const channels = hex.slice(1, 7).match(/../g).map((pair) => {
+      const c = Number.parseInt(pair, 16) / 255
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+    })
+    return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
+  }
+
+  for (const mode of ['light', 'dark']) {
+    const color = key => tokens['--dsw-' + key][mode]
+    const contrast = (fg, bg) => {
+      const a = luminance(color(fg))
+      const b = luminance(color(bg))
+      assert.ok((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) >= 4.5, mode + ' ' + fg + ' / ' + bg)
+    }
+    assert.equal(color('specific-menu'), color('menu-surface-fill'))
+    assert.equal(color('specific-selector'), color('alias-bg-module-platform'))
+    assert.notEqual(color('alias-bg-module-platform'), color('alias-appearance-selected-fill'))
+    for (const surface of ['alias-settings-card-fill', 'alias-bg-module-platform', 'alias-appearance-selected-fill', 'specific-menu']) {
+      for (const label of ['primary', 'secondary', 'tertiary', 'caption']) contrast('alias-label-' + label, surface)
+    }
+    for (const state of ['fill', 'hover']) contrast('alias-label-primary-foreground', 'alias-button-primary-' + state)
+  }
+})
+
+test('官方客户端皮肤只接受内置场景，切换与恢复均使用单次插件事务', async () => {
+  const { skinName, changeSkin } = require('../launcher/desktop-skin.js')
+  const calls = []
+  const apply = (choice, skinTheme) => changeSkin(choice, { skinTheme }, scene => 'file:' + scene + '.tgz', args => calls.push(args))
+  await assert.rejects(apply('file:foreign.tgz', 'default'), /Forbidden/)
+  await apply('default', 'default')
+  await apply('lookback', 'default')
+  await apply('lookback', 'lookback')
+  await apply('strait', 'lookback')
+  await apply('default', 'strait')
+  assert.deepEqual(calls, [
+    ['add', 'file:lookback.tgz', '--ignore-scripts'],
+    ['add', 'file:strait.tgz', '--ignore-scripts'],
+    ['remove', skinName],
+  ])
+  await assert.rejects(changeSkin('lookback', { skinTheme: 'strait' }, () => 'file:lookback.tgz', () => {
+    throw Object.assign(new Error('error'), { diagnostic: { reason: 'incompatible' } })
+  }), /incompatible/)
+})
+
+test('皮肤状态读取 desktop profile，兼容预览版和手动移除', (t) => {
+  const { skinName } = require('../launcher/desktop-skin.js')
+  const write = fixture(t)
+  const home = path.dirname(write('anchor'))
+  const pkg = { name: 'dsh-profile-desktop', dependencies: { [skinName]: 'file:skin.tgz' }, dsh: { profile: { bundles: [skinName] } } }
+  const info = () => desktop.profileInfo(home).skinTheme
+  const file = 'profiles/desktop/node_modules/' + skinName + '/package.json'
+  write('profiles/desktop/package.json', pkg)
+  assert.equal(info(), 'legacy')
+  write(file, { version: '0.1.0-preview.4' })
+  assert.equal(info(), 'strait')
+  write(file, { version: '0.1.0-lookback.1', whalesong: 'lookback' })
+  assert.equal(info(), 'lookback')
+  pkg.dsh.profile.bundles = []
+  write('profiles/desktop/package.json', pkg)
+  assert.equal(info(), 'legacy')
+  delete pkg.dependencies[skinName]
+  write('profiles/desktop/package.json', pkg)
+  assert.equal(info(), 'default')
+})
+
 test('web 独立，desktop 初始化后按声明读取插件', (t) => {
   const write = fixture(t)
   const home = path.dirname(write('a'))

@@ -4,6 +4,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { execFile } = require('node:child_process')
 const { promisify } = require('node:util')
+const { skinName, installedSkin } = require('./desktop-skin.js')
 const { workspace } = require('./profile-environment.js')
 
 const pkgName = /^(?:@[a-z0-9][\w.-]*\/)?[a-z0-9][\w.-]*$/i
@@ -17,14 +18,16 @@ function profileInfo(home) {
   try {
     const pkg = JSON.parse(fs.readFileSync(manifest, 'utf8'))
     if (pkg.name !== 'dsh-profile-desktop' || !Array.isArray(pkg.dsh?.profile?.bundles)) throw new Error()
+    let skinTheme = 'default'
     const plugins = Object.keys(pkg.dependencies || {}).filter(name => pkgName.test(name)).map((name) => {
-      let version
+      let installed
       try {
-        version = JSON.parse(fs.readFileSync(path.join(dir, 'node_modules', name, 'package.json'), 'utf8')).version
+        installed = JSON.parse(fs.readFileSync(path.join(dir, 'node_modules', name, 'package.json'), 'utf8'))
       } catch { /* 依赖尚未安装 */ }
-      return { name, version: version || null }
+      if (name === skinName) skinTheme = pkg.dsh.profile.bundles.includes(name) ? installedSkin(installed) : 'legacy'
+      return { name, version: installed?.version || null }
     })
-    return { dir, initialized: true, plugins }
+    return { dir, initialized: true, plugins, skinTheme }
   } catch { return { dir, initialized: false, invalid: true, plugins: [] } }
 }
 

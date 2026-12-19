@@ -3,6 +3,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const esbuild = require('esbuild')
+const buildSkins = require('./desktop-skins.cjs')
 
 const root = path.resolve(__dirname, '..')
 const input = path.join(root, 'launcher')
@@ -24,6 +25,7 @@ for (const file of fs.readdirSync(output)) {
 for (const file of files) {
   fs.copyFileSync(path.join(input, file), path.join(output, file))
 }
+buildSkins(path.join(root, 'staging/skins'))
 esbuild.buildSync({
   entryPoints: [path.join(input, 'profile-worker.js')],
   outfile: path.join(root, 'staging', 'profile-worker.cjs'),

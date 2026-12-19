@@ -65,7 +65,7 @@
 | `installer-ui.js`、`catalog-icons.js` | 客户端安装交互、安装源选择、精选插件图标 |
 | `mark.svg`、`launcher.ico`、`launcher.icns`、`launcher.png` | 侧栏鲸鱼标志与同源的 Windows、macOS 多尺寸图标 |
 | `whalesong.js`、`currents.js` | 鲸歌近景剪影与粒子渲染、侧栏波纹、明暗转场和两种外观的动画调度 |
-| `azure.js`、`azure.css`、`azure-*.webp` | 实验性原画外观、昼夜背景、角色立绘、鲸鱼和海面动效 |
+| `azure.js`、`azure.css`、`azure-*.webp` | 实验性原画外观、昼夜背景、角色立绘、鲸鱼和海鸟动效 |
 | `profile-worker.js`、`desktop.js` | profile 事务、CLI 参数校验、代理环境和插件操作 |
 | `desktop-settings.js`、`update-policy.js` | 账号与日志设置、共享覆盖检测、常规更新源和设置页扩展 |
 | `profile-environment.js`、`environment-ui.js` | pnpm 工作区、构建授权、依赖重装和备份恢复 |

@@ -206,60 +206,39 @@
 <template id="azureScene">
   <div id="azure">
     <div id="land" aria-hidden="true"></div>
-    <canvas id="sea" width="1440" height="900" aria-hidden="true"></canvas>
     <svg id="atmos" preserveAspectRatio="none" viewBox="0 0 1440 900" aria-hidden="true">
       <defs>
-        <linearGradient id="ray" x2=".1" y2="1"><stop stop-color="#fffefa" stop-opacity=".55"/><stop offset="1" stop-color="#efffff" stop-opacity="0"/></linearGradient>
-        <linearGradient id="arc"><stop stop-color="#fff" stop-opacity="0"/><stop offset=".45" stop-color="#fff"/><stop offset=".84" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
         <path id="bird" d="M-25 -5Q-11 -6 -1 2Q7 -12 26 -12Q10 -8 1 6L-2 7Q-9 0 -25 -5Z"/>
-        <path id="star" d="M0-1Q.08-.12 .77 0Q.09.09 0 1Q-.07.11-.77 0Q-.07-.08 0-1"/>
       </defs>
-      <g opacity=".44" fill="url(#ray)" id="rays"><path d="M180 0L229 0 851 815 650 815Z"/><path d="M246 0L265 0 946 844 869 844Z"/><path d="M115 0L138 0 614 777 482 777Z"/><path d="M308 0L432 0 1170 732 1019 732Z"/></g>
-      <g id="contrail" stroke="url(#arc)" fill="none" opacity=".9">
-        <path d="M-130 190Q300 275 900 -120" stroke-width="1.8"/><path d="M-130 199Q260 287 910 -120" stroke-width=".6"/>
-        <path d="M325 302Q620 278 954 2" stroke-width="1"/><path d="M1150 275Q1360 210 1500 76" stroke-width="2"/>
-      </g>
       <g fill="#fff" id="birds"><use href="#bird" transform="translate(479 170) rotate(-8) scale(.73)"/>
       <use href="#bird" transform="translate(513 145) rotate(6) scale(.38)"/>
       <use href="#bird" transform="translate(532 163) rotate(21) scale(.29)"/>
-      <use href="#bird" transform="translate(76 376) rotate(-17) scale(.42)"/>
-      <use href="#bird" transform="translate(1354 202) rotate(-23) scale(.52)"/>
-      <use href="#bird" transform="translate(1414 173) scale(.72)"/></g>
-    </svg>
-    <div id="glow"></div>
-    <svg id="orbit" viewBox="660 -23 656 656" aria-hidden="true">
-      <g transform="translate(988 305)" fill="none" stroke="#fff4c8">
-        <g id="clockRing"></g>
-        <circle r="242" opacity=".38"/><circle r="246" opacity=".6"/><circle r="286" stroke-dasharray="180 27 1 8 1 8 36 65" opacity=".65"/>
-        <g id="dial"></g>
       </g>
     </svg>
+    <div id="glow"></div>
     <button type="button" id="whale">
       <svg viewBox="0 0 180 140" aria-hidden="true">
-        <defs>
-          <linearGradient id="petBlue" x1=".21" y1=".1" x2=".8" y2=".98"><stop stop-color="#c9ffff"/><stop offset=".36" stop-color="#60d6fd"/><stop offset=".77" stop-color="#397de5"/><stop offset="1" stop-color="#615fc7"/></linearGradient>
-          <linearGradient id="belly" x2=".5" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#c7f7ff"/></linearGradient>
-        </defs>
-        <g id="petSwim">
-          <g id="petTail" stroke="#e8ffff" stroke-width="2"><path fill="url(#petBlue)" d="M131 69C128 49 109 44 104 26Q128 24 140 40Q143 17 172 6Q172 44 149 48L137 72Z"/><path fill="#fbffff" d="M142 42Q148 24 170 9L163 25L162 18Z"/></g>
-          <path d="M13 90Q8 52 46 40C94 24 96 83 140 52Q149 88 110 109C71 130 17 125 13 90Z" fill="url(#petBlue)" stroke="#fff" stroke-width="2.6"/>
-          <path d="M15 91C33 92 44 77 66 89Q103 118 137 81C110 134 28 131 15 91" fill="url(#belly)"/>
-          <path d="M19 69Q29 39 60 43Q36 50 33 64L34 57Z" fill="white"/>
-          <path d="M70 86Q89 84 102 108Q72 108 70 86" fill="url(#petBlue)" stroke="#e4ffff" stroke-width="2"/>
-          <ellipse cx="41" cy="75" rx="6.4" ry="7.6" fill="#172847"/><circle cx="39" cy="72" r="2.6" fill="#fff"/>
-          <ellipse cx="50" cy="84" rx="8" ry="3.4" fill="#ffaebb"/>
-          <path d="M13 85Q20 92 30 86" stroke="#254983" stroke-width="2.7" fill="none"/>
-          <use href="#star" transform="translate(84 64) scale(11)" fill="#fff9bd"/>
-          <use href="#star" transform="translate(98 72) scale(5)" fill="#fff"/>
-          <path d="M51 33Q45 17 34 19Q29 11 37 10Q49 11 51 33M55 29Q59 11 68 15Q74 21 66 22Q60 21 55 29" fill="#fff"/>
-          <circle cx="25" cy="25" r="3" fill="#fff"/>
-          <use href="#star" transform="translate(24 42) scale(7)" fill="#fff"/>
+        <g id="petSwim" stroke="#414866" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+          <g id="petTail">
+            <path fill="#7889b6" d="M130 65C135 43 115 42 109 21Q108 17 112 19C124 23 136 19 143 37C147 17 159 19 171 8Q174 6 173 11C172 33 161 43 148 48Q142 51 141 64Z"/>
+            <path fill="#59698f" stroke="none" d="M132 58Q135 45 123 36Q138 40 140 50Q153 44 160 36Q157 44 146 48L140 62Z"/>
+          </g>
+          <path fill="#7b8fbd" d="M13 87C10 58 30 36 58 36C94 34 106 79 137 54Q143 49 144 56C146 87 117 118 76 122C42 126 16 113 13 87Z"/>
+          <path fill="#5e709b" stroke="none" d="M16 95Q51 76 72 81C99 90 122 87 142 58C141 89 109 119 70 121Q26 122 16 95"/>
+          <path fill="#a2b0d1" stroke="none" d="M24 58C35 38 62 31 82 46Q64 40 56 45L59 42Q48 41 37 50L39 46Q30 51 24 58"/>
+          <path fill="#f7f3f5" d="M14 89C30 94 39 78 58 87C82 99 110 109 135 83C124 106 99 120 76 122C42 126 18 113 14 89Z"/>
+          <path fill="none" stroke="#c2bfd4" stroke-width="2" d="M29 92Q32 102 42 108M40 90Q45 103 59 110M54 92Q61 105 75 109"/>
+          <path fill="#7888b2" d="M73 81C87 79 93 98 109 104C96 112 74 106 70 91"/>
+          <path fill="#56678e" stroke="none" d="M73 94Q82 102 105 104Q83 111 73 94"/>
+          <path fill="none" stroke="#353b5c" stroke-width="2.8" d="M13 87Q20 93 30 87"/>
+          <ellipse cx="41" cy="72" rx="5.2" ry="6.7" fill="#2c304d" stroke="none"/>
+          <circle cx="39.5" cy="69.5" r="1.9" fill="#fff9f0" stroke="none"/>
+          <ellipse cx="51" cy="80" rx="7.6" ry="3.3" stroke="none" fill="#efb8bf"/>
+          <path fill="#a3bedb" stroke="#63749b" stroke-width="1.7" d="M54 27Q48 16 37 16C28 14 33 5 41 9Q51 13 54 27ZM61 24Q62 14 70 11C79 9 79 18 72 18Q65 18 61 24Z"/>
         </g>
       </svg>
     </button>
     <img id="handpaint" src="azure-portrait.webp" draggable="false" alt="">
-    <div id="vignette"></div>
-    <canvas id="dust" width="1440" height="900" aria-hidden="true"></canvas>
     <div id="plinth"></div>
     <button id="portraitBtn" type="button">
       <svg class="line expand" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 4H4v4M16 4h4v4M4 16v4h4M20 16v4h-4"/><path d="M12 6Q12 12 18 12Q12 12 12 18Q12 12 6 12Q12 12 12 6" fill="currentColor"/></svg>

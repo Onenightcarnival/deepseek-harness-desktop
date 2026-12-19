@@ -8,7 +8,7 @@
 
 | 精选插件 | 实验性外观「鲸歌原画」 |
 |---|---|
-| ![精选插件页，显示全家桶和各子包的安装状态](docs/images/featured.png) | ![启动页，原画外观的角色立绘和海景](docs/images/home-artwork.jpg) |
+| ![精选插件页，显示全家桶和各子包的安装状态](docs/images/featured.png) | ![启动页，原画外观的平涂立绘和海上城堡](docs/images/home-artwork.jpg) |
 
 ## 功能
 

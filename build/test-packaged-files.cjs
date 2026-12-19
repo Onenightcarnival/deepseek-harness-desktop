@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
+const semver = require('semver')
 const conf = require('../src-tauri/tauri.conf.json')
 const pkg = require('../package.json')
 const root = path.resolve(__dirname, '..')
@@ -20,6 +21,13 @@ for (const scene of scenes) {
   const skin = JSON.parse(fs.readFileSync(path.join(folder, 'package.json'), 'utf8'))
   assert.equal(skin.name, skinName)
   assert.equal(skin.whalesong, scene)
+  const accepts = version => semver.satisfies(version, skin.engines.dsh, { includePrerelease: true })
+  for (const version of ['0.3.0-0', '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0', '0.3.1-rc.1', '0.3.99']) {
+    assert.ok(accepts(version), scene + ' should accept ' + version)
+  }
+  for (const version of ['0.2.99', '0.4.0-0', '0.4.0-rc.1', '0.4.0', '1.3.0']) {
+    assert.ok(!accepts(version), scene + ' should reject ' + version)
+  }
   const script = fs.readFileSync(path.join(folder, 'client.js'), 'utf8')
   assert.equal(script.split('data:image/webp;base64,').length, 3)
   assert.doesNotMatch(script, /\[data-conversation-scroll\]::after|padding-inline-(start|end)/)

@@ -284,6 +284,7 @@ test('第二个插件安装失败，回退新增插件，保留原插件和旧�
 
 test('Toolkit 偏好、停用技能、启动偏好和旧代理可选择导入并回退', async (t) => {
   const f = fixture(t)
+  f.settings.general.experimentalAppearance = true
   f.put('profiles/web/dsh-toolkit.json', { hiddenSidebarPanels: ['db'] })
   f.put('old/disabled-skills/quiet/SKILL.md', 'quiet')
   f.put('old/disabled-skills/busy.md', 'legacy')
@@ -298,6 +299,7 @@ test('Toolkit 偏好、停用技能、启动偏好和旧代理可选择导入并
   assert.equal(f.settings.general.openAtLogin, true)
   assert.equal(f.settings.general.closeToTray, false)
   assert.equal(f.settings.general.language, 'en')
+  assert.equal(f.settings.general.experimentalAppearance, true)
   assert.equal(f.settings.proxy.mode, 'manual')
   assert.equal(f.text('config-center/disabled-skills/quiet/SKILL.md'), 'quiet')
   assert.equal(f.text('skills/busy.md'), 'active')
@@ -306,6 +308,7 @@ test('Toolkit 偏好、停用技能、启动偏好和旧代理可选择导入并
   assert.ok(!fs.existsSync(f.file('config-center/disabled-skills/quiet')))
   assert.ok(!fs.existsSync(f.file('profiles/desktop/dsh-toolkit.json')))
   assert.equal(f.settings.general.openAtLogin, false)
+  assert.equal(f.settings.general.experimentalAppearance, true)
   assert.equal(f.settings.proxy, null)
 })
 

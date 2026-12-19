@@ -16,6 +16,8 @@ window.currents = (() => {
     splash = -10,
     request = 0
   let wave
+  let scene
+  let illustrated = false
   function flow(t) {
     const w = tide.width,
       h = tide.height
@@ -36,6 +38,10 @@ window.currents = (() => {
 
   function draw() {
     if (contrast.matches || document.hidden) return
+    if (illustrated) {
+      scene.paint(clock, clock - splash, visible || document.getElementById('viewer').open, root.dataset.theme === 'dark')
+      return
+    }
     if (visible && stage.width && stage.height) paint(clock, clock - splash, root.dataset.theme === 'dark')
     flow(clock)
   }
@@ -61,6 +67,7 @@ window.currents = (() => {
 
   function pause(value) {
     paused = value
+    root.classList.toggle('paused', value)
     if (paused) {
       splash = -10
       wave?.cancel()
@@ -73,14 +80,24 @@ window.currents = (() => {
     if (!paused && visible && !contrast.matches) splash = clock
   }
 
-  /** 主题色由 CSS 控制，反色圆只在切换时覆盖画面。 */
-  function theme(next) {
+  /** 原画资源在首次开启后加载。两种外观共享时钟、暂停状态和窗口可见性。 */
+  function theme(next, enabled) {
     const previous = root.dataset.theme
-    if (next === previous) return
+    if (next === previous && enabled === illustrated) return
     root.dataset.theme = next
     wave?.cancel()
+    if (enabled !== illustrated) {
+      if (enabled && !scene) scene = window.createAzure(hero, rail, () => clock)
+      illustrated = enabled
+      document.getElementById('azureStyle').media = enabled ? 'all' : 'not all'
+      if (scene) scene.element.hidden = !enabled
+      splash = -10
+      cursor.x = -1000
+      sync()
+      return
+    }
     draw()
-    if (!previous || paused || contrast.matches || !visible || document.hidden) return
+    if (illustrated || !previous || paused || contrast.matches || !visible || document.hidden) return
     burst()
     const rect = stage.getBoundingClientRect()
     const x = rect.right - rect.height * 0.267
@@ -97,7 +114,7 @@ window.currents = (() => {
 
   const hero = stage.closest('.hero')
   hero.addEventListener('pointermove', (event) => {
-    if (paused) return
+    if (paused || illustrated) return
     const box = stage.getBoundingClientRect()
     if (!box.height) return
     cursor.x = 800 + ((event.clientX - box.right) * 560) / box.height
@@ -123,13 +140,14 @@ window.currents = (() => {
       cursor.x = -1000
     }
     sync()
-  }).observe(stage)
+  }).observe(hero)
   document.addEventListener('visibilitychange', sync)
   contrast.addEventListener('change', sync)
   reduce.addEventListener('change', () => {
     pause(reduce.matches)
     document.dispatchEvent(new Event('motionchange'))
   })
+  root.classList.toggle('paused', paused)
   return {
     get paused() {
       return paused

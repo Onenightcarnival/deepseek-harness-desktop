@@ -180,10 +180,12 @@ test('语言、主题及托盘联动', () => {
   const hidden = { trayIcon: false, minimizeToTray: true, startMinimized: true, closeToTray: true, theme: 'invalid' }
   assert.deepEqual(preferences(hidden), {
     trayIcon: false, minimizeToTray: false, startMinimized: false, closeToTray: false, keepAwake: false,
-    openAtLogin: false, skipWelcome: true, language: 'system', theme: 'system',
+    openAtLogin: false, skipWelcome: true, experimentalAppearance: false, language: 'system', theme: 'system',
   })
   assert.equal(preferences({ startMinimized: true }).startMinimized, true)
   assert.equal(preferences({ skipWelcome: false }).skipWelcome, false)
+  assert.equal(preferences().experimentalAppearance, false)
+  assert.equal(preferences({ experimentalAppearance: 'true' }).experimentalAppearance, false)
 })
 
 test('更新按版本号选择 Windows Launcher，跳过旧壳、草稿和不含安装包的版本', async () => {

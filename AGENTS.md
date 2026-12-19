@@ -60,7 +60,8 @@
 | `tauri.js` | 前端命令白名单、官方客户端安装与启动器更新进度订阅 |
 | `installer-ui.js`、`catalog-icons.js` | 客户端安装交互、安装源选择、精选插件图标 |
 | `mark.svg`、`launcher.ico`、`launcher.icns`、`launcher.png` | 侧栏鲸鱼标志与同源的 Windows、macOS 多尺寸图标 |
-| `whalesong.js`、`currents.js` | 鲸歌近景剪影与粒子渲染、侧栏波纹、明暗转场和动画调度 |
+| `whalesong.js`、`currents.js` | 鲸歌近景剪影与粒子渲染、侧栏波纹、明暗转场和两种外观的动画调度 |
+| `azure.js`、`azure.css`、`azure-*.webp` | 实验性原画外观、昼夜背景、角色立绘、鲸鱼和海面动效 |
 | `profile-worker.js`、`desktop.js` | profile 事务、CLI 参数校验、代理环境和插件操作 |
 | `desktop-settings.js`、`update-policy.js` | 账号与日志设置、共享覆盖检测、常规更新源和设置页扩展 |
 | `profile-environment.js`、`environment-ui.js` | pnpm 工作区、构建授权、依赖重装和备份恢复 |
@@ -91,6 +92,7 @@
 - **平台**　平台差异集中在 `platform` 模块。新增平台行为时两个实现同步提供同名接口，并更新 `platform/mod.rs` 的接口清单。
 - **窗口**　生产版单实例，测试版隔离运行。窗口按钮独立于内容滚动和业务操作锁。关闭事件统一经 `CloseRequested` 处理托盘行为。macOS 使用系统窗口按钮，应用菜单的退出与托盘退出走同一检查。
 - **拖动**　Windows 的标题栏和品牌区使用 WebView2 原生拖动区域，右侧按钮组和模态对话框除外。macOS 和不支持原生拖动区域的 WebView2 使用 Tauri 拖动标记。
+- **外观**　仅 `general.experimentalAppearance` 为布尔值 `true` 时启用原画。立绘和海景随应用打包，首次启用时加载。两种外观共用明暗设置、暂停状态和动画时钟。
 - **命令**　仅接受本地 `main` 窗口请求，发布构建校验页面来源。前端无文件系统、Shell 或任意命令执行权限。新增动作同步检查前端白名单、Rust 分发和参数校验。
 - **运行时**　主程序内嵌 profile 模块，按操作调用官方运行时。参数、备份和凭据通过匿名管道传递。插件来源作为独立 CLI 参数传入。
 - **欢迎页**　Windows 仅检查本次创建的客户端进程的首个可见窗口，使用 UI Automation 按控件 ID 选择「添加 API Key → 稍后配置」。不读取输入框，不写入凭据。

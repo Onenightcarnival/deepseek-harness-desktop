@@ -12,8 +12,12 @@ require('./tauri-web.cjs')
 const dir = path.resolve(root, 'src-tauri', conf.build.frontendDist)
 const assets = new Set(fs.readdirSync(dir))
 const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8')
-const styles = fs.readFileSync(path.join(dir, 'style.css'), 'utf8')
+const styles = ['style.css', 'migration.css', 'azure.css'].map(file => fs.readFileSync(path.join(dir, file), 'utf8')).join('\n')
 assert.ok(assets.has('whalesong.js'))
+for (const scene of ['day', 'night', 'portrait']) {
+  const image = fs.readFileSync(path.join(dir, 'azure-' + scene + '.webp'))
+  assert.equal(image.toString('ascii', 8, 12), 'WEBP')
+}
 assert.match(html, /<img [^>]*src="mark\.svg"/)
 assert.ok(!assets.has('whale-dark.webp') && !assets.has('whale-light.webp'))
 assert.doesNotMatch(html, /id="(?:grain|fit)"/)

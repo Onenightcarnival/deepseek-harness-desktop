@@ -1,6 +1,9 @@
 'use strict'
 
 const copy = {
+  experimentalAppearance: ['实验性外观 · 鲸歌原画', 'Experimental appearance · Whalesong artwork'],
+  viewPortrait: ['欣赏完整立绘', 'View full artwork'], closePortrait: ['返回启动器', 'Back to Launcher'],
+  playWhale: ['逗逗小鲸鱼', 'Play with the whale'],
   ...window.migrationView.copy,
   ...window.environmentView.copy,
   ...window.setupView.copy,
@@ -168,20 +171,42 @@ function motionLabel() {
   actionLabel('motion', paused ? 'resumeMotion' : 'pauseMotion')
 }
 
-/** 顶栏与设置页共用已保存的主题。 */
+/** 原画外观和明暗主题独立保存。 */
 function appearance() {
   if (!state) return
-  const mode = state.general.theme
+  const { theme: mode, experimentalAppearance = false } = state.general
   const dark = mode === 'dark' || (mode === 'system' && systemDark.matches)
-  window.currents.theme(dark ? 'dark' : 'light')
+  window.currents.theme(dark ? 'dark' : 'light', experimentalAppearance)
+  $('skin').setAttribute('aria-checked', String(experimentalAppearance))
+  actionLabel('skin', 'experimentalAppearance')
+  if (experimentalAppearance) {
+    actionLabel('whale', 'playWhale')
+    actionLabel('portraitBtn', $('viewer').open ? 'closePortrait' : 'viewPortrait')
+    $('portraitBtn').onclick = togglePortrait
+    $('viewer').setAttribute('aria-label', t('viewPortrait'))
+  }
+  for (const row of shortcuts) {
+    row.classList.toggle('jump', experimentalAppearance)
+    if (experimentalAppearance) {
+      row.setAttribute('role', 'button')
+      row.tabIndex = 0
+    } else {
+      row.removeAttribute('role')
+      row.removeAttribute('tabindex')
+    }
+  }
   document.querySelector('[name=theme]').value = mode
   actionLabel('flip', dark ? 'useLight' : 'useDark')
   motionLabel()
 }
 
+function lockAppearance(busy = pending) {
+  for (const id of ['skin', 'flip']) $(id).disabled = busy || !state || $('general').inert
+}
+
 function setBusy(busy) {
   for (const area of document.querySelectorAll('nav, #pageActions, main')) area.inert = busy
-  $('flip').disabled = busy || !state || $('general').inert
+  lockAppearance(busy)
 }
 
 function windowLabels() {
@@ -337,7 +362,7 @@ async function runUpdate(action) {
 async function changeGeneral(field) {
   const value = field.type === 'checkbox' ? field.checked : field.value
   $('general').inert = true
-  $('flip').disabled = true
+  lockAppearance()
   message('')
   try {
     const result = await call('saveGeneral', { ...state.general, [field.name]: value })
@@ -346,8 +371,8 @@ async function changeGeneral(field) {
     message(t(err.message), true)
   } finally {
     $('general').inert = false
-    $('flip').disabled = pending
-    if (field.name === 'theme') appearance()
+    lockAppearance()
+    if (field.name === 'theme' || field.name === 'experimentalAppearance') appearance()
     else render()
   }
 }
@@ -481,8 +506,8 @@ async function run(key, args = [], next = page) {
       message(Object.hasOwn(copy, err.message) ? t(err.message) : t('migrationFailed'), true)
     } else message(t(err.message), true)
   } finally {
-    setBusy(false)
     pending = false
+    setBusy(false)
   }
 }
 
@@ -494,6 +519,34 @@ $('motion').onclick = () => {
 }
 document.addEventListener('motionchange', motionLabel)
 systemDark.addEventListener('change', appearance)
+$('skin').onclick = () => changeGeneral({ name: 'experimentalAppearance', value: !state.general.experimentalAppearance })
+const shortcuts = [$('proxyMode').parentElement, $('count').parentElement]
+for (const row of shortcuts) {
+  row.onclick = () => {
+    if (row.classList.contains('jump')) run('', [], row === shortcuts[0] ? 'network' : 'plugins')
+  }
+  row.onkeydown = (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      row.click()
+    }
+  }
+}
+
+function togglePortrait() {
+  const viewer = $('viewer')
+  if (viewer.open) return viewer.close()
+  viewer.append($('azure'))
+  actionLabel('portraitBtn', 'closePortrait')
+  viewer.showModal()
+  $('portraitBtn').focus()
+}
+$('viewer').onclick = (event) => { if (event.target.id === 'azure') $('viewer').close() }
+$('viewer').onclose = () => {
+  document.querySelector('.hero').prepend($('azure'))
+  actionLabel('portraitBtn', 'viewPortrait')
+  $('portraitBtn').focus({ preventScroll: true })
+}
 $('flip').onclick = () => changeGeneral({
   name: 'theme', value: document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark',
 })

@@ -7,6 +7,7 @@ function preferences(raw = {}) {
     openAtLogin: raw.openAtLogin === true,
     keepAwake: raw.keepAwake === true,
     skipWelcome: raw.skipWelcome !== false,
+    experimentalAppearance: raw.experimentalAppearance === true,
     language: ['zh', 'en'].includes(raw.language) ? raw.language : 'system',
     theme: ['light', 'dark'].includes(raw.theme) ? raw.theme : 'system',
     trayIcon,

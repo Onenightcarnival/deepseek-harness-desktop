@@ -89,6 +89,16 @@ header h1::after {content:"";width:1px;height:15px;background:#999;transform:rot
 header button {height:36px;width:36px;padding:0;border:0;background:transparent}
 header .row {gap:5px}
 header .row svg {height:18px;width:18px}
+#skin {width:63px;gap:7px}
+#skin span {width:27px;height:15px;padding:2px;border-radius:10px;background:light-dark(#9da2ac,#687589)}
+#skin span::before {content:"";display:block;width:11px;height:11px;border-radius:50%;background:white;transition:transform .16s}
+#skin[aria-checked=true] span {background:var(--action)}
+#skin[aria-checked=true] span::before {transform:translateX(12px)}
+#skin[aria-checked=true] svg {color:var(--accent)}
+@media (forced-colors:active) {
+  #skin span {background:Canvas;outline:1px solid ButtonText}
+  #skin span::before {background:ButtonText}
+}
 #appearanceActions {margin-left:auto}
 #appearanceActions::after {content:"";width:1px;height:16px;background:var(--line);margin:0 10px 0 5px}
 #motion svg {stroke-width:2.7}

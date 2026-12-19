@@ -10,6 +10,7 @@ const output = path.join(root, 'staging', 'tauri-web')
 const files = [
   'index.html', 'tauri.js', 'ui.js', 'installer-ui.js', 'environment-ui.js', 'migration-ui.js',
   'currents.js', 'whalesong.js', 'catalog-icons.js', 'style.css', 'migration.css', 'mark.svg',
+  'azure.css', 'azure.js', 'azure-portrait.webp', 'azure-day.webp', 'azure-night.webp',
 ]
 
 fs.mkdirSync(output, { recursive: true })

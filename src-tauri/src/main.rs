@@ -272,6 +272,15 @@ impl Host {
         *self.client.lock().unwrap() = Some(client);
         Ok(())
     }
+    /// 每次启动从已保存的配置恢复转发规则。客户端只接收当前回环端口。
+    fn launch_proxy(&self) -> Result<Option<u16>> {
+        let saved = self.paths.load()?["proxy"].take();
+        let config = self.paths.proxy(&saved)?;
+        let port = (config["mode"] != "none").then_some(self.proxy.port);
+        self.settings.lock().unwrap()["proxy"] = saved;
+        self.proxy.replace(config);
+        Ok(port)
+    }
     fn launch(self: &Arc<Self>, app: &AppHandle, focus: bool) -> Result<()> {
         let c = self.current()?;
         let running = platform::running(&c.exe)?;
@@ -280,10 +289,10 @@ impl Host {
             "{}",
             if running { "alreadyRunning" } else { "refresh" }
         );
+        let port = self.launch_proxy()?;
         if !focus {
             self.worker(app, &c, "prepare", json!([]))?;
         }
-        let port = (self.proxy.config()["mode"] != "none").then_some(self.proxy.port);
         let mut child = c.launch(&self.paths.home, port)?;
         if !focus {
             self.launched.store(true, SeqCst);
@@ -425,11 +434,15 @@ impl Host {
             "testProxy" => {
                 let res = self
                     .proxy
-                    .client(10, true)?
-                    .get("https://api.github.com/zen")
-                    .send()?
-                    .error_for_status()?;
-                return Ok(json!(format!("GitHub · HTTP {}", res.status().as_u16())));
+                    .client(10, false)?
+                    .get("https://registry.npmjs.org/-/ping")
+                    .send()
+                    .map_err(|_| anyhow!("npmUnavailable"))?;
+                ensure!(res.status().is_success(), "npmUnavailable");
+                return Ok(json!(format!(
+                    "registry.npmjs.org · HTTP {}",
+                    res.status().as_u16()
+                )));
             }
             "profile" => open_folder(&self.paths.home.join("profiles/desktop"))?,
             "environmentFolder" => {
@@ -529,6 +542,38 @@ impl Host {
         }
         Ok(Value::Null)
     }
+}
+
+#[test]
+fn launch_reapplies_saved_proxy_without_resaving() {
+    let root = tempfile::tempdir().unwrap();
+    let host = Host::new(Paths {
+        data: root.path().join("data"),
+        home: root.path().join("home"),
+        legacy: root.path().join("legacy"),
+    })
+    .unwrap();
+    assert_eq!(host.launch_proxy().unwrap(), None);
+    let manual = json!({
+        "mode":"manual", "host":"127.0.0.1", "port":7890,
+        "login":"demo", "password":"fixture-secret", "bypass":"*.example.com"
+    });
+    let saved = json!({"proxy":config::encoded(&manual).unwrap()});
+    host.paths.save(&saved).unwrap();
+    for _ in 0..2 {
+        host.proxy.replace(json!({"mode":"none"}));
+        assert_eq!(host.launch_proxy().unwrap(), Some(host.proxy.port));
+        assert_eq!(host.proxy.config(), proxy::normalize(&manual).unwrap());
+        assert_eq!(host.paths.load().unwrap()["proxy"], saved["proxy"]);
+    }
+    host.paths
+        .save(&json!({"proxy":{"mode":"system"}}))
+        .unwrap();
+    assert_eq!(host.launch_proxy().unwrap(), Some(host.proxy.port));
+    assert_eq!(host.proxy.config(), json!({"mode":"system"}));
+    host.paths.save(&json!({"proxy":{"mode":"none"}})).unwrap();
+    assert_eq!(host.launch_proxy().unwrap(), None);
+    assert_eq!(host.proxy.config(), json!({"mode":"none"}));
 }
 
 fn open_folder(path: &Path) -> Result<()> {

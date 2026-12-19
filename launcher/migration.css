@@ -22,8 +22,10 @@ main:has(#migration:not([hidden]))>output {flex:none;width:100%}
 .migrationRow strong {font-weight:550}
 .migrationRow small {font-size:12px;margin-top:3px}
 .migrationTag {color:var(--muted);font-size:12px;max-width:33%;text-align:right}
-.migrationRow input,.riskCheck input {flex:none;width:16px;height:16px;margin:0;padding:0;accent-color:var(--accent)}
-.migrationRow:has(input:enabled),.riskCheck,.riskCheck input,.migrationRow input:enabled {cursor:pointer}
+.migrationSelectAll {display:flex;gap:8px;padding:5px 0;align-items:center}
+.migrationSelectAll:has(input:disabled) {opacity:.55}
+.migrationRow input,.migrationSelectAll input,.riskCheck input {flex:none;width:16px;height:16px;margin:0;padding:0;accent-color:var(--accent)}
+.migrationRow:has(input:enabled),.migrationSelectAll:has(input:enabled),.migrationSelectAll input:enabled,.riskCheck,.riskCheck input,.migrationRow input:enabled {cursor:pointer}
 .migrationRow:has(input:enabled):hover strong {color:var(--accent)}
 .migrationActions {flex:none;flex-wrap:wrap;border:1px solid var(--line);border-radius:13px;padding:10px 14px;background:var(--panel)}
 .migrationActions .grow {flex:1 0 auto}

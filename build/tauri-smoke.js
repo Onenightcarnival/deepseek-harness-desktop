@@ -28,6 +28,37 @@
     check(!find('#notice').classList.contains('error'), key + ' ' + find('#notice').innerText)
   }
   const native = action => window.__TAURI__.core.invoke('launcher', { name: 'smokeWindow', args: [action] })
+  function checkMigrationSelection() {
+    const rows = [
+      { id: 0, group: 'plugins', label: 'plugin', status: 'new', risk: 'autoReview' },
+      { id: 1, group: 'agent', label: 'goal', status: 'conflict' },
+      { id: 2, group: 'proxy', label: 'proxy', status: 'same' },
+    ]
+    const view = window.migrationView
+    const render = (guard, backup) => {
+      find('#migration').replaceChildren()
+      view.render({
+        scan: { rows, backup, stats: { total: 0 }, warnings: [] },
+        state: { zh: true }, guard, t: key => view.copy[key]?.[0] ?? key,
+      })
+      return find('.migrationSelectAll input')
+    }
+    const all = render()
+    const boxes = [...document.querySelectorAll('.migrationRow input')]
+    const review = find('.migrationActions .primary')
+    check(!all.checked && review.disabled && boxes[2].disabled, 'migration defaults')
+    boxes[0].click()
+    check(all.indeterminate && !review.disabled, 'migration partial')
+    all.click()
+    check(all.checked && !all.indeterminate && boxes[0].checked && boxes[1].checked && !boxes[2].checked, 'migration all')
+    review.click()
+    check(find('#migrationConfirm .primary').disabled && document.querySelectorAll('.riskCheck').length === 2, 'migration confirmations')
+    find('#migrationConfirm').close()
+    all.click()
+    check(review.disabled && boxes.every(box => !box.checked), 'migration clear')
+    check(render('quitDesktop').disabled && render('', { pending: true, time: 0 }).disabled, 'migration locked')
+    find('#migration').replaceChildren()
+  }
   const finish = result => window.__TAURI__.core.invoke('launcher', { name: 'smokeResult', args: [result] })
   try {
     await wait(() => !find('main').inert && !!find('#state').dataset.state, 'boot')
@@ -124,6 +155,7 @@
     await page('environment')
     await page('migration')
     check(first.state === 'missing' ? !find('#notice').hidden : !!find('.sessionCheck'), 'session check')
+    if (first.state === 'missing') checkMigrationSelection()
     if (first.state === 'ready') {
       const scan = await api('migrationScan')
       const row = scan.rows.find(r => r.label === 'goal')
@@ -155,6 +187,7 @@
     find('main').scrollTop = 300
     check(find('header').getBoundingClientRect().top === top, 'fixed window controls')
     await page('network')
+    check(find('#test').textContent.includes('npm'), 'npm connection test')
     await api('saveProxy', { mode: 'manual', host: '127.0.0.1', port: 7890, login: 'demo', password: 'fixture-secret' })
     const last = await api('status')
     check(last.proxy.mode === 'manual' && last.proxy.password !== 'fixture-secret', 'proxy')

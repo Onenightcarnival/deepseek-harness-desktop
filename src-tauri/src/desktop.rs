@@ -193,6 +193,20 @@ fn environment(cmd: &mut Command, home: &Path, port: Option<u16>) {
     }
 }
 
+fn launch_command(exe: &Path, home: &Path, port: Option<u16>) -> Command {
+    let mut cmd = Command::new(exe);
+    environment(&mut cmd, home, port);
+    let flag = port
+        .map(|p| format!("--proxy-server=http://127.0.0.1:{p}"))
+        .unwrap_or_else(|| "--no-proxy-server".into());
+    cmd.arg(flag)
+        .current_dir(exe.parent().unwrap())
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    cmd
+}
+
 impl Client {
     pub fn current(&self) -> bool {
         fingerprint(&self.exe, &self.runtime).as_ref() == Some(&self.stamp)
@@ -204,18 +218,7 @@ impl Client {
     }
     pub fn launch(&self, home: &Path, port: Option<u16>) -> Result<std::process::Child> {
         ensure!(self.current(), "refresh");
-        let mut cmd = Command::new(&self.exe);
-        environment(&mut cmd, home, port);
-        let flag = port
-            .map(|p| format!("--proxy-server=http://127.0.0.1:{p}"))
-            .unwrap_or_else(|| "--no-proxy-server".into());
-        Ok(cmd
-            .arg(flag)
-            .current_dir(self.exe.parent().unwrap())
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()?)
+        Ok(launch_command(&self.exe, home, port).spawn()?)
     }
 
     /// 仅运行内嵌的 profile 事务模块，工作结束后释放官方运行时和临时文件。
@@ -268,5 +271,33 @@ impl Client {
         }
         let _ = child.wait();
         result
+    }
+}
+
+#[test]
+fn desktop_and_host_use_the_current_loopback_port() {
+    let exe = Path::new("client").join(EXE);
+    for port in [Some(43101), Some(43102), None] {
+        let command = launch_command(&exe, Path::new("home"), port);
+        let url = port.map(|p| format!("http://127.0.0.1:{p}"));
+        let flag = url.as_ref().map_or_else(
+            || "--no-proxy-server".to_owned(),
+            |s| format!("--proxy-server={s}"),
+        );
+        assert_eq!(command.get_args().collect::<Vec<_>>(), [flag.as_str()]);
+        for name in [
+            "HTTP_PROXY",
+            "HTTPS_PROXY",
+            "npm_config_proxy",
+            "npm_config_https_proxy",
+        ] {
+            assert!(
+                command.get_envs().any(|(key, value)| {
+                    key.eq_ignore_ascii_case(name)
+                        && value == url.as_deref().map(std::ffi::OsStr::new)
+                }),
+                "{name}"
+            );
+        }
     }
 }

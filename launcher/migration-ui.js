@@ -33,6 +33,7 @@ window.migrationView = (() => {
     sourceValue: ['旧版', 'Legacy'], targetValue: ['当前', 'Current'], on: ['开启', 'On'], off: ['关闭', 'Off'],
     diffHelp: ['所选差异项将以旧版设置覆盖当前值。', 'Legacy values will replace the selected conflicting settings.'],
     noneFound: ['未找到可迁移的旧版配置。', 'No legacy settings found.'],
+    selectAll: ['全选可迁移项', 'Select all eligible items'],
     selectCount: ['已选择', 'Selected'], review: ['预览迁移', 'Review changes'], applyMigration: ['备份并迁移', 'Back up and migrate'],
     cancel: ['取消', 'Cancel'], backupTitle: ['最近一次迁移', 'Latest migration'], restoreBackup: ['恢复备份', 'Restore backup'],
     backupHelp: ['迁移前加密备份 · 密钥与命令参数已隐藏', 'Encrypted backup before migration · Secrets and arguments hidden'],
@@ -86,14 +87,26 @@ window.migrationView = (() => {
     const value = v => typeof v === 'boolean' ? t(v ? 'on' : 'off') : ['none', 'system'].includes(v) ? t(v) : v
     const labels = { conflict: 'conflictLabel', exclusive: 'exclusiveStatus', manual: 'manualStatus' }
     const tag = r => t(labels[r.status] || r.status)
-    const selected = new Set()
-    const chosen = () => rows.filter(r => selected.has(r.id))
+    const choices = new Map()
+    const chosen = () => rows.filter(r => choices.get(r.id)?.checked)
+    const locked = !!guard || !!backup?.pending
+    const selectAll = el('label', 'migrationSelectAll')
+    const all = el('input')
+    all.type = 'checkbox'
+    selectAll.append(all, el('span', '', t('selectAll')))
     const summary = el('span', 'grow')
     const go = button(t('review'), () => confirm(false), true)
     const update = () => {
-      go.disabled = !!guard || !selected.size || !!backup?.pending
-      const available = rows.filter(r => ['new', 'conflict'].includes(r.status)).length
-      summary.textContent = t('selectCount') + '  ' + selected.size + ' / ' + available
+      const count = chosen().length
+      all.disabled = locked || !choices.size
+      all.checked = count > 0 && count === choices.size
+      all.indeterminate = count > 0 && count < choices.size
+      go.disabled = locked || !count
+      summary.textContent = t('selectCount') + '  ' + count + ' / ' + choices.size
+    }
+    all.onchange = () => {
+      for (const box of choices.values()) box.checked = all.checked
+      update()
     }
     const alert = (text, error) => root.append(el('div', 'migrationNote' + (error ? ' warn' : ''), text))
     const route = el('article', 'route')
@@ -147,12 +160,10 @@ window.migrationView = (() => {
       if (editable) {
         const box = el('input')
         box.type = 'checkbox'
-        box.disabled = !['new', 'conflict'].includes(item.status) || !!backup?.pending
-        box.onchange = () => {
-          if (box.checked) selected.add(item.id)
-          else selected.delete(item.id)
-          update()
-        }
+        const eligible = ['new', 'conflict'].includes(item.status)
+        box.disabled = locked || !eligible
+        if (eligible) choices.set(item.id, box)
+        box.onchange = update
         row.append(box)
       }
       row.append(content, el('span', 'migrationTag ' + item.status, tag(item)))
@@ -169,7 +180,7 @@ window.migrationView = (() => {
       root.append(list)
     }
     const actions = el('div', 'row migrationActions')
-    actions.append(summary, button(t('retryScan'), () => run(null)), go)
+    actions.append(selectAll, summary, button(t('retryScan'), () => run(null)), go)
     if (rows.length) page.append(actions)
     update()
 
@@ -179,7 +190,7 @@ window.migrationView = (() => {
       const submit = button(t(restore ? 'restoreBackup' : 'applyMigration'), () => {
         dialog.close()
         if (restore) run('migrationRestore', [backup.id, backup.autoReview])
-        else run('migrationApply', [{ token: scan.token, ids: [...selected], confirmed: true, autoConfirmed: auto }])
+        else run('migrationApply', [{ token: scan.token, ids: items.map(item => item.id), confirmed: true, autoConfirmed: auto }])
       }, true)
       const auto = items.some(r => r.risk === 'autoReview')
       const checks = []

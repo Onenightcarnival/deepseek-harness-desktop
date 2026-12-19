@@ -62,6 +62,7 @@ const copy = {
   invalidProfile: ['无法读取 desktop 配置，请使用官方客户端检查插件环境。', 'Invalid desktop profile. Check plugins in Desktop.'],
   invalidClient: ['请选择包含内置 CLI 的官方客户端，旧桌面壳不适用。', 'Select the official Desktop with its bundled CLI. The old shell is unsupported.'],
   managed: ['代理转发中，需保持启动器运行', 'Proxy active. Keep Launcher running.'],
+  restartForProxy: ['请完全退出客户端，刷新后从这里启动以应用已保存的代理。', 'Quit Desktop fully, refresh, then launch it here to apply the saved proxy.'],
   installed: ['已安装的插件', 'Installed plugins'], empty: ['暂无外部插件', 'No external plugins'], open: ['打开目录', 'Open folder'],
   archive: ['从 .tgz 安装', 'Install .tgz'], folder: ['链接本地目录', 'Link folder'], add: ['安装', 'Install'], remove: ['移除', 'Remove'],
   confirmRemove: ['确认移除此插件？', 'Remove this plugin?'], invalidPackage: ['请输入有效的 npm 包名和可选版本。', 'Enter an npm package name with an optional version.'],
@@ -72,7 +73,8 @@ const copy = {
   conflict: ['全家桶与独立插件互斥，请先在插件管理中移除冲突的包。', 'Remove conflicting packages first. The bundle and standalone modules are mutually exclusive.'],
   mode: ['代理模式', 'Proxy mode'], none: ['直连', 'Direct'], system: ['系统代理', 'System proxy'], manual: ['手动 HTTP 代理', 'Manual HTTP proxy'],
   host: ['主机', 'Host'], port: ['端口', 'Port'], bypass: ['直连地址', 'Bypass'], login: ['用户名（可选）', 'Username (optional)'],
-  password: ['密码', 'Password'], save: ['保存', 'Save'], test: ['测试已保存的连接', 'Test saved connection'],
+  password: ['密码', 'Password'], save: ['保存', 'Save'], test: ['测试 npm 连接', 'Test npm connection'],
+  npmUnavailable: ['无法连接 npm 官方源，请检查网络和已保存的代理。', 'Cannot reach the npm registry. Check the network and saved proxy.'],
   passwordHint: ['密码由当前 Windows 账户加密保存', 'Encrypted for the current Windows account'],
   proxySaved: ['代理已保存，下次启动客户端生效', 'Proxy saved for the next Desktop launch'],
   invalidProxy: ['请检查代理主机和端口。', 'Check the proxy host and port.'], proxyUnavailable: ['本地代理不可用', 'Local proxy unavailable'],
@@ -241,7 +243,8 @@ function render() {
   $('state').textContent = t(state.state)
   $('state').dataset.state = state.state
   $('version').textContent = state.version ? 'v' + state.version : ''
-  hint($('hint'), state.state === 'unknown' ? 'unknownProcess' : state.managed && 'managed')
+  const proxyHint = state.managed ? 'managed' : state.state === 'running' && state.proxy.mode !== 'none' && 'restartForProxy'
+  hint($('hint'), state.state === 'unknown' ? 'unknownProcess' : proxyHint)
   window.setupView.render(state)
   $('location').textContent = state.exe || '—'
   $('dir').textContent = state.profile.dir

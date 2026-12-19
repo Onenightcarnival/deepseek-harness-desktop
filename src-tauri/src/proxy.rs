@@ -91,7 +91,11 @@ impl Proxy {
             let Ok(server) = TcpListener::from_std(listener) else {
                 return;
             };
-            while let Ok((mut stream, _)) = server.accept().await {
+            loop {
+                let Ok((mut stream, _)) = server.accept().await else {
+                    tokio::time::sleep(Duration::from_millis(100)).await;
+                    continue;
+                };
                 let config = proxy.config();
                 tokio::spawn(async move {
                     if let Ok(Ok(mut upstream)) =

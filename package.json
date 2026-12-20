@@ -24,7 +24,8 @@
     "@tauri-apps/cli": "2.13.1",
     "esbuild": "0.28.2",
     "eslint-plugin-sonarjs": "^4.2.2",
-    "oxlint": "1.81.0"
+    "oxlint": "1.81.0",
+    "sharp": "0.35.6"
   },
   "repository": {
     "type": "git",
@@ -33,7 +34,7 @@
   "packageManager": "npm@10.9.3",
   "dependencies": {
     "semver": "^7.8.5",
-    "yaml": "^2.9.1",
-    "tar": "^7.5.22"
+    "tar": "^7.5.22",
+    "yaml": "^2.9.1"
   }
 }

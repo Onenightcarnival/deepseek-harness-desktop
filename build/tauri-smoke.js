@@ -158,23 +158,31 @@
       find('header').dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, detail: 2 }))
       await wait(() => find('#maximize').title === '最大化', 'double click restore')
     }
-    await page('settings')
-    const skinTheme = find('#skinTheme')
-    check([...skinTheme.options].map(o => o.textContent).join() === '官方默认,鲸歌1,鲸歌2', 'client skin labels')
-    check(skinTheme.value === 'default' && skinTheme.disabled === (first.state !== 'ready'), 'client skin default')
+    await page('skins')
+    const skinCards = [...document.querySelectorAll('#skinGrid article')]
+    const skinCard = scene => find('#skinGrid [data-skin=' + scene + ']')
+    check(find('nav [data-page=skins]').nextElementSibling === find('nav [data-page=settings]'), 'client skin page')
+    check(find('#title').textContent === '客户端皮肤' && !find('#skinTheme'), 'client skin title')
+    check(skinCards.map(card => card.querySelector('h3').textContent).join() === '官方默认,鲸歌1,鲸歌2', 'client skin labels')
+    check(skinCards.every(card => card.classList.contains('active') === (card.dataset.skin === 'default')), 'client skin default')
+    check(skinCards.every(card => card.querySelector('button').disabled === (first.state !== 'ready')), 'client skin guard')
+    check(find('#skins .guard').hidden === (first.state === 'ready'), 'client skin hint')
+    await wait(() => [...document.querySelectorAll('#skinGrid img')].every(image => image.naturalWidth === 660), 'client skin previews')
     check((await window.launcher.setSkinTheme('file:other.tgz')).error === 'Forbidden', 'skin whitelist')
     if (first.state === 'ready' && first.version.startsWith('0.3.')) {
       const theme = root.dataset.theme
       for (const scene of ['lookback', 'strait', 'default']) {
-        skinTheme.value = scene
-        skinTheme.dispatchEvent(new Event('change', { bubbles: true }))
+        skinCard(scene).querySelector('button').click()
         await wait(() => !find('main').inert, 'switch skin')
         const status = await api('status')
         check(status.profile.skinTheme === scene, scene + ' ' + find('#notice').textContent)
         check(status.profile.plugins.length === (scene === 'default' ? 0 : 1), 'single skin package')
         check(root.dataset.theme === theme && !status.general.experimentalAppearance, 'independent client skin')
+        check(skinCards.every(card => card.classList.contains('active') === (card === skinCard(scene))), 'active skin card')
+        check(skinCard(scene).querySelector('button').hidden && !skinCard(scene).querySelector('.tag').hidden, 'active skin state')
       }
     }
+    await page('settings')
     const skipWelcome = find('#desktopControls [name=skipWelcome]')
     check(skipWelcome && document.querySelectorAll('[name=skipWelcome]').length === 1, 'welcome in Official Desktop')
     check(!!skipWelcome.offsetWidth === !mac, 'welcome preference platform')

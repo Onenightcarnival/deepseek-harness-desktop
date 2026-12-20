@@ -27,6 +27,7 @@
     <button data-page="plugins"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 17h7m-3.5-3.5v7"/></svg><span data-t="plugins"></span></button>
     <button data-page="environment"><svg viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg><span data-t="environment"></span></button>
     <button data-page="network"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4" ry="9.5"/><path d="M3 12h18"/></svg><span data-t="network"></span></button>
+    <button data-page="skins"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m3 16 5-5 4 4 3-3 6 6"/><circle cx="15.5" cy="9" r="1.5"/></svg><span data-t="skins"></span></button>
     <button data-page="settings"><svg viewBox="0 0 24 24"><path d="M4 6h7m4 0h5M4 12h3m4 0h9M4 18h9m4 0h3"/><circle cx="13" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="15" cy="18" r="2"/></svg><span data-t="settings"></span></button>
     <button data-page="migration" id="migrationNav" hidden><svg viewBox="0 0 24 24"><path d="M3 7h17l-4-4m5 14H4l4 4"/></svg><span data-t="migration"></span></button>
   </nav>
@@ -138,6 +139,23 @@
     <div class="row"><span class="grow" id="match"></span><button id="releases" class="link">GitHub ↗</button></div>
     <p class="guard"></p><div id="catalog"></div>
   </section>
+  <section id="skins" hidden>
+    <p class="guard" hidden></p>
+    <div id="skinGrid">
+      <article class="card" data-skin="default">
+        <div class="preview" aria-hidden="true"><div><i></i><b></b></div><div><i></i><b></b></div></div>
+        <div class="row"><h3 class="grow" data-t="skinDefault"></h3><span class="tag" data-t="skinActive" hidden></span><button data-t="skinApply"></button></div>
+      </article>
+      <article class="card" data-skin="lookback">
+        <div class="preview" aria-hidden="true"><div><img src="skin-lookback-day.webp" alt="" loading="lazy" draggable="false"><b></b></div><div><img src="skin-lookback-night.webp" alt="" loading="lazy" draggable="false"><b></b></div></div>
+        <div class="row"><h3 class="grow" data-t="skinLookback"></h3><span class="tag" data-t="skinActive" hidden></span><button data-t="skinApply"></button></div>
+      </article>
+      <article class="card" data-skin="strait">
+        <div class="preview" aria-hidden="true"><div><img src="skin-strait-day.webp" alt="" loading="lazy" draggable="false"><b></b></div><div><img src="skin-strait-night.webp" alt="" loading="lazy" draggable="false"><b></b></div></div>
+        <div class="row"><h3 class="grow" data-t="skinStrait"></h3><span class="tag" data-t="skinActive" hidden></span><button data-t="skinApply"></button></div>
+      </article>
+    </div>
+  </section>
   <section id="settings" hidden>
     <div id="general">
       <article class="options" id="desktopControls">
@@ -156,13 +174,7 @@
         <label><span data-t="theme"></span><select name="theme">
           <option value="system" data-t="auto"></option><option value="light" data-t="light"></option><option value="dark" data-t="dark"></option>
         </select></label>
-        <label><span data-t="skinTheme"></span><select id="skinTheme" aria-describedby="skinHint">
-          <option value="default" data-t="skinDefault"></option>
-          <option value="lookback" data-t="skinLookback"></option>
-          <option value="strait" data-t="skinStrait"></option>
-        </select></label>
         <label><span data-t="showMigration"></span><input type="checkbox" role="switch" id="showMigration"></label>
-        <p class="guard" id="skinHint" hidden></p>
       </article>
       <article class="options">
         <h3><svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v10M6.5 5a9 9 0 1 0 11 0"/></svg><span data-t="startup"></span></h3>

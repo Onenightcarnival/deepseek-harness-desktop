@@ -217,7 +217,30 @@ form+div,#proxy .row {margin-top:15px}
 #general h3 {padding:16px 0 8px}
 #general h3 svg {color:var(--accent)}
 #general .options {padding-bottom:6px}
-#skinHint {font-size:12px;margin:6px 0 10px}
+#skins .guard {margin:0 0 14px}
+#skinGrid {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(225px,100%),1fr));gap:14px}
+#skinGrid .card {padding:10px 10px 12px}
+#skinGrid .card.active {border-color:var(--action);box-shadow:0 0 0 1px var(--action)}
+#skinGrid .row {min-height:34px;margin:0 6px 0 8px;padding:0;border:0;flex-wrap:nowrap}
+#skinGrid h3 {display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#skinGrid .tag {display:flex;align-items:center;gap:8px;flex:none;font-size:13px}
+#skinGrid .tag::before {content:"";width:5px;height:9px;margin-bottom:3px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.preview {position:relative;aspect-ratio:3/2;margin-bottom:12px;border-radius:10px;overflow:hidden;background:var(--subtle)}
+.preview>div {position:absolute;inset:0;background:linear-gradient(#fff,#f3f3f3)}
+.preview>div+div {background:linear-gradient(#1a1b1f,#121316);clip-path:polygon(0 0,46% 0,30% 100%,0 100%)}
+.preview::after {content:"";position:absolute;top:-12%;bottom:-12%;left:38%;width:1.5px;background:#ffffffd9;box-shadow:0 0 6px #0005;transform:rotate(13.5deg)}
+.preview img {width:100%;height:100%;object-fit:cover}
+.preview i {position:absolute;inset:0 auto 0 0;width:20%;background:#00000009;border-right:1px solid #00000012;color:#000}
+.preview i::before {content:"";position:absolute;left:18%;right:22%;top:16%;height:3px;border-radius:2px;background:currentColor;opacity:.22;box-shadow:0 10px,0 20px,0 30px}
+.preview div+div i {background:#ffffff0a;border-color:#ffffff14;color:#fff}
+.preview b {position:absolute;left:50%;top:63%;width:40%;height:14%;transform:translate(-50%,-50%);border:1px solid #0000001a;border-radius:8px;background:#fffffff2;box-shadow:0 3px 10px #00102a24}
+.preview i+b {left:60%}
+.preview b::before {content:"";position:absolute;left:8%;top:50%;width:38%;height:3px;border-radius:2px;background:#0003;transform:translateY(-50%)}
+.preview b::after {content:"";position:absolute;right:6%;top:50%;height:52%;aspect-ratio:1;border-radius:50%;background:#1b1b1b;transform:translateY(-50%)}
+.preview div+div b {border-color:#ffffff26;background:#161c33f2}
+.preview div+div i+b {background:#2a2b30f2}
+.preview div+div b::before {background:#fff4}
+.preview div+div b::after {background:#f1f1f1}
 #general .options label {min-height:47px;padding-block:6px}
 #desktopHint {margin:0;padding:10px 0 6px;border-top:1px solid var(--subtle)}
 @container (width < 640px) {

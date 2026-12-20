@@ -32,6 +32,14 @@ for (const scene of scenes) {
   assert.equal(script.split('data:image/webp;base64,').length, 3)
   assert.doesNotMatch(script, /\[data-conversation-scroll\]::after|padding-inline-(start|end)/)
 }
+const { previews } = require('./skin-previews.cjs')
+assert.equal(previews.length, scenes.length * 2)
+for (const file of previews) {
+  const image = fs.readFileSync(path.join(dir, file))
+  assert.equal(image.toString('ascii', 8, 12), 'WEBP')
+  assert.ok(image.length < 48 * 1024, file)
+  assert.ok(html.includes('src="' + file + '"'), file)
+}
 for (const scene of ['day', 'night', 'portrait']) {
   const image = fs.readFileSync(path.join(dir, 'azure-' + scene + '.webp'))
   assert.equal(image.toString('ascii', 8, 12), 'WEBP')

@@ -82,8 +82,9 @@
 | [package.json](package.json)、[Cargo.toml](src-tauri/Cargo.toml) | npm 命令、应用版本、依赖和 Rust 构建特性 |
 | [tauri.conf.json](src-tauri/tauri.conf.json)、[hooks.nsh](src-tauri/hooks.nsh) | 窗口能力、NSIS、旧启动器识别、快捷方式和自启项归属检查 |
 | [tauri.macos.conf.json](src-tauri/tauri.macos.conf.json) | macOS 的系统标题栏、应用包图标、最低系统版本和临时签名 |
-| [desktop-skins.cjs](build/desktop-skins.cjs) | 生成回望和海峡两个同名插件包，随主程序内嵌 |
-| [tauri-web.cjs](build/tauri-web.cjs) | 复制前端白名单至 `staging/tauri-web`，将 profile 事务打包为 `staging/profile-worker.cjs` |
+| [desktop-skins.cjs](build/desktop-skins.cjs) | 生成鲸歌1 和鲸歌2 两个同名插件包，随主程序内嵌 |
+| [skin-previews.cjs](build/skin-previews.cjs) | 用 sharp 将两套皮肤的昼夜插画缩小为「客户端皮肤」卡片的预览图 |
+| [tauri-web.cjs](build/tauri-web.cjs) | 复制前端白名单并生成皮肤预览图至 `staging/tauri-web`，将 profile 事务打包为 `staging/profile-worker.cjs` |
 | [launcher-art.cjs](build/launcher-art.cjs) | 从侧栏标志生成 ICO、ICNS 和 PNG。ICO 在 24 px 及以下减少留白，macOS 图标按系统规格留边 |
 | [tauri-dist.cjs](build/tauri-dist.cjs) | 按平台选择 NSIS 或应用包，启用 `custom-protocol` 特性 |
 | [tauri-package.cjs](build/tauri-package.cjs) | 核验图标，Windows 命名安装器和免安装版，macOS 用 `hdiutil` 生成磁盘映像，计算 SHA-256 |
@@ -99,7 +100,7 @@
 - **窗口**　生产版单实例，测试版隔离运行。窗口按钮独立于内容滚动和业务操作锁。关闭事件统一经 `CloseRequested` 处理托盘行为。macOS 使用系统窗口按钮，应用菜单的退出与托盘退出走同一检查。
 - **拖动**　Windows 的标题栏和品牌区使用 WebView2 原生拖动区域，右侧按钮组和模态对话框除外。macOS 和不支持原生拖动区域的 WebView2 使用 Tauri 拖动标记。
 - **外观**　仅 `general.experimentalAppearance` 为布尔值 `true` 时启用原画。立绘和海景随应用打包，首次启用时加载。两种外观共用明暗设置、暂停状态和动画时钟。
-- **客户端皮肤**　以 desktop profile 的插件声明和安装清单为准。启动器只向官方 CLI 提交内嵌包的本地路径或指定插件名。切换前检查客户端退出状态。
+- **客户端皮肤**　以 desktop profile 的插件声明和安装清单为准。启动器只向官方 CLI 提交内嵌包的本地路径或指定插件名。切换前检查客户端退出状态。「客户端皮肤」页的卡片只提交皮肤标识，预览图在构建时生成。
 - **命令**　仅接受本地 `main` 窗口请求，发布构建校验页面来源。前端无文件系统、Shell 或任意命令执行权限。新增动作同步检查前端白名单、Rust 分发和参数校验。
 - **运行时**　主程序内嵌 profile 模块，按操作调用官方运行时。参数、备份和凭据通过匿名管道传递。插件来源作为独立 CLI 参数传入。
 - **欢迎页**　Windows 仅检查本次创建的客户端进程的首个可见窗口，使用 UI Automation 按控件 ID 选择「添加 API Key → 稍后配置」。不读取输入框，不写入凭据。
@@ -159,7 +160,7 @@
 | `cargo fmt --manifest-path src-tauri/Cargo.toml --check` | Rust 格式，依赖 rustfmt |
 | `npm test` | 前端打包边界、版本一致性、发布契约、官方清单解析、配置、插件环境、迁移与回退 |
 | `npm run test:native` | Rust 安装器、安装源与镜像筛选、更新筛选、精选目录、代理、加密、托盘约束和当前平台的平台层 |
-| `npm run test:ui` | 隔离 WebView 窗口，验证窗口边框与控件、主题、语言、代理、精选页面和模拟更新。Windows 另验证首次显示与托盘恢复后的任务栏图标、原地更新流程。测试版禁止执行更新安装器 |
+| `npm run test:ui` | 隔离 WebView 窗口，验证窗口边框与控件、主题、语言、代理、精选页面、客户端皮肤页和模拟更新。Windows 另验证首次显示与托盘恢复后的任务栏图标、原地更新流程。测试版禁止执行更新安装器 |
 | `npm run dist` | 重新构建生产程序。Windows 生成 NSIS 安装包和免安装版，macOS 生成磁盘映像。`smoke` 特性仅供测试 |
 | `npm run test:upgrade` | Windows。在打包后运行，使用 Tauri 缓存中的 NSIS 编译模拟输入，验证升级与自启路径判断。测试不改写真实注册表 |
 

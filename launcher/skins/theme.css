@@ -46,10 +46,96 @@
   mask-composite:intersect;
 }
 .whalesong-lab[data-skin=lookback]::before {
-  --art-height:min(66.66cqw,84cqh,max(54cqh - 136px,min(28cqw - 10px,85cqw - 632px)));
+  --art-height:min(70cqh, max(54cqh - 136px, min(58cqw - 142px,80cqh - 168px)));
   border-image:var(--ws-image) 0 695 0 306 fill / 0 calc(var(--art-height)*.67871) 0 calc(var(--art-height)*.29883) stretch;
   mask-image:linear-gradient(transparent 21%,#000 38%),linear-gradient(90deg,transparent 23%,#000 54%),linear-gradient(transparent,#000 7%);
   mask-composite:add,intersect;
+}
+/* 雪湖与人物朝向左侧，极光从右上方掠过。 */
+.whalesong-lab[data-skin=frost]::before,
+.whalesong-lab[data-skin=frost]::after {transform:scaleX(-1)}
+.whalesong-lab[data-skin=frost] {background:linear-gradient(#c6d8fb,#e9eeff 39%,#fff3f9 84%)}
+.whalesong-lab[data-skin=frost][data-scene=dark] {background:linear-gradient(#0b1739,#101e49 55%,#464f7a)}
+.whalesong-lab[data-skin=frost]::after {
+  height:min(25cqw,44cqh);
+  mask-image:linear-gradient(#000 55%,transparent),radial-gradient(circle at 26px 24px,transparent 12px,#000 31px);
+  mask-composite:intersect;
+}
+.whalesong-lab[data-skin=frost]::before {
+  --art-height:min(86cqh,max(80cqh - 204px,min(58cqw,100cqw - 486px)));
+  border-image:var(--ws-image) 0 590 0 316 fill / 0 calc(var(--art-height)*.57617) 0 calc(var(--art-height)*.30859) stretch;
+  mask-image:linear-gradient(transparent 23%,#000 37%);
+}
+
+/* 手办和底座保持同一比例。 */
+.whalesong-lab[data-skin=graphite] {background:#f6f3f1}
+.whalesong-lab[data-skin=graphite][data-scene=dark] {background:#1a1b20}
+.whalesong-lab[data-skin=graphite]::before {
+  height:100%;
+  border-image:var(--ws-image) 0 635 0 180 fill / 0 62.01cqh 0 17.58cqh stretch;
+  mask-image:none;
+}
+.whalesong-lab[data-skin=graphite]::after {
+  inset:0;
+  height:auto;
+  mask-image:none;
+  background:linear-gradient(90deg,transparent 22%,#f6f3f15c 52%,transparent 77%);
+}
+.whalesong-lab[data-skin=graphite][data-scene=dark]::after {
+  background:linear-gradient(90deg,transparent 22%,#191a213d 52%,transparent 77%);
+}
+@container (aspect-ratio < 5/4) {
+  .whalesong-lab[data-skin=graphite]::before {
+    right:clamp(-16cqw,50cqw - 62cqh,0px);
+    border-image-width:0 min(63cqh,78cqw) 0 min(17.58cqh,20cqw);
+  }
+}
+
+/* 手账保留四角贴纸的原始比例，方格只在中间铺展。 */
+.whalesong-lab[data-skin=journal] {background:#fdf8fc}
+.whalesong-lab[data-skin=journal][data-scene=dark] {background:#21152e}
+.whalesong-lab[data-skin=journal]::after {display:none}
+.whalesong-lab[data-skin=journal]::before {
+  --art-height:min(64cqw,max(198px,86cqh - 214px));
+  height:100%;
+  border-image:var(--ws-image) 251 572 605 510 fill / calc(var(--art-height)*.24512) calc(var(--art-height)*.55859) calc(var(--art-height)*.59082) calc(var(--art-height)*.49805) round;
+  mask-image:none;
+}
+
+/* 首页贴纸位于标题上方。会话中的贴纸留在页角。 */
+[data-content-phase=hero] .whalesong-lab[data-skin=journal] {
+  background-color:#fcf8fc;
+  --grid:rgba(142,93,181,.095);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:18px 18px;
+}
+[data-content-phase=hero] .whalesong-lab[data-skin=journal][data-scene=dark] {
+  background-color:#1e102e;
+  --grid:rgba(173,142,198,.06);
+}
+.ws-sticker {
+  position:absolute;
+  left:50%;
+  bottom:calc(50% + 108px);
+  transform:translateX(-50%) rotate(-4deg);
+  height:min(29cqh,50cqh - 128px,36cqw);
+  aspect-ratio:1;
+  background:center / contain no-repeat;
+}
+.whalesong-lab[data-scene=dark] .ws-sticker {filter:brightness(.78) saturate(.92)}
+[data-content-phase=hero] .whalesong-lab[data-skin=journal]::before {
+  mask-image:radial-gradient(circle at right top,transparent calc(var(--art-height)*.22),#000 calc(var(--art-height)*.33)),linear-gradient(90deg,#000 calc(100% - var(--art-height)*.62),transparent calc(100% - var(--art-height)*.54)),linear-gradient(#000 calc(100% - var(--art-height)*.65),transparent calc(100% - var(--art-height)*.58));
+  mask-composite:intersect,add;
+}
+[data-content-phase=hero] .whalesong-lab[data-skin=journal]::after {
+  --clip-size:clamp(108px,18cqw,200px);
+  display:block;
+  inset:0 46px auto auto;
+  width:var(--clip-size);
+  height:calc(var(--clip-size)*.8);
+  background:var(--ws-image) top right / 500% auto no-repeat;
+  mask-image:linear-gradient(90deg,transparent,#000 28%,#000 94%,transparent),linear-gradient(#000 68%,transparent);
+  mask-composite:intersect;
 }
 /* 背景位于主会话滚动区之外。正文宽度和右侧面板留白由客户端提供。 */
 [data-conversation-variant=embedded] .whalesong-lab {display:none}
@@ -74,7 +160,7 @@
   inset:0;
   z-index:-1;
   pointer-events:none;
-  background:linear-gradient(transparent, var(--dsw-alias-bg-base) 36px);
+  background:linear-gradient(transparent, color-mix(in srgb,var(--dsw-alias-bg-base) var(--ws-input-opacity,86%),transparent) 36px,var(--dsw-alias-bg-base) 92%);
   --ws-edge:max(0px, (100% - var(--dsh-composer-card-max-width,772px)) / 2);
   mask-image:linear-gradient(90deg,transparent calc(var(--ws-edge) - 64px),#000 var(--ws-edge),#000 calc(100% - var(--ws-edge)),transparent calc(100% - var(--ws-edge) + 64px));
 }
@@ -92,23 +178,25 @@ body[data-ds-dark-theme] [data-composer-card] {
   --dsw-alias-label-on-color:var(--dsw-alias-label-primary-foreground);
 }
 [data-content-phase=hero]:has(.whalesong-lab) [data-composer-card] {
-  --ws-alpha:76%;
+  --ws-alpha:var(--ws-input-opacity,76%);
   --dsw-specific-input-major:rgb(251 253 255 / var(--ws-alpha));
   --dsw-alias-label-tertiary:#455e7b;
   --dsw-elevation-soft:0 0 0 1px #ffffffc2,0 4px 16px #1850870d,0 16px 38px #1949811a;
-  backdrop-filter:blur(14px);
+  backdrop-filter:blur(8px);
 }
 [data-content-phase=hero]:has(.whalesong-lab[data-scene=dark]) [data-composer-card] {
   --dsw-specific-input-major:rgb(25 38 62 / var(--ws-alpha));
   --dsw-alias-label-tertiary:#bfd2ed;
   --dsw-elevation-soft:0 0 0 1px #b0c2ef52,0 10px 26px #0314303d;
 }
-[data-content-phase=hero]:has(.whalesong-lab) [data-composer-card]:focus-within {
-  --ws-alpha:86%;
+[data-conversation-variant=main][data-content-phase=active]:has(.whalesong-lab) [data-composer-card] {
+  --dsw-specific-input-major:color-mix(in srgb,var(--dsw-alias-bg-layer-2) var(--ws-input-opacity,86%),transparent);
+  backdrop-filter:blur(8px);
 }
 @media (prefers-reduced-transparency:reduce) {
-  [data-content-phase=hero]:has(.whalesong-lab) [data-composer-card] {
-    --ws-alpha:100%;
+  [data-conversation-variant=main]:has(.whalesong-lab) [data-composer-seat] {--ws-input-opacity:100%}
+  [data-conversation-variant=main]:has(.whalesong-lab) [data-composer-card] {
+    --ws-input-opacity:100%;
     backdrop-filter:none;
   }
 }
@@ -125,6 +213,44 @@ body:has(.whalesong-lab) [data-slot="sidebar.session.action"] button[aria-keysho
   border-color:#538bc247;
   box-shadow:0 2px 7px #0c3d7310;
 }
+/* 各主题的前景色来自客户端色板。 */
+[data-content-phase=hero]:has(.whalesong-lab:is([data-skin=graphite],[data-skin=journal],[data-skin=frost])) [data-composer-seat] {
+  --dsw-alias-label-primary:inherit;
+  --dsw-alias-label-secondary:inherit;
+  --dsw-alias-label-tertiary:inherit;
+}
+[data-content-phase=hero]:has(.whalesong-lab:is([data-skin=graphite],[data-skin=journal],[data-skin=frost])) [data-composer-card] {
+  --dsw-specific-input-major:color-mix(in srgb,var(--dsw-alias-bg-layer-2) var(--ws-alpha),transparent);
+  --dsw-alias-label-tertiary:inherit;
+  --dsw-elevation-soft:0 0 0 1px var(--dsw-alias-settings-card-stroke),0 10px 32px #1120371a;
+}
+body:has(.whalesong-lab:is([data-skin=graphite],[data-skin=journal],[data-skin=frost])) div:has(> [data-window-drag]):has([data-sidebar-scrollport]) {
+  --dsw-specific-sidebar-fill:inherit;
+  background:linear-gradient(170deg,var(--dsw-alias-bg-base),var(--dsw-specific-sidebar-fill) 82%);
+}
+body:has(.whalesong-lab[data-skin=graphite]) [data-slot="sidebar.session.action"] button[aria-keyshortcuts] {
+  box-shadow:inset 2px 0 var(--dsw-alias-brand-primary);
+  border-color:var(--dsw-alias-border-l3);
+}
+body:has(.whalesong-lab[data-skin=journal]) [data-slot="sidebar.session.action"] button[aria-keyshortcuts],
+body:has(.whalesong-lab[data-skin=journal]) [data-composer-card] {
+  outline:1px dashed var(--dsw-alias-button-ghost-active-border);
+  outline-offset:-5px;
+}
+.ws-transparency {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  min-height:60px;
+  color:var(--dsw-alias-label-primary);
+  font-size:14px;
+}
+.ws-transparency label {display:flex;align-items:center;justify-content:space-between;gap:8px;flex:1;min-width:0}
+.ws-transparency input {width:min(46%,164px);margin:0;accent-color:var(--dsw-alias-brand-primary);cursor:pointer}
+.ws-transparency output {min-width:4ch;font-variant-numeric:tabular-nums;text-align:right}
+.ws-transparency button {font:inherit;color:inherit;background:var(--dsw-specific-selector);border:0;border-radius:9px;padding:6px 10px;cursor:pointer}
+.ws-transparency button:hover:not(:disabled) {background:var(--dsw-alias-interactive-bg-hover-solid)}
+.ws-transparency button:disabled {opacity:.55;cursor:default}
 @media (forced-colors:active) {
   .whalesong-lab {display:none}
 }

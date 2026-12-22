@@ -3,6 +3,7 @@
 const copy = {
   skins: ['客户端皮肤', 'Client skins'], skinDefault: ['官方默认', 'Official default'],
   skinLookback: ['鲸歌1', 'Whalesong 1'], skinStrait: ['鲸歌2', 'Whalesong 2'],
+  skinFrost: ['冰晶冬夜', 'Frostlight'], skinGraphite: ['石墨造物', 'Graphite'], skinJournal: ['贴纸手账', 'Sticker journal'],
   skinApply: ['启用', 'Enable'], skinActive: ['使用中', 'In use'],
   skinLegacy: ['已安装旧版鲸歌，可选择新皮肤或恢复官方默认。', 'An older Whalesong skin is installed. Choose a skin or restore the official default.'],
   skinFailed: ['皮肤切换失败，请检查官方客户端的插件环境。', 'Skin change failed. Check the Desktop plugin environment.'],

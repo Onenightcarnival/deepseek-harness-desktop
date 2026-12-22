@@ -24,6 +24,18 @@ use std::{
 };
 use tauri::{AppHandle, Manager};
 
+/// 可安装皮肤与内嵌包一一对应。
+fn skin_archive(scene: &str) -> Option<&'static [u8]> {
+    match scene {
+        "lookback" => Some(include_bytes!("../../staging/skins/lookback.tgz")),
+        "strait" => Some(include_bytes!("../../staging/skins/strait.tgz")),
+        "frost" => Some(include_bytes!("../../staging/skins/frost.tgz")),
+        "graphite" => Some(include_bytes!("../../staging/skins/graphite.tgz")),
+        "journal" => Some(include_bytes!("../../staging/skins/journal.tgz")),
+        _ => None,
+    }
+}
+
 struct Host {
     paths: Paths,
     settings: Mutex<Value>,
@@ -204,11 +216,7 @@ impl Host {
                 }
                 "skin" if action == "setSkinTheme" => {
                     use sha2::{Digest, Sha256};
-                    let bytes: &[u8] = match string(data)? {
-                        "lookback" => include_bytes!("../../staging/skins/lookback.tgz"),
-                        "strait" => include_bytes!("../../staging/skins/strait.tgz"),
-                        _ => bail!("Forbidden"),
-                    };
+                    let bytes = skin_archive(string(data)?).ok_or_else(|| anyhow!("Forbidden"))?;
                     let file = config::safe(
                         &self.paths.home,
                         &format!("skins/whalesong-{:x}.tgz", Sha256::digest(bytes)),
@@ -541,7 +549,7 @@ impl Host {
             | "environmentStatus" | "migrationApply" | "migrationRestore" | "migrationScan" => {
                 if name == "setSkinTheme" {
                     ensure!(
-                        matches!(arg.as_str(), Some("default" | "lookback" | "strait")),
+                        arg == "default" || skin_archive(string(arg)?).is_some(),
                         "Forbidden"
                     );
                 }

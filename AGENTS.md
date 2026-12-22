@@ -67,7 +67,7 @@
 | `mark.svg`、`launcher.ico`、`launcher.icns`、`launcher.png` | 侧栏鲸鱼标志与同源的 Windows、macOS 多尺寸图标 |
 | `whalesong.js`、`currents.js` | 鲸歌近景剪影与粒子渲染、侧栏波纹、明暗转场和两种外观的动画调度 |
 | `azure.js`、`azure.css`、`azure-*.webp` | 实验性原画外观、昼夜背景、角色立绘、鲸鱼和海鸟动效 |
-| `desktop-skin.js`、`skins/` | 官方客户端皮肤识别、切换、昼夜插画、主题色板、首页与主会话背景 |
+| `desktop-skin.js`、`skins/` | 官方客户端皮肤识别、切换、昼夜插画、按场景生成的主题色板、首页与主会话背景 |
 | `profile-worker.js`、`desktop.js` | profile 事务、CLI 参数校验、代理环境和插件操作 |
 | `desktop-settings.js`、`update-policy.js` | 账号与日志设置、共享覆盖检测、常规更新源和设置页扩展 |
 | `profile-environment.js`、`environment-ui.js` | pnpm 工作区、构建授权、依赖重装和备份恢复 |
@@ -83,8 +83,8 @@
 | [package.json](package.json)、[Cargo.toml](src-tauri/Cargo.toml) | npm 命令、应用版本、依赖和 Rust 构建特性 |
 | [tauri.conf.json](src-tauri/tauri.conf.json)、[hooks.nsh](src-tauri/hooks.nsh) | 窗口能力、NSIS、旧启动器识别、快捷方式和自启项归属检查 |
 | [tauri.macos.conf.json](src-tauri/tauri.macos.conf.json) | macOS 的系统标题栏、应用包图标、最低系统版本和临时签名 |
-| [desktop-skins.cjs](build/desktop-skins.cjs) | 生成鲸歌1 和鲸歌2 两个同名插件包，随主程序内嵌 |
-| [skin-previews.cjs](build/skin-previews.cjs) | 用 sharp 将两套皮肤的昼夜插画缩小为「客户端皮肤」卡片的预览图 |
+| [desktop-skins.cjs](build/desktop-skins.cjs) | 为每套预置皮肤生成同名插件包，随主程序内嵌 |
+| [skin-previews.cjs](build/skin-previews.cjs) | 用 sharp 将预置皮肤的昼夜插画缩小为「客户端皮肤」卡片的预览图 |
 | [tauri-web.cjs](build/tauri-web.cjs) | 复制前端白名单并生成皮肤预览图至 `staging/tauri-web`，将 profile 事务打包为 `staging/profile-worker.cjs` |
 | [launcher-art.cjs](build/launcher-art.cjs) | 从侧栏标志生成 ICO、ICNS 和 PNG。ICO 在 24 px 及以下减少留白，macOS 图标按系统规格留边 |
 | [tauri-dist.cjs](build/tauri-dist.cjs) | 按平台选择 NSIS 或应用包，启用 `custom-protocol` 特性 |

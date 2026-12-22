@@ -5,7 +5,7 @@ const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const esbuild = require('esbuild')
 const buildSkins = require('./desktop-skins.cjs')
-const { previews } = require('./skin-previews.cjs')
+const { previews, sticker } = require('./skin-previews.cjs')
 
 const root = path.resolve(__dirname, '..')
 const input = path.join(root, 'launcher')
@@ -22,7 +22,7 @@ for (const file of fs.readdirSync(output)) {
     fs.unlinkSync(path.join(output, file))
     continue
   }
-  if (!files.includes(file) && !previews.includes(file)) throw new Error('Unexpected frontend asset: ' + file)
+  if (!files.includes(file) && !previews.includes(file) && file !== sticker) throw new Error('Unexpected frontend asset: ' + file)
 }
 for (const file of files) {
   fs.copyFileSync(path.join(input, file), path.join(output, file))

@@ -241,6 +241,16 @@ form+div,#proxy .row {margin-top:15px}
 .preview div+div i+b {background:#2a2b30f2}
 .preview div+div b::before {background:#fff4}
 .preview div+div b::after {background:#f1f1f1}
+[data-skin=frost] .preview img {transform:scaleX(-1)}
+[data-skin=graphite] .preview>div+div {clip-path:polygon(46% 0,100% 0,100% 100%,30% 100%)}
+[data-skin=graphite] .preview div+div b {background:#23252af2}
+[data-skin=graphite] .preview div+div b::after {background:#70dcea}
+[data-skin=journal] .preview>div:first-child {background:#fdf8fc}
+[data-skin=journal] .preview>div:first-child img {mask-image:radial-gradient(ellipse 43% 75% at 99% 100%,transparent 84%,black)}
+[data-skin=journal] .preview>div:first-child::after {content:"";position:absolute;inset:9% 34% 47%;background:url(skin-journal-sticker.webp) center/contain no-repeat;transform:rotate(-4deg)}
+[data-skin=journal] .preview b {border:1px dashed #a976cb}
+[data-skin=journal] .preview div+div b {background:#332945f2}
+[data-skin=journal] .preview b::after {background:#b579d4}
 #general .options label {min-height:47px;padding-block:6px}
 #desktopHint {margin:0;padding:10px 0 6px;border-top:1px solid var(--subtle)}
 @container (width < 640px) {

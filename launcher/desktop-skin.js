@@ -1,7 +1,7 @@
 'use strict'
 
 const skinName = '@onenightcarnival/dsh-whalesong-lab'
-const scenes = ['lookback', 'strait']
+const scenes = ['lookback', 'strait', 'frost', 'graphite', 'journal']
 
 /** 旧预览包保留卸载入口。 */
 function installedSkin(pkg) {

@@ -169,7 +169,7 @@
     const skinCard = scene => find('#skinGrid [data-skin=' + scene + ']')
     check(find('nav [data-page=skins]').nextElementSibling === find('nav [data-page=settings]'), 'client skin page')
     check(find('#title').textContent === '客户端皮肤' && !find('#skinTheme'), 'client skin title')
-    check(skinCards.map(card => card.querySelector('h3').textContent).join() === '官方默认,鲸歌1,鲸歌2', 'client skin labels')
+    check(skinCards.map(card => card.querySelector('h3').textContent).join() === '官方默认,鲸歌1,鲸歌2,冰晶冬夜,石墨造物,贴纸手账', 'client skin labels')
     check(skinCards.every(card => card.classList.contains('active') === (card.dataset.skin === 'default')), 'client skin default')
     check(skinCards.every(card => card.querySelector('button').disabled === (first.state !== 'ready')), 'client skin guard')
     check(find('#skins .guard').hidden === (first.state === 'ready'), 'client skin hint')
@@ -177,7 +177,7 @@
     check((await window.launcher.setSkinTheme('file:other.tgz')).error === 'Forbidden', 'skin whitelist')
     if (first.state === 'ready' && first.version.startsWith('0.3.')) {
       const theme = root.dataset.theme
-      for (const scene of ['lookback', 'strait', 'default']) {
+      for (const scene of ['lookback', 'strait', 'frost', 'graphite', 'journal', 'default']) {
         skinCard(scene).querySelector('button').click()
         await wait(() => !find('main').inert, 'switch skin')
         const status = await api('status')

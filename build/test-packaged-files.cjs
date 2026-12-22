@@ -29,10 +29,14 @@ for (const scene of scenes) {
     assert.ok(!accepts(version), scene + ' should reject ' + version)
   }
   const script = fs.readFileSync(path.join(folder, 'client.js'), 'utf8')
-  assert.equal(script.split('data:image/webp;base64,').length, 3)
+  const imageCount = scene === 'journal' ? 3 : 2
+  assert.equal(script.split('data:image/webp;base64,').length - 1, imageCount)
+  assert.match(script, /settings\.general\.item/)
+  assert.ok(skin.dsh.client.inject.includes('@deepseek-ai/dsh-client-ui-settings'))
   assert.doesNotMatch(script, /\[data-conversation-scroll\]::after|padding-inline-(start|end)/)
 }
-const { previews } = require('./skin-previews.cjs')
+const { previews, sticker } = require('./skin-previews.cjs')
+assert.ok(assets.has(sticker) && styles.includes(sticker))
 assert.equal(previews.length, scenes.length * 2)
 for (const file of previews) {
   const image = fs.readFileSync(path.join(dir, file))

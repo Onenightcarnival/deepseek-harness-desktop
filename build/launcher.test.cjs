@@ -233,7 +233,7 @@ test('同名旧壳、缺失 CLI 及错误的包标识均不可启动', (t) => {
 test('鲸歌背景在发送前后保持独立于会话滚动区，并跟随明暗主题', () => {
   const createSkin = require('../launcher/skins/client.js')
   const react = { createElement: (type, props, ...children) => ({ type, props, children }), Fragment: Symbol('fragment') }
-  for (const scene of ['lookback', 'strait']) {
+  for (const scene of require('../launcher/desktop-skin.js').scenes) {
     let frame
     createSkin(() => react, 'test', '', scene).apply({
       effect: (apply, name) => { if (name === 'Whalesong conversation') apply() },
@@ -261,13 +261,53 @@ test('鲸歌背景在发送前后保持独立于会话滚动区，并跟随明�
   }
 })
 
+test('输入框透明度分皮肤保存、重置并在卸载时释放样式', () => {
+  const vm = require('node:vm')
+  const storage = new Map()
+  const style = new Map()
+  const document = {
+    head: { appendChild() {} }, createElement: () => ({ remove() {} }),
+    documentElement: { style: { setProperty: style.set.bind(style), removeProperty: style.delete.bind(style) } },
+  }
+  const react = { createElement: (type, props, ...children) => ({ type, props, children }), useState: value => [value, () => {}] }
+  const localStorage = { getItem: key => storage.get(key) ?? null, setItem: storage.set.bind(storage) }
+  function mount(scene) {
+    let options, cleanup
+    const create = vm.runInNewContext('(' + require('../launcher/skins/client.js').toString() + ')', { document, localStorage })
+    create(() => react, 'test', '', scene).apply({
+      effect: (fn, name) => {
+        if (name === 'Whalesong styles') cleanup = fn()
+        if (name === 'Whalesong transparency') fn()
+      },
+      slots: {
+        inject: (_, register) => register(),
+        register: ({ name }, component) => {
+          assert.equal(name, 'settings.general.item')
+          options = component
+        },
+      },
+    })
+    const [label,, reset] = options({ t: key => key }).children
+    return { slider: label.children[1].props, reset: reset.props.onClick, cleanup }
+  }
+  const first = mount('graphite')
+  assert.equal(first.slider.value, 42)
+  first.slider.onChange({ target: { valueAsNumber: 55 } })
+  assert.equal(style.get('--ws-input-opacity'), '45%')
+  first.cleanup()
+  assert.equal(style.size, 0)
+  const frost = mount('frost')
+  assert.equal(frost.slider.value, 24)
+  frost.cleanup()
+  const restored = mount('graphite')
+  assert.equal(restored.slider.value, 55)
+  restored.reset()
+  assert.equal(style.get('--ws-input-opacity'), '58%')
+  restored.cleanup()
+})
+
 test('鲸歌皮肤的控件、菜单和选中态在两种配色下保持文字对比度', () => {
-  const createSkin = require('../launcher/skins/client.js')
-  let tokens
-  createSkin(() => ({}), 'test', '', 'strait').apply({
-    effect: (apply, name) => { if (name === 'Whalesong palette') apply() },
-    theme: { overrideTokens: (_, values) => { tokens = values } },
-  })
+  const skinTokens = require('../launcher/skins/palette.js')
 
   /** sRGB 不透明前景与底色的相对亮度。 */
   function luminance(hex) {
@@ -278,20 +318,23 @@ test('鲸歌皮肤的控件、菜单和选中态在两种配色下保持文字�
     return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
   }
 
-  for (const mode of ['light', 'dark']) {
-    const color = key => tokens['--dsw-' + key][mode]
-    const contrast = (fg, bg) => {
-      const a = luminance(color(fg))
-      const b = luminance(color(bg))
-      assert.ok((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) >= 4.5, mode + ' ' + fg + ' / ' + bg)
+  for (const scene of require('../launcher/desktop-skin.js').scenes) {
+    const tokens = skinTokens(scene)
+    for (const mode of ['light', 'dark']) {
+      const color = key => tokens['--dsw-' + key][mode]
+      const contrast = (fg, bg) => {
+        const a = luminance(color(fg))
+        const b = luminance(color(bg))
+        assert.ok((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) >= 4.5, scene + ' ' + mode + ' ' + fg + ' / ' + bg)
+      }
+      assert.equal(color('specific-menu'), color('menu-surface-fill'))
+      assert.equal(color('specific-selector'), color('alias-bg-module-platform'))
+      assert.notEqual(color('alias-bg-module-platform'), color('alias-appearance-selected-fill'))
+      for (const surface of ['alias-settings-card-fill', 'alias-bg-module-platform', 'alias-appearance-selected-fill', 'specific-menu']) {
+        for (const label of ['primary', 'secondary', 'tertiary', 'caption']) contrast('alias-label-' + label, surface)
+      }
+      for (const state of ['fill', 'hover']) contrast('alias-label-primary-foreground', 'alias-button-primary-' + state)
     }
-    assert.equal(color('specific-menu'), color('menu-surface-fill'))
-    assert.equal(color('specific-selector'), color('alias-bg-module-platform'))
-    assert.notEqual(color('alias-bg-module-platform'), color('alias-appearance-selected-fill'))
-    for (const surface of ['alias-settings-card-fill', 'alias-bg-module-platform', 'alias-appearance-selected-fill', 'specific-menu']) {
-      for (const label of ['primary', 'secondary', 'tertiary', 'caption']) contrast('alias-label-' + label, surface)
-    }
-    for (const state of ['fill', 'hover']) contrast('alias-label-primary-foreground', 'alias-button-primary-' + state)
   }
 })
 

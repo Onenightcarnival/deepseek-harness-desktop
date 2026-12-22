@@ -1,4 +1,5 @@
-use anyhow::{anyhow, bail, ensure, Result};
+use super::authenticode;
+use anyhow::{anyhow, ensure, Context, Result};
 use semver::Version;
 use std::{
     env,
@@ -34,7 +35,6 @@ use winreg::{enums::HKEY_CURRENT_USER, RegKey};
 
 const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const APP: &str = "DSH Launcher";
-const PUBLISHER: &str = "Hangzhou DeepSeek Artificial Intelligence Co., Ltd.";
 
 /// 官方客户端主程序文件名。
 pub const EXE: &str = "DeepSeek Harness.exe";
@@ -332,40 +332,10 @@ pub fn protect(data: &[u8], encrypt: bool) -> Result<Vec<u8>> {
     }
 }
 
-fn signature(file: &Path) -> Result<serde_json::Value> {
-    let shell = PathBuf::from(env::var_os("SystemRoot").ok_or_else(|| anyhow!("verifyFailed"))?)
-        .join("System32/WindowsPowerShell/v1.0/powershell.exe");
-    let script = r#"$ErrorActionPreference='Stop'
-$file=$env:DSH_LAUNCHER_SETUP
-$sig=Get-AuthenticodeSignature -LiteralPath $file
-$info=(Get-Item -LiteralPath $file).VersionInfo
-$name=if ($sig.SignerCertificate) { $sig.SignerCertificate.GetNameInfo("SimpleName",$false) } else { "" }
-@{valid=($sig.Status -eq "Valid");status=$sig.Status.ToString();signer=$name;product=$info.ProductName;version=$info.ProductVersion} | ConvertTo-Json -Compress"#;
-    let out = hidden(&shell)
-        .args(["-NoProfile", "-NonInteractive", "-Command", script])
-        .env("DSH_LAUNCHER_SETUP", file)
-        .env("PSModulePath", shell.parent().unwrap().join("Modules"))
-        .output()?;
-    if !out.status.success() {
-        bail!("verifyFailed")
-    }
-    Ok(serde_json::from_slice(&out.stdout)?)
-}
-
 /// 官方安装包为 NSIS 程序，由 DeepSeek 签名。返回安装包内的产品版本。
 pub fn client_package(file: &Path, marker: bool) -> Result<String> {
     ensure!(marker, "wrongInstaller");
-    let info = signature(file).map_err(|_| anyhow!("verifyFailed"))?;
-    ensure!(
-        info["valid"] == true && info["signer"] == PUBLISHER,
-        "badSignature"
-    );
-    let version = info["version"].as_str().unwrap_or_default();
-    ensure!(
-        info["product"] == "DeepSeek Harness" && Version::parse(version).is_ok(),
-        "wrongInstaller"
-    );
-    Ok(version.to_owned())
+    authenticode::client_version(file)
 }
 
 /// 官方安装器自行处理已有安装。
@@ -396,13 +366,8 @@ pub fn launcher_asset(version: &Version) -> String {
 /// 启动器安装包为 NSIS 程序，产品名与版本须与发布一致。未签名的安装包可通过。
 pub fn launcher_package(file: &Path, version: &str, marker: bool) -> Result<()> {
     ensure!(marker, "launcherInvalid");
-    let info = signature(file)?;
-    ensure!(
-        info["product"] == "DSH Launcher"
-            && info["version"] == version
-            && (info["valid"] == true || info["status"] == "NotSigned"),
-        "launcherInvalid"
-    );
+    let actual = authenticode::launcher_version(file).context("launcherInvalid")?;
+    ensure!(actual == version, "launcherInvalid");
     Ok(())
 }
 
@@ -508,6 +473,62 @@ pub fn system_proxy(dest: &str) -> Option<(String, u16)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unsigned_client_reports_windows_status() {
+        let home = tempfile::tempdir().unwrap();
+        let file = home.path().join("未签名.part");
+        std::fs::copy(env::current_exe().unwrap(), &file).unwrap();
+        let error = client_package(&file, true).unwrap_err();
+        assert_eq!(error.to_string(), "badSignature");
+        assert_eq!(
+            crate::platform::verification_detail(&error).as_deref(),
+            Some("WinVerifyTrust (0x800B0100)")
+        );
+        let marker = client_package(&file, false).unwrap_err();
+        assert_eq!(marker.to_string(), "wrongInstaller");
+        assert!(crate::platform::verification_detail(&marker).is_none());
+    }
+
+    #[test]
+    #[ignore = "requires DSH_INSTALLER_FIXTURE, never runs the installer"]
+    fn signed_windows_installer() {
+        use std::io::{Read, Seek, SeekFrom, Write};
+        let file = PathBuf::from(env::var_os("DSH_INSTALLER_FIXTURE").unwrap());
+        let release = crate::installer::verify(&file, None, "").unwrap();
+        let home = tempfile::tempdir().unwrap();
+        let part = home.path().join("下载缓存 & test.part");
+        std::fs::copy(&file, &part).unwrap();
+        assert_eq!(client_package(&part, true).unwrap(), release.version);
+        let mut copy = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&part)
+            .unwrap();
+        let mut byte = [0];
+        copy.seek(SeekFrom::Start(4096)).unwrap();
+        copy.read_exact(&mut byte).unwrap();
+        copy.seek(SeekFrom::Start(4096)).unwrap();
+        copy.write_all(&[byte[0] ^ 1]).unwrap();
+        drop(copy);
+        let error = client_package(&part, true).unwrap_err();
+        assert_eq!(error.to_string(), "badSignature");
+        assert_eq!(
+            crate::platform::verification_detail(&error).as_deref(),
+            Some("WinVerifyTrust (0x80096010)")
+        );
+    }
+
+    #[test]
+    #[ignore = "requires DSH_LAUNCHER_FIXTURE, never runs the installer"]
+    fn launcher_windows_installer() {
+        let file = PathBuf::from(env::var_os("DSH_LAUNCHER_FIXTURE").unwrap());
+        let _lock = open_shared(&file).unwrap();
+        launcher_package(&file, env!("CARGO_PKG_VERSION"), true).unwrap();
+        assert!(launcher_package(&file, "0.0.0", true).is_err());
+        let error = client_package(&file, true).unwrap_err();
+        assert_eq!(error.to_string(), "badSignature");
+    }
 
     #[test]
     fn nsis_modes() {

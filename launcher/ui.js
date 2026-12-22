@@ -363,6 +363,7 @@ function showUpdate(status) {
   const note = error || (phase === 'available' && 'launcherUnsigned') || (ready && !installed && 'launcherPortable')
   $('updateNote').classList.toggle('error', !!error)
   hint($('updateNote'), phase !== 'failed' && note)
+  if (error && status.verificationDetail) $('updateNote').textContent = window.setupView.errorText(status, t)
 }
 
 async function runUpdate(action) {
@@ -371,6 +372,7 @@ async function runUpdate(action) {
       ? await call('downloadUpdate') : await call('updateAction', action)
     showUpdate(result)
   } catch (err) {
+    if (update?.error === err.message && update.verificationDetail) return
     $('updateNote').classList.add('error')
     hint($('updateNote'), Object.hasOwn(copy, err.message) ? err.message : 'updateError')
   }

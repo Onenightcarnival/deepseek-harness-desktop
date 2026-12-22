@@ -12,8 +12,6 @@ const yaml = require('yaml')
 
 const origin = 'https://download.deepseek.com/dsh-desk/'
 const limit = 2 * 1024 * 1024 * 1024
-/** 官方 Windows 安装包的 Authenticode 签名者。 */
-const publisher = 'Hangzhou DeepSeek Artificial Intelligence Co., Ltd.'
 /** 官方 macOS 应用的 Apple 开发者团队标识。 */
 const team = 'NAN929V4UM'
 const targets = {
@@ -68,19 +66,12 @@ async function download(url, file) {
   return { size, sha512: sha512.digest('base64'), sha256: sha256.digest('hex') }
 }
 
-/** Authenticode 签名有效，签名者、产品名和版本与官方发布一致。使用系统自带的 Windows PowerShell 及其模块目录。 */
+/** Windows 官方安装包与启动器共用签名者、产品名和版本校验。 */
 function verifyWindows(file, version) {
-  const shell = path.join(process.env.SystemRoot, 'System32/WindowsPowerShell/v1.0')
-  const script = `$ErrorActionPreference='Stop'
-$sig=Get-AuthenticodeSignature -LiteralPath $env:DSH_MIRROR_FILE
-$info=(Get-Item -LiteralPath $env:DSH_MIRROR_FILE).VersionInfo
-@{status=$sig.Status.ToString();signer=$sig.SignerCertificate.GetNameInfo('SimpleName',$false);product=$info.ProductName;version=$info.ProductVersion} | ConvertTo-Json -Compress`
-  const info = JSON.parse(execFileSync(path.join(shell, 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-Command', script], {
-    env: { ...process.env, DSH_MIRROR_FILE: file, PSModulePath: path.join(shell, 'Modules') }, encoding: 'utf8',
-  }))
-  if (info.status !== 'Valid' || info.signer !== publisher || info.product !== 'DeepSeek Harness' || info.version !== version) {
-    throw new Error('Unexpected Windows installer: ' + JSON.stringify(info))
-  }
+  execFileSync('cargo', [
+    'run', '--locked', '--release', '--manifest-path', path.resolve(__dirname, '../src-tauri/Cargo.toml'),
+    '--features', 'custom-protocol', '--example', 'verify-windows', '--', path.resolve(file), version,
+  ], { stdio: 'inherit', windowsHide: true })
 }
 
 /** 磁盘映像和应用包的签名满足 DeepSeek 的 Developer ID 要求，版本与官方发布一致。映像的签名覆盖整个文件。 */

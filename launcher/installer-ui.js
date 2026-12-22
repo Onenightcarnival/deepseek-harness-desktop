@@ -61,6 +61,11 @@ window.setupView = (() => {
   const mb = bytes => (bytes / 1048576).toFixed(1) + ' MiB'
   const text = (id, value) => { $(id).textContent = value }
 
+  /** 仅在本次校验失败时附加系统诊断。 */
+  function errorText(status, translate) {
+    return [translate(status.error), status.verificationDetail].filter(Boolean).join(' · ')
+  }
+
   function bind(api) {
     ;({ $, t, run, call, message, setBusy } = api)
     window.launcher.onSetupProgress((snapshot) => {
@@ -106,6 +111,10 @@ window.setupView = (() => {
       if (action === 'cancel') compatibility = null
     } catch (err) {
       if (action === 'install' || action === 'focus') await run('', [], 'home')
+      if (state?.setup?.error === err.message && state.setup.verificationDetail) {
+        message(errorText(state.setup, t), true)
+        return
+      }
       const known = ['busy', 'refresh', 'envPending', 'defaultsFailed', 'updateConflict', 'updatePolicyFailed', 'settingsChanged']
       message(t(Object.hasOwn(copy, err.message) || known.includes(err.message)
         ? err.message : 'installerFailed'), true)
@@ -169,7 +178,7 @@ window.setupView = (() => {
     bar.hidden = !downloading && !paused
     bar.value = size ? (received || 0) / size : 0
     text('transferSize', !size ? '' : bar.hidden ? mb(size) : mb(received || 0) + ' / ' + mb(size) + '  ·  ' + Math.floor(bar.value * 100) + '%')
-    let info = job.error ? t(job.error) : ''
+    let info = job.error ? errorText(job, t) : ''
     if (downloading && speed) {
       const time = Math.ceil((size - received) / speed)
       info = (speed < 1048576 ? Math.ceil(speed / 1024) + ' KiB' : mb(speed)) + '/s  ·  ' + t('remaining') + ' ' +
@@ -210,5 +219,5 @@ window.setupView = (() => {
     $('transferInfo').hidden = !info
   }
 
-  return { copy, macCopy, bind, render }
+  return { copy, macCopy, bind, render, errorText }
 })()

@@ -46,6 +46,7 @@
 | `shell.rs` | 托盘、主题、关闭行为和权限确认 |
 | `platform/mod.rs` | 平台接口清单。两个实现提供相同的常量和函数，其余模块不含平台分支 |
 | `platform/windows.rs` | 安装位置、任务栏图标、进程、登录项、系统唤醒、DPAPI、Authenticode 验证、NSIS 原地更新和系统代理解析 |
+| `platform/authenticode.rs` | Windows 原生签名信任链、发布者、版本资源与错误码。客户端安装、自更新和镜像构建共用 |
 | `platform/welcome.rs` | Windows 启动阶段的欢迎页识别和「稍后配置」操作 |
 | `platform/macos.rs` | 应用包结构、程序坞与退出事件、进程、登录项、系统唤醒、密钥文件加密、磁盘映像挂载与 Developer ID 验证、应用包安装和系统代理解析 |
 | `desktop.rs` | 官方安装结构与 ASAR 校验、客户端启动、运行时调用、匿名管道 |
@@ -88,6 +89,7 @@
 | [launcher-art.cjs](build/launcher-art.cjs) | 从侧栏标志生成 ICO、ICNS 和 PNG。ICO 在 24 px 及以下减少留白，macOS 图标按系统规格留边 |
 | [tauri-dist.cjs](build/tauri-dist.cjs) | 按平台选择 NSIS 或应用包，启用 `custom-protocol` 特性 |
 | [tauri-package.cjs](build/tauri-package.cjs) | 核验图标，Windows 命名安装器和免安装版，macOS 用 `hdiutil` 生成磁盘映像，计算 SHA-256 |
+| [verify-windows.rs](src-tauri/examples/verify-windows.rs) | Windows 镜像构建的原生校验入口，只读取安装包 |
 | [desktop-mirror.cjs](build/desktop-mirror.cjs) | 下载当前平台的官方稳定版安装包，核对清单摘要、签名者和版本，原样保存到 `dist/mirror` |
 | [release.yml](.github/workflows/release.yml)、[release-version.cjs](build/release-version.cjs) | 标签构建在 CI 工作目录内同步 npm、Cargo 及锁文件中的应用版本，手动构建沿用源码版本。每次运行产出两个平台的启动器和官方安装包镜像共四个文件，发布任务核对摘要，标签构建将其上传到 Release |
 | [build/reference](build/reference) | JavaScript 测试使用的客户端检测、下载与更新行为基准。生产入口在 Rust 模块中 |
@@ -171,12 +173,13 @@
 | `DSH_TEST_DRAG` | Windows 交互桌面，值为 `1` | `npm run test:ui` 按提示从顶部空白区向右、左上角品牌区向左各拖动至少 24 个物理像素，每次限时 60 秒，核对原生窗口坐标 |
 | `DSH_TEST_PNPM` | `pnpm.cjs` 入口的完整路径，另需 `tar` | `npm test` 增加本地 tgz 离线重装和锁文件校验 |
 | `LAUNCHER_TEST_EXE` | 保留完整资源目录的官方主程序副本。Windows 为 `DeepSeek Harness.exe`，macOS 为应用包内的 `Contents/MacOS/DeepSeek Harness` | `npm run test:ui` 增加已安装场景、工作区修改及迁移恢复。Windows 的 `welcome_to_workspace` 在交互式桌面使用临时配置验证欢迎页跳转 |
-| `DSH_INSTALLER_FIXTURE` | 与官方稳定版一致的安装包，需联网。Windows 为签名 EXE，macOS 为磁盘映像 | `signed_resume` 续传最后 256 KiB 并验证签名，不运行安装器。macOS 的 `disk_image_install` 另将应用包安装到临时目录 |
+| `DSH_LAUNCHER_FIXTURE` | Windows 当前源码版本的启动器 NSIS 安装包 | `launcher_windows_installer` 检查自更新版本及官方客户端发布者限制，不运行安装器 |
+| `DSH_INSTALLER_FIXTURE` | 与官方稳定版一致的安装包，需联网。Windows 为签名 EXE，macOS 为磁盘映像 | `signed_resume` 续传最后 256 KiB 并验证签名，不运行安装器。Windows 的 `signed_windows_installer` 验证原件、临时副本和内容篡改后的原生错误码。macOS 的 `disk_image_install` 另将应用包安装到临时目录 |
 | `DSH_ELECTRON_FIXTURE` | 同一 Windows 账户创建的内部测试版 beta.11 隔离目录 `launcher-test-*`，含测试代理凭据和备份 | `electron_fixture` 验证测试版加密记录 |
 
 ### 原生集成测试
 
-使用测试副本和临时配置。设置 `DSH_INSTALLER_FIXTURE` 和 `DSH_ELECTRON_FIXTURE`，Windows 另设 `LAUNCHER_TEST_EXE`。`public_asset` 需联网获取高于 `0.5.0` 的公开启动器安装包，仅验证下载和安装前校验。
+使用测试副本和临时配置。设置 `DSH_INSTALLER_FIXTURE` 和 `DSH_ELECTRON_FIXTURE`，Windows 另设 `LAUNCHER_TEST_EXE` 和 `DSH_LAUNCHER_FIXTURE`。`public_asset` 需联网获取高于 `0.5.0` 的公开启动器安装包，仅验证下载和安装前校验。
 
 ```powershell
 node build/tauri-web.cjs

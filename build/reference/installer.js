@@ -5,8 +5,7 @@ const path = require('node:path')
 const { createHash } = require('node:crypto')
 const { pipeline } = require('node:stream/promises')
 const { Readable } = require('node:stream')
-const { execFile, spawn } = require('node:child_process')
-const { promisify } = require('node:util')
+const { spawn } = require('node:child_process')
 const yaml = require('yaml')
 const semver = require('semver')
 const { fenced, write } = require('../../launcher/migration-store.js')
@@ -46,30 +45,8 @@ async function getRelease(fetch, signal) {
   try { return releaseInfo(yaml.parse(body, { maxAliasCount: 0 })) } catch { throw new Error('badRelease') }
 }
 
-/** 通过 PowerShell 的 Windows 信任链检查签名。文件路径始终作为环境数据传入。 */
-async function signature(file) {
-  const command = [
-    '$ErrorActionPreference="Stop"',
-    '$file=$env:DSH_LAUNCHER_SETUP',
-    '$sig=Get-AuthenticodeSignature -LiteralPath $file',
-    '$info=(Get-Item -LiteralPath $file).VersionInfo',
-    '$name=if ($sig.SignerCertificate) { $sig.SignerCertificate.GetNameInfo("SimpleName", $false) } else { "" }',
-    '@{valid=($sig.Status -eq "Valid");signer=$name;product=$info.ProductName;version=$info.ProductVersion} | ConvertTo-Json -Compress',
-  ].join('; ')
-  const ps = path.join(process.env.SystemRoot, 'System32/WindowsPowerShell/v1.0/powershell.exe')
-  try {
-    const env = { ...process.env, DSH_LAUNCHER_SETUP: path.resolve(file) }
-    for (const key of Object.keys(env)) if (key.toLowerCase() === 'psmodulepath') delete env[key]
-    env.PSModulePath = path.join(path.dirname(ps), 'Modules')
-    const { stdout } = await promisify(execFile)(ps, ['-NoProfile', '-NonInteractive', '-Command', command], {
-      env, windowsHide: true, timeout: 60000,
-    })
-    return JSON.parse(stdout)
-  } catch { throw new Error('verifyFailed') }
-}
-
 /** 在线与本地安装均核验产品、签名主体与 NSIS 载荷。 */
-async function verify(file, expected, inspect = signature) {
+async function verify(file, expected, inspect) {
   const stat = fs.lstatSync(file)
   if (!stat.isFile() || stat.size !== expected.size || stat.size > maximum) throw new Error('sizeMismatch')
   const hash = createHash('sha512')
@@ -81,6 +58,7 @@ async function verify(file, expected, inspect = signature) {
   const sha512 = hash.digest('base64')
   if (expected.sha512 && expected.sha512 !== sha512) throw new Error('digestMismatch')
   if (!nsis) throw new Error('wrongInstaller')
+  if (!inspect) throw new Error('verifyFailed')
   const info = await inspect(file)
   if (info.valid !== true || info.signer !== publisher) throw new Error('badSignature')
   if (info.product !== 'DeepSeek Harness' || !validVersion(info.version) ||
@@ -142,7 +120,7 @@ async function transfer(fetch, release, file, controller, progress) {
   } finally { clearTimeout(timer) }
 }
 
-function createInstaller({ userData, fetch, notify, inspect = signature }) {
+function createInstaller({ userData, fetch, notify, inspect }) {
   const root = () => fenced(userData, 'desktop-installers')
   const resource = name => fenced(userData, 'desktop-installers/' + name)
   const setup = () => resource('DeepSeek-Harness-Setup.exe')
@@ -281,4 +259,4 @@ function createInstaller({ userData, fetch, notify, inspect = signature }) {
   return { begin, interrupt, install, root, snapshot: () => state, wait: () => task, active: () => !!task }
 }
 
-module.exports = { createInstaller, releaseInfo, verify, transfer, getRelease, runInstaller, signature }
+module.exports = { createInstaller, releaseInfo, verify, transfer, getRelease, runInstaller }

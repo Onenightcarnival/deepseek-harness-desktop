@@ -1,5 +1,5 @@
 use crate::{catalog::PROJECT, config::safe, platform, proxy::Proxy};
-use anyhow::{anyhow, bail, ensure, Result};
+use anyhow::{anyhow, bail, ensure, Context, Result};
 use reqwest::blocking::Response;
 use semver::Version;
 use serde::Serialize;
@@ -161,7 +161,7 @@ fn verified(file: &Path, item: &Release) -> Result<File> {
         &item.version.to_string(),
         program == Some(true) && nsis,
     )
-    .map_err(|_| anyhow!(INVALID))?;
+    .context(INVALID)?;
     Ok(input)
 }
 
@@ -188,6 +188,7 @@ struct State {
     release: Option<Release>,
     received: u64,
     error: Option<&'static str>,
+    verification_detail: Option<String>,
 }
 
 pub struct Updater {
@@ -228,16 +229,24 @@ impl Updater {
     pub fn snapshot(&self) -> Value {
         let state = self.state.lock().unwrap();
         json!({"phase":state.phase,"latest":state.release.as_ref().map(|r|r.version.to_string()),
-            "size":state.release.as_ref().map(|r|r.size),"received":state.received,"installed":self.installed,"error":state.error})
+            "size":state.release.as_ref().map(|r|r.size),"received":state.received,"installed":self.installed,"error":state.error,
+            "verificationDetail":state.verification_detail})
     }
     fn publish(&self, app: &AppHandle) {
         let _ = app.emit("launcher-update", self.snapshot());
     }
-    fn transition(&self, app: &AppHandle, phase: Phase, error: Option<&'static str>) {
+    fn transition(
+        &self,
+        app: &AppHandle,
+        phase: Phase,
+        error: Option<&'static str>,
+        detail: Option<String>,
+    ) {
         {
             let mut s = self.state.lock().unwrap();
             s.phase = phase;
             s.error = error;
+            s.verification_detail = detail;
         }
         self.publish(app);
     }
@@ -281,7 +290,7 @@ impl Updater {
                     Phase::Current
                 };
                 self.state.lock().unwrap().release = release;
-                self.transition(app, phase, None);
+                self.transition(app, phase, None, None);
             }
             Err(e) => self.transition(
                 app,
@@ -291,6 +300,7 @@ impl Updater {
                 } else {
                     "updateError"
                 }),
+                None,
             ),
         }
         Ok(())
@@ -303,12 +313,13 @@ impl Updater {
             s.phase = Phase::Downloading;
             s.received = 0;
             s.error = None;
+            s.verification_detail = None;
             item
         };
         self.publish(app);
         let result = self.receive(app, proxy, &item);
         match result {
-            Ok(()) => self.transition(app, Phase::Ready, None),
+            Ok(()) => self.transition(app, Phase::Ready, None, None),
             Err(e) => {
                 let error = if self.state.lock().unwrap().phase == Phase::Canceling {
                     None
@@ -317,7 +328,12 @@ impl Updater {
                 } else {
                     Some("launcherDownloadFailed")
                 };
-                self.transition(app, Phase::Available, error)
+                self.transition(
+                    app,
+                    Phase::Available,
+                    error,
+                    platform::verification_detail(&e),
+                )
             }
         }
         Ok(())
@@ -351,9 +367,9 @@ impl Updater {
         self.publish(app);
         tmp.persist(&dest)?;
         #[cfg(not(feature = "smoke"))]
-        if verified(&dest, item).is_err() {
+        if let Err(error) = verified(&dest, item) {
             let _ = fs::remove_file(&dest);
-            bail!(INVALID)
+            return Err(error.context(INVALID));
         }
         Ok(())
     }
@@ -389,7 +405,7 @@ impl Updater {
                 "launcherInstallFailed"
             );
             let path = cache(&self.data, &item.version)?;
-            let _lock = verified(&path, &item).map_err(|_| anyhow!(INVALID))?;
+            let _lock = verified(&path, &item).context(INVALID)?;
             ensure!(!cfg!(feature = "smoke"), "launcherInstallFailed");
             platform::update_launcher(&path, self.installed, restart)
         })();
@@ -399,8 +415,13 @@ impl Updater {
             } else {
                 "launcherInstallFailed"
             };
-            self.transition(app, Phase::Available, Some(error));
-            bail!(error)
+            self.transition(
+                app,
+                Phase::Available,
+                Some(error),
+                platform::verification_detail(&e),
+            );
+            return Err(e.context(error));
         }
         app.exit(0);
         Ok(())

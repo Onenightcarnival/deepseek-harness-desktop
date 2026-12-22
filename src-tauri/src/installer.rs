@@ -549,7 +549,11 @@ impl Installer {
                     {
                         let _ = this.clear();
                     }
-                    this.publish(&app,json!({"phase":"failed","error":reason,"received":this.size(),"resumable":this.size()>0 && this.record().is_ok()}));
+                    this.publish(&app, json!({
+                        "phase":"failed", "error":reason,
+                        "verificationDetail": platform::verification_detail(&e),
+                        "received":this.size(), "resumable":this.size()>0 && this.record().is_ok()
+                    }));
                 }
             }
             this.task.store(IDLE, SeqCst);
@@ -600,7 +604,13 @@ impl Installer {
         self.state(app, "verifying", &item);
         if let Err(e) = verify(&path, Some(&item), current) {
             let _ = self.clear();
-            self.publish(app, json!({"phase":"failed","error":e.to_string()}));
+            self.publish(
+                app,
+                json!({
+                    "phase":"failed", "error":e.to_string(),
+                    "verificationDetail":platform::verification_detail(&e)
+                }),
+            );
             return Err(e);
         }
         self.state(app, "installing", &item);

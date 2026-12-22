@@ -86,6 +86,12 @@
     const first = await api('status')
     check(['ready', 'missing', 'running'].includes(first.state), 'state')
     check(find('#build').innerText === 'v' + first.launcher, 'version')
+    if (first.platform === 'windows') {
+      const verificationDetail = 'WinVerifyTrust (0x80096010)'
+      window.setupView.render({ ...first, setup: { phase: 'failed', error: 'badSignature', verificationDetail } })
+      check(find('#transferInfo').textContent.includes(verificationDetail), 'native verification error')
+      window.setupView.render(first)
+    }
     const root = document.documentElement
     const motion = find('#motion')
     const theme = find('#flip')

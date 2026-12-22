@@ -8,6 +8,8 @@
 //! | 窗口 | `app_page`、`set_taskbar_icon`、`run_event`、`skip_welcome` |
 //! | 系统 | `user_dirs`、`hidden`、`confirm`、`open`、`APPS`、`running`、`login`、`set_login`、`wake_thread`、`protect`、`system_proxy` |
 
+#[cfg(windows)]
+mod authenticode;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(windows)]
@@ -24,3 +26,16 @@ pub fn skip_welcome(_: &mut std::process::Child) {}
 pub use macos::*;
 #[cfg(windows)]
 pub use windows::*;
+
+/// 仅传递系统验签接口产生的诊断，不公开路径及内部异常。
+pub fn verification_detail(error: &anyhow::Error) -> Option<String> {
+    #[cfg(windows)]
+    return error
+        .downcast_ref::<authenticode::NativeError>()
+        .map(ToString::to_string);
+    #[cfg(target_os = "macos")]
+    {
+        let _ = error;
+        None
+    }
+}

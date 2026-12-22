@@ -194,7 +194,7 @@ fn environment(cmd: &mut Command, home: &Path, port: Option<u16>) {
 }
 
 fn launch_command(exe: &Path, home: &Path, port: Option<u16>) -> Command {
-    let mut cmd = Command::new(exe);
+    let mut cmd = platform::client_command(exe);
     environment(&mut cmd, home, port);
     let flag = port
         .map(|p| format!("--proxy-server=http://127.0.0.1:{p}"))
@@ -284,7 +284,7 @@ fn desktop_and_host_use_the_current_loopback_port() {
             || "--no-proxy-server".to_owned(),
             |s| format!("--proxy-server={s}"),
         );
-        assert_eq!(command.get_args().collect::<Vec<_>>(), [flag.as_str()]);
+        assert_eq!(command.get_args().last(), Some(flag.as_ref()));
         for name in [
             "HTTP_PROXY",
             "HTTPS_PROXY",

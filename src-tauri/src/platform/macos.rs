@@ -123,6 +123,17 @@ pub fn candidates() -> Vec<PathBuf> {
         .collect()
 }
 
+/// 启动客户端的命令。追加的参数传给客户端，进程随客户端退出。
+///
+/// 经 LaunchServices 打开应用包，麦克风、相机和文件夹权限归属客户端。`open` 将自身的环境变量传给客户端。
+pub fn client_command(exe: &Path) -> Command {
+    let mut cmd = Command::new("/usr/bin/open");
+    cmd.args(["-n", "-W", "-a"])
+        .arg(exe.ancestors().nth(3).unwrap_or(exe))
+        .arg("--args");
+    cmd
+}
+
 pub fn hidden(file: &Path) -> Command {
     Command::new(file)
 }
@@ -579,6 +590,47 @@ mod tests {
         assert_eq!(location(exe), Path::new("/Applications"));
         assert!(resources(Path::new("/tmp/DeepSeek Harness")).is_none());
         assert_eq!(candidates()[0], exe);
+    }
+
+    /// 客户端是自身权限的责任进程，并收到参数和环境变量。命令在客户端退出后结束。
+    #[test]
+    fn client_owns_its_permissions() {
+        let dir = tempfile::tempdir().unwrap();
+        let contents = dir.path().join("Fixture App.app/Contents");
+        let exe = contents.join("MacOS").join(EXE);
+        fs::create_dir_all(exe.parent().unwrap()).unwrap();
+        fs::write(
+            contents.join("Info.plist"),
+            format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?><plist version=\"1.0\"><dict><key>CFBundleIdentifier</key><string>{LABEL}.fixture</string><key>CFBundleExecutable</key><string>{EXE}</string><key>CFBundlePackageType</key><string>APPL</string><key>LSUIElement</key><true/></dict></plist>"),
+        )
+        .unwrap();
+        let source = dir.path().join("fixture.c");
+        fs::write(
+            &source,
+            r#"#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+pid_t responsibility_get_pid_responsible_for_pid(pid_t);
+int main(int argc, char **argv) {
+    FILE *out = fopen(getenv("DSH_FIXTURE_OUT"), "w");
+    fprintf(out, "%d %s", responsibility_get_pid_responsible_for_pid(getpid()) == getpid(), argc > 1 ? argv[1] : "");
+    return fclose(out);
+}
+"#,
+        )
+        .unwrap();
+        assert!(tool(
+            "/usr/bin/cc",
+            &[source.as_os_str(), "-o".as_ref(), exe.as_os_str()]
+        ));
+        let out = dir.path().join("out.txt");
+        let status = client_command(&exe)
+            .arg("--no-proxy-server")
+            .env("DSH_FIXTURE_OUT", &out)
+            .status()
+            .unwrap();
+        assert!(status.success());
+        assert_eq!(fs::read_to_string(out).unwrap(), "1 --no-proxy-server");
     }
 
     #[test]

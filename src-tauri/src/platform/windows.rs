@@ -163,6 +163,11 @@ pub fn app_page(url: &url::Url) -> bool {
 /// 应用事件循环的平台事件。Windows 的窗口与托盘事件由窗口回调处理。
 pub fn run_event(_app: &tauri::AppHandle, _event: tauri::RunEvent) {}
 
+/// 启动客户端的命令。追加的参数传给客户端，进程随客户端退出。
+pub fn client_command(exe: &Path) -> Command {
+    Command::new(exe)
+}
+
 pub fn hidden(file: &Path) -> Command {
     let mut child = Command::new(file);
     child.creation_flags(CREATE_NO_WINDOW);

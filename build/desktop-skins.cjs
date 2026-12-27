@@ -15,8 +15,8 @@ module.exports = function buildSkins(output) {
     const cwd = path.join(output, scene)
     fs.mkdirSync(path.join(cwd, 'package'), { recursive: true })
     const manifest = {
-      name: skinName, version: '0.1.0-' + scene + '.6', private: true, type: 'module',
-      engines: { dsh: '>=0.3.0-0 <0.4.0-0' }, main: './index.js',
+      name: skinName, version: '0.1.0-' + scene + '.7', private: true, type: 'module',
+      engines: { dsh: '>=0.3.0-0 <0.5.0-0' }, main: './index.js',
       exports: { '.': './index.js', './client': './client.js', './package.json': './package.json' },
       dsh: {
         bundle: { patch: './cordis.patch.yml' },

@@ -107,9 +107,9 @@
 | 文件缺失或无法读取 | `sessions` 目录和升级前的原始备份 |
 | Auto Review 未启用 | 会话最后使用的权限模式是否为 `auto` |
 
-**[Auto Review](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.3/packages/experimental/auto-review/README.md#headless-supervision) 具有完整主机访问权限。** 缺少该插件时，`auto` 会话可能只显示历史消息，无法继续输入。
+**[Auto Review](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/experimental/auto-review/README.md#headless-supervision) 具有完整主机访问权限。** 缺少该插件时，`auto` 会话可能只显示历史消息，无法继续输入。
 
-1. 确认需要 `auto` 模式后，在迁移预览中单独授权，或退出客户端后在「插件管理」安装匹配版本。客户端 `0.3.0-rc.3` 对应 `@deepseek-ai/dsh-experimental-auto-review@0.3.0-rc.3`。
+1. 确认需要 `auto` 模式后，在迁移预览中单独授权，或退出客户端后在「插件管理」安装匹配版本。客户端 `0.4.0-rc.1` 对应 `@deepseek-ai/dsh-experimental-auto-review@0.4.0-rc.1`。
 2. 重启客户端，打开原会话。
 3. 移除插件前，将相关会话切换到其他权限模式。
 

@@ -175,7 +175,7 @@
     check(find('#skins .guard').hidden === (first.state === 'ready'), 'client skin hint')
     await wait(() => [...document.querySelectorAll('#skinGrid img')].every(image => image.naturalWidth === 660), 'client skin previews')
     check((await window.launcher.setSkinTheme('file:other.tgz')).error === 'Forbidden', 'skin whitelist')
-    if (first.state === 'ready' && first.version.startsWith('0.3.')) {
+    if (first.state === 'ready' && /^0\.[34]\./.test(first.version)) {
       const theme = root.dataset.theme
       for (const scene of ['lookback', 'strait', 'frost', 'graphite', 'journal', 'default']) {
         skinCard(scene).querySelector('button').click()

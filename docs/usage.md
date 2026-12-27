@@ -63,7 +63,7 @@ Windows 的「自动跳过欢迎页」默认开启，其他可选项默认关闭
 | 登录与意见反馈 | 隐藏登录、意见反馈、账号设置、通知和退出登录入口 | 已有登录状态、常规设置、独立消息反馈、欢迎页和服务端认证 |
 | 自动跳过欢迎页（Windows） | 保留官方登录和 API Key 欢迎页 | 模型服务的认证要求 |
 | 上传会话日志（官方模型 API） | 后续请求不附带 `dsh_session_log` | 模型请求正文和子智能体归属请求头 |
-| 内置更新与渠道选择（Windows） | 停用常规自动和手动更新检查，隐藏「版本与更新」 | 启动器手动检查、[官方强制更新策略](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.3/apps/desktop/README.md#mandatory-update-policy) |
+| 内置更新与渠道选择（Windows） | 停用常规自动和手动更新检查，隐藏「版本与更新」 | 启动器手动检查、[官方强制更新策略](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/apps/desktop/README.md#mandatory-update-policy) |
 
 **自动跳过欢迎页**　通过启动器新开客户端时，启动器在欢迎页自动选择「添加 API Key → 稍后配置」，不保存密钥。欢迎页可能短暂显示，控件未识别时可手动操作。直接打开客户端、返回已运行的客户端、在工作区内退出登录或登录过期时，保留官方流程。
 
@@ -74,7 +74,7 @@ Windows 的「自动跳过欢迎页」默认开启，其他可选项默认关闭
 <details>
 <summary>配置文件与更新源</summary>
 
-- [账号菜单](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.3/packages/client/ui-settings-account/src/client/AccountMenu.tsx)与[会话日志](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.3/packages/session/session-log-deepseek/README.md)的覆盖项位于 `profiles/desktop/cordis.patch.yml`。
+- [账号菜单](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/client/ui-settings-account/src/client/AccountMenu.tsx)与[会话日志](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/packages/session/session-log-deepseek/README.md)的覆盖项位于 `profiles/desktop/cordis.patch.yml`。
 - Windows 关闭内置更新后，`resources/app-update.yml` 在原目录改名为 `app-update.yml.launcher-disabled-<客户端版本>`。客户端仍调度检查，常规检查在请求更新源前停止。
 - `profiles/desktop/.launcher/update-settings/` 中的扩展隐藏更新渠道和当前版本。启动页显示客户端版本。官方 EXE、`app.asar` 和系统网络规则保持原样。
 - 开启内置更新后，启动器恢复当前版本的更新源并撤销扩展挂载。设置对直接打开的客户端也生效。
@@ -151,7 +151,7 @@ Windows 的「自动跳过欢迎页」默认开启，其他可选项默认关闭
 
 皮肤覆盖客户端设置、输入框、应用内下拉菜单和提示框。Windows 顶栏的「应用」「编辑」入口跟随皮肤，展开的原生菜单由 Electron 绘制，沿用系统外观。
 
-预置皮肤按内核主、次版本（`x.y`）匹配，当前支持 `0.3.x` 的预发布版和正式版（`>=0.3.0-0 <0.4.0-0`）。官方 CLI 在 desktop profile 中切换同一个 `@onenightcarnival/dsh-whalesong-lab` 插件。安装包保存在 `DSH_HOME/skins`，供插件环境重装使用。手动移除插件后刷新启动器即可同步状态。更新已安装的同款皮肤时，先切换到「官方默认」，再重新选择该皮肤。
+预置皮肤按内核主、次版本（`x.y`）匹配，当前支持 `0.3.x` 与 `0.4.x` 的预发布版和正式版（`>=0.3.0-0 <0.5.0-0`）。官方 CLI 在 desktop profile 中切换同一个 `@onenightcarnival/dsh-whalesong-lab` 插件。安装包保存在 `DSH_HOME/skins`，供插件环境重装使用。手动移除插件后刷新启动器即可同步状态。更新已安装的同款皮肤时，先切换到「官方默认」，再重新选择该皮肤。
 
 ## 窗口与托盘
 
